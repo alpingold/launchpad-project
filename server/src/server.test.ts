@@ -71,6 +71,18 @@ class Client {
     this.#ws.send(data, { binary });
   }
 
+  /** Sends a ping; resolves true once the server's pong arrives, false if none does in time. */
+  pinged(): Promise<boolean> {
+    return new Promise((resolve) => {
+      const giveUp = setTimeout(() => resolve(false), 1_000);
+      this.#ws.once("pong", () => {
+        clearTimeout(giveUp);
+        resolve(true);
+      });
+      this.#ws.ping();
+    });
+  }
+
   /** The first message of this type from index `from` on, waiting for it if need be. */
   async next(type: string, from = 0): Promise<{ type: string; [key: string]: unknown }> {
     for (let waited = 0; waited < 3_000; waited += 10) {
@@ -267,6 +279,11 @@ describe("who may open a socket", () => {
       await proxied.close();
     }
   });
+});
+
+test("a ping from a client is answered with a pong, as the WebSocket protocol asks", async () => {
+  const client = await Client.open();
+  expect(await client.pinged()).toBe(true);
 });
 
 test("a phone that stops answering pings is dropped: its Seat shows connected: false and waits for it", async () => {

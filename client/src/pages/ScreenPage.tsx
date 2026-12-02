@@ -17,6 +17,8 @@ export function ScreenPage() {
     const created = new ScreenRoom(frames.current, { play: new URLSearchParams(location.search).get("play") });
     setScreen(created);
     void created.begin();
+    // Development runs this effect twice: without this, the first run would open a Room of its own.
+    return () => created.close();
   }, []);
   return (
     <>
@@ -40,6 +42,16 @@ function ScreenContent({ screen }: { screen: ScreenRoom }) {
         <p className="page-notice">{state.gone}</p>
         <button className="page-button" type="button" onClick={() => screen.openNewRoom()}>
           Open a new Room
+        </button>
+      </main>
+    );
+  }
+  if (state.cantOpen !== null) {
+    return (
+      <main className="page">
+        <p className="page-notice">{state.cantOpen}</p>
+        <button className="page-button" type="button" onClick={() => void screen.begin()}>
+          Try again
         </button>
       </main>
     );
