@@ -91,7 +91,7 @@ for the ones they like.
 
 43. As an Admin, I want to take any Game down so that it stays down until an Admin lifts that, so that a bad Game can be pulled the day it is reported.
 44. As the owner, I want to grant and revoke Admin from the server, so that only people I trust have it.
-45. As the owner, I want a new release to be installed only once no Room is open, or at 10:00 UTC (early morning at Purdue) whatever is open, and rolled back if it doesn't start, so that updates don't interrupt game nights. *(The waiting: to build. Today a release installs within a minute and closes every Room.)*
+45. As the owner, I want a new release to be installed only once no Room is open, or at 10:00 UTC (early morning at Purdue) whatever is open, and rolled back if it doesn't start, so that updates don't interrupt game nights.
 46. As the owner, I want nightly database backups kept on the server and copied off it, so that losing the server doesn't lose the data.
 47. As the owner, I want the site's service to run as its own user with only what it needs, so that a bug in it can't reach the rest of the server.
 48. As the owner, I want an eval set I can run on demand that makes a fixed list of Games end to end and reports how many passed, how many Builds they took and how long, so that I know whether a change to the AI's instructions or the Kit helped.
@@ -242,7 +242,7 @@ for the ones they like.
   kept in a file on the server, outside the database and its backups, so a stolen backup can't
   reveal a key. A Game is labelled "AI-made" once any Version of it came from the AI.
 - Every number here is a starting point until the eval set has run against the real model
-  (ADR 0008, proposed until then). *(The one budget and counting every start: to build.)*
+  (ADR 0008, proposed until then).
 
 **Accounts**
 - Sign-in is passwordless: an emailed link, sent through SES. The link opens a page with a button,
@@ -288,7 +288,7 @@ for the ones they like.
 - A push to `rewrite` that passes CI makes a release. The server looks for a new one every minute
   and installs it when the site says no Room is open, or at 10:00 UTC regardless, so a tab left
   open overnight can't hold updates back for ever. The owner can install at once by hand. A release
-  that fails its check is rolled back. *(To build; see story 45.)* If waiting ever becomes a
+  that fails its check is rolled back. If waiting ever becomes a
   nuisance, the next step is for the server to write its Rooms to a file when it stops and read
   them back when it starts: phones and the Screen already reconnect on their own, and the Match
   itself lives in the Host's browser (ADR 0005), so a Room could ride through a restart.
