@@ -25,8 +25,6 @@ export const MIN_COUNTED_MATCH_MS = 30_000;
  */
 export const COUNTED_PLAYS_PER_ADDRESS_PER_DAY = 60;
 const DAY_MS = 24 * 60 * 60_000;
-/** How often addresses with nothing left in their window are forgotten. */
-const SWEEP_MS = 60 * 60_000;
 
 export interface PlayCounterOptions {
   readonly database: Database;
@@ -39,18 +37,12 @@ export interface PlayCounterOptions {
 export interface PlayCounter {
   /** Rooms' onMatchEnd: counts the Match if it meets every rule. */
   readonly matchEnded: (ended: EndedMatch) => void;
-  /** Stops the sweep timer. */
-  readonly stop: () => void;
 }
 
 export function playCounter(options: PlayCounterOptions): PlayCounter {
   const { database, clock, official } = options;
   const log = options.log ?? ((line: string) => console.error(line));
   const perAddress = new WindowLimit(COUNTED_PLAYS_PER_ADDRESS_PER_DAY, DAY_MS, clock);
-  let cancel = clock.setTimeout(function again() {
-    perAddress.sweep();
-    cancel = clock.setTimeout(again, SWEEP_MS);
-  }, SWEEP_MS);
 
   /** What the Match's `gameId` counts for, and the fewest Players its Game needs; undefined if it counts for nothing. */
   function subjectOf(gameId: string): { readonly subject: PlaySubject; readonly fewest: number } | undefined {
@@ -78,5 +70,5 @@ export function playCounter(options: PlayCounterOptions): PlayCounter {
     }
   }
 
-  return { matchEnded, stop: () => cancel() };
+  return { matchEnded };
 }

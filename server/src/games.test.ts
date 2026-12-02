@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { childProcessRunner, type PlaytestRunner, type RunResult } from "@boilergames/playtest/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { MAX_CHECKS_AT_ONCE, MAX_WAITING } from "./checks.js";
-import { DESCRIPTION_MAX, GAMES_PER_ACCOUNT, MAX_LISTED_GAMES, MAX_UPLOAD_BODY_BYTES, TAKEN_DOWN, UPLOADS_PER_DAY, UPLOADS_PER_HOUR, VERSIONS_PER_GAME } from "./games.js";
+import { DESCRIPTION_MAX, GAMES_PER_ACCOUNT, MAX_UPLOAD_BODY_BYTES, TAKEN_DOWN, UPLOADS_PER_DAY, UPLOADS_PER_HOUR, VERSIONS_PER_GAME } from "./games.js";
 import { createServer, IN_MEMORY, openDatabase, RecordedMail, type Database, type RunningServer } from "./index.js";
 import type { Clock } from "./rooms.js";
 
@@ -117,6 +117,15 @@ interface Reply {
 }
 
 /** A request as one of the site's pages makes it. */
+/**
+ * The list of Games a Lobby offers: the Library's (/api/library), each Game named as the Screen
+ * names it, by what a Match of it is started with (`playId`).
+ */
+async function lobbyList(): Promise<object[]> {
+  const entries = JSON.parse((await call("GET", "/api/library")).text) as { playId: string; title: string; players: object; creator: string | null }[];
+  return entries.map(({ playId, title, players, creator }) => ({ id: playId, title, players, ...(creator === null ? {} : { creator, uploaded: true }) }));
+}
+
 async function call(method: string, path: string, options: { body?: unknown; cookie?: string; raw?: string } = {}): Promise<Reply> {
   const response = await fetch(`${base}${path}`, {
     method,
@@ -373,7 +382,7 @@ describe("publishing", () => {
       expect((await call("GET", listing, { cookie })).status).toBe(404);
     }
     expect((await call("GET", listing, { cookie: ada })).body).toEqual({ id: versionId, title: "Hidden", players: { min: 1, max: 4 }, creator: "ada", uploaded: true });
-    expect(JSON.parse((await call("GET", "/api/games")).text)).toEqual([{ id: "demo", title: "Demo", players: { min: 1, max: 8 } }]);
+    expect(await lobbyList()).toEqual([{ id: "demo", title: "Demo", players: { min: 1, max: 8 } }]);
 
     await call("POST", `/api/my/games/${game.id}/publish`, { body: { versionId }, cookie: ada });
     const anyones = await call("GET", bundle);
@@ -384,7 +393,7 @@ describe("publishing", () => {
     const etag = anyones.headers.get("etag") ?? "";
     expect(await revalidate(bundle, etag)).toBe(304);
     // The list: the Official games, then the published Game by its Version's id, with its Creator's name.
-    expect(JSON.parse((await call("GET", "/api/games")).text)).toEqual([
+    expect(await lobbyList()).toEqual([
       { id: "demo", title: "Demo", players: { min: 1, max: 8 } },
       { id: versionId, title: "Hidden", players: { min: 1, max: 4 }, creator: "ada", uploaded: true },
     ]);
@@ -393,7 +402,7 @@ describe("publishing", () => {
     expect((await call("GET", bundle)).status).toBe(404);
     expect(await revalidate(bundle, etag)).toBe(404);
     expect((await call("GET", bundle, { cookie: ada })).status).toBe(200);
-    expect(JSON.parse((await call("GET", "/api/games")).text)).toHaveLength(1);
+    expect(await lobbyList()).toHaveLength(1);
   });
 
   test("a Match keeps its code: after a newer Version is published, the one it started on is still served to anyone", async () => {
@@ -408,7 +417,7 @@ describe("publishing", () => {
     await call("POST", `/api/my/games/${game.id}/publish`, { body: { versionId: third.id }, cookie: ada });
     expect((await call("GET", `/api/games/${first}/bundle.js`)).text).toBe('var BoilerGamesGame = "First";');
     expect((await call("GET", `/api/games/${first}`)).body["title"]).toBe("First");
-    expect(JSON.parse((await call("GET", "/api/games")).text).map((listing: { id: string }) => listing.id)).toEqual(["demo", third.id]);
+    expect((await lobbyList()).map((listing) => (listing as { id: string }).id)).toEqual(["demo", third.id]);
   });
 
   test("an admin takes a Game down, by the id the list shows, and it sticks: the Creator can't publish it again until an admin lifts it", async () => {
@@ -424,7 +433,7 @@ describe("publishing", () => {
     expect(takenDown.publishedVersionId).toBeNull();
     expect(takenDown.takenDownAt).toBe(Math.floor(clock.now() / 1000));
     expect((await call("GET", `/api/games/${versionId}/bundle.js`)).status).toBe(404);
-    expect(JSON.parse((await call("GET", "/api/games")).text)).toHaveLength(1);
+    expect(await lobbyList()).toHaveLength(1);
 
     // Publishing again is refused, plainly; uploading a Version and playing it privately are not.
     const refused = await call("POST", `/api/my/games/${game.id}/publish`, { body: { versionId }, cookie: ada });
@@ -472,24 +481,6 @@ describe("publishing", () => {
       }
     }
     expect(await gameSeen(ada, game.id)).toEqual(expect.objectContaining({ takenDownAt: null, publishedVersionId: versionId }));
-  });
-});
-
-describe("the list of Games", () => {
-  test(`lists at most ${MAX_LISTED_GAMES} published Games, the newest`, async () => {
-    // Made in the database directly: as many Uploads through the routes would meet the Upload limits first.
-    const owner = await signIn("ada@purdue.edu");
-    const ownerId = String(db.prepare("SELECT id FROM accounts WHERE email = ?").get("ada@purdue.edu")?.["id"]);
-    const about = JSON.stringify({ title: "G", players: { min: 1, max: 2 } });
-    for (let n = 0; n < MAX_LISTED_GAMES + 5; n++) {
-      db.prepare("INSERT INTO games (id, owner_id, created_at) VALUES (?, ?, ?)").run(`g${n}`, ownerId, n);
-      db.prepare("INSERT INTO versions (id, game_id, number, made_by, source, state, bundle, about, sdk_version, created_at, checked_at) VALUES (?, ?, 1, 'upload', 'x', 'ready', 'x', ?, 'v1', ?, ?)").run(`v${n}`, `g${n}`, about, n, n);
-      db.prepare("UPDATE games SET published_version_id = ? WHERE id = ?").run(`v${n}`, `g${n}`);
-    }
-    const listed = (JSON.parse((await call("GET", "/api/games", { cookie: owner })).text) as { id: string }[]).map((listing) => listing.id);
-    expect(listed).toHaveLength(1 + MAX_LISTED_GAMES);
-    expect(listed.slice(0, 3)).toEqual(["demo", `v${MAX_LISTED_GAMES + 4}`, `v${MAX_LISTED_GAMES + 3}`]);
-    expect(listed.at(-1)).toBe("v5");
   });
 });
 

@@ -481,7 +481,7 @@ describe("only the site's own pages can change anything", () => {
     expect((await call("POST", "/api/sign-out", { body: {}, cookie })).headers.get("cache-control")).toBe("no-store");
     expect((await call("GET", "/api/config")).headers.get("cache-control")).toBeNull();
     // The list of Games changes when one is published or taken down: kept, but asked about each time.
-    expect((await call("GET", "/api/games")).headers.get("cache-control")).toBe("no-cache");
+    expect((await call("GET", "/api/library")).headers.get("cache-control")).toBe("no-cache");
   });
 
   test("reading needs no Origin", async () => {

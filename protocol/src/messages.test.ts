@@ -1,5 +1,6 @@
+import { MAX_PLAYERS } from "@boilergames/sdk/v1/engine";
 import { expect, test } from "vitest";
-import { phoneToServer, PROTOCOL_VERSION, screenToServer, serverToPhone, type Room } from "./index.js";
+import { phoneToServer, MAX_SEATS, PROTOCOL_VERSION, screenToServer, serverToPhone, type Room } from "./index.js";
 
 const v = PROTOCOL_VERSION;
 const room: Room = {
@@ -50,4 +51,9 @@ test("a Match's look must be real colours", () => {
 test("a phone is given its Seat, its secret and the whole Room", () => {
   const seated = { type: "seated", seatId: "s1", seatToken: "t".repeat(32), room };
   expect(serverToPhone.parse(seated)).toEqual(seated);
+});
+
+test("a Room seats exactly as many Players as a Match may hold", () => {
+  // Two packages each write this 16: protocol is loaded by a phone's page, which must not load the Engine for a number.
+  expect(MAX_SEATS).toBe(MAX_PLAYERS);
 });

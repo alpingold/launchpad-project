@@ -16,7 +16,7 @@ import { ScriptedModel, type ScriptedReply } from "./fake-model.js";
 import { keySecretFromBytes, SECRET_BYTES } from "./key-secret.js";
 import type { ChatMessage, CompleteOptions, Completion, Model, ModelFailure } from "./model.js";
 import { ASKS_LEFT_FOR_A_REDRAFT, CHECK_RETRIES, CHECK_RETRY_WAIT_MS, COMPLETION_TIMEOUT_MS, GENERATIONS_PER_DAY, MAX_ASKS, MAX_BUILDS, MAX_REQUEST_CHARS, MAX_WAITING_GENERATIONS, QUICK_FAILURE_MS, REVISIONS_PER_DAY, UNAVAILABLE_WAITS_MS } from "./numbers.js";
-import { Pipeline, REASONS, redraftReason, restartReason } from "./pipeline.js";
+import { Pipeline, REASONS, redraftReason } from "./pipeline.js";
 import { VERSIONS_PER_GAME } from "../games.js";
 
 const keySecret = keySecretFromBytes(Buffer.alloc(SECRET_BYTES, 9));
@@ -1074,12 +1074,31 @@ describe("a restart carries each Generation on from the start of its stage", () 
     expect(next.calls).toHaveLength(0);
   });
 
-  test("a row that makes no sense fails, saying why, and never stops the pipeline from starting", () => {
+  test("a row that makes no sense fails, saying why, and never stops the pipeline from starting", async () => {
     const ada = account("ada");
     createGeneration(db, { id: "broken", accountId: ada, kind: "generation", idea: "x", state: "concept", at: 1 });
     db.prepare("UPDATE generations SET state = 'build', concept = '{\"not\": \"a Concept\"}', builds = 1 WHERE id = 'broken'").run();
-    expect(() => pipeline(new GatedModel())).not.toThrow();
-    expect(generation("broken")).toMatchObject({ state: "failed", reason: restartReason("its Concept can't be read") });
+    const model = new GatedModel();
+    expect(() => pipeline(model)).not.toThrow();
+    await until(() => stateOf("broken") === "failed");
+    expect(generation("broken").reason).toBe(REASONS.conceptUnreadable);
+    expect(model.calls).toHaveLength(0);
+  });
+
+  test("a Build whose steps can't be read fails as the site's own error, and the pipeline still starts and works", async () => {
+    const [ada, bo] = ["ada", "bo"].map((who) => account(who));
+    const broken = inReview(ada ?? "", "unreadable");
+    moveGeneration(db, broken, ["review"], "build", { builds: 1, typeFixes: 0 }, 1);
+    endStep(db, broken, beginStep(db, broken, "playtest", 1), "problems", [], 1);
+    db.prepare("UPDATE generation_steps SET problems = '{\"not\": \"a list\"}' WHERE generation_id = ?").run(broken);
+    const model = new GatedModel([CONCEPT_ANSWER]);
+    const pipe = pipeline(model);
+    await until(() => stateOf(broken) === "failed");
+    expect(generation(broken).reason).toBe(REASONS.site);
+    const id = started(pipe.start(bo ?? "", "taps"));
+    await until(() => stateOf(id) === "review");
+    // Its Creator isn't held up by it: they can start another.
+    expect(pipe.start(ada ?? "", "taps").ok).toBe(true);
   });
 });
 

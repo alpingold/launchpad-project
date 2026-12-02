@@ -21,6 +21,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { SDK_VERSION_NAME } from "@boilergames/sdk/v1/engine";
 import { bundleGame, RefusedImport } from "./bundle.js";
 import type { Expect } from "./expect.js";
 import { harnessScript } from "./harness.js";
@@ -31,7 +32,7 @@ import { SDK_IMPORT, sdkForm, type SdkForm } from "./sdk.js";
 import { checkTypes, GAME_FILE } from "./types.js";
 
 export type PlaytestResult =
-  | { readonly ok: true; readonly bundle: string; readonly about: About; readonly sdkVersion: "v1" }
+  | { readonly ok: true; readonly bundle: string; readonly about: About; readonly sdkVersion: typeof SDK_VERSION_NAME }
   | { readonly ok: false; readonly problems: Problem[] };
 
 export interface PlaytestOptions {
@@ -102,7 +103,7 @@ export async function playtest(source: string, options: PlaytestOptions = {}): P
     }
     const playProblems = playAll(loaded.context, loaded.about, options.expect);
     if (playProblems.length > 0) return failed(playProblems);
-    return { ok: true, bundle, about: loaded.about, sdkVersion: "v1" };
+    return { ok: true, bundle, about: loaded.about, sdkVersion: SDK_VERSION_NAME };
   } finally {
     await rm(folder, { recursive: true, force: true });
   }

@@ -24,7 +24,7 @@ import { z } from "zod";
 
 /** Bumped when a message changes shape. A phone still showing an old page is told to reload. */
 export const PROTOCOL_VERSION = 1;
-/** The most Players a Room holds. A Game may ask for fewer. */
+/** The most Players a Room holds. A Game may ask for fewer. The same number as the Engine's `MAX_PLAYERS`: a test holds the two together. */
 export const MAX_SEATS = 16;
 export const MAX_NAME_LENGTH = 16;
 /** The largest message the server accepts, in bytes. A phone's drawing is the big one. */

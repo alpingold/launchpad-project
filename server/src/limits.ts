@@ -2,7 +2,7 @@
  * A limit on how often something may happen per key (an email address, a visitor's address, or one
  * key for the whole site) within a sliding window: at most `max` in any `windowMs`.
  *
- * Kept in memory, like the Room limits: a restart forgets them. That lets someone who knew when the
+ * Kept in memory (the Rooms' limits are these too): a restart forgets them. That lets someone who knew when the
  * server restarts send one more burst, which is acceptable for limits whose job is to stop a flood.
  */
 import { isIPv6 } from "node:net";
@@ -39,6 +39,8 @@ export function addressBlock(address: string): string {
 
 export class WindowLimit {
   readonly #events = new Map<string, number[]>();
+  /** When the keys were last gone through. */
+  #sweptAt = -Infinity;
 
   constructor(
     readonly max: number,
@@ -54,15 +56,28 @@ export class WindowLimit {
     return (recent[recent.length - this.max] ?? 0) + this.windowMs - this.clock.now();
   }
 
+  /**
+   * Counts one for `key`. Once a window, it also forgets every key with nothing left in its window,
+   * so one-time visitors don't pile up. Done here, not on a timer: keys only arrive through here,
+   * so a limit nobody records on has nothing new to forget.
+   */
   record(key: string): void {
+    const now = this.clock.now();
+    if (now - this.#sweptAt >= this.windowMs) this.sweep();
     const recent = this.#recent(key);
-    recent.push(this.clock.now());
+    recent.push(now);
     this.#events.set(key, recent);
   }
 
-  /** Forgets every key with nothing left in its window, so one-time visitors don't pile up. */
+  /** How many keys are held. */
+  get size(): number {
+    return this.#events.size;
+  }
+
+  /** What `record` does once a window. Nothing needs to call it. */
   sweep(): void {
-    for (const key of [...this.#events.keys()]) if (this.#recent(key).length === 0) this.#events.delete(key);
+    this.#sweptAt = this.clock.now();
+    for (const key of [...this.#events.keys()]) this.#recent(key);
   }
 
   #recent(key: string): number[] {

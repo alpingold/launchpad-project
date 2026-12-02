@@ -110,7 +110,7 @@ function loadGames(gamesDist: string): OfficialGames {
   for (const { description, ...game } of listed) {
     if (typeof (game.id as unknown) !== "string" || !/^[a-z0-9-]+$/.test(game.id)) throw new Error(`games.json lists a Game with a bad id: ${JSON.stringify(game.id)}`);
     bundles.set(game.id, readFileSync(join(gamesDist, `${game.id}.js`)));
-    // The description is the Library's alone: the Lobby's list (/api/games) stays as it was.
+    // The description is the Library's alone: a Game's own listing (/api/games/<id>) has none.
     descriptions.set(game.id, typeof description === "string" ? description : "");
     listing.push(game);
   }
@@ -169,7 +169,6 @@ export function createSite(options: SiteOptions & SiteParts): Site {
     stop: () => {
       signIn.stop();
       games.stop();
-      plays.stop();
       keys.stop();
       pipeline?.stop();
     },

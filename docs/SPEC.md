@@ -208,7 +208,7 @@ for the ones they like.
 - Rooms live in memory. The server's parts: rooms (every rule and limit, given `send`, `close` and
   a clock, no sockets); transport (`ws`: refuses a socket from another origin or over the per-address
   cap, pings, drops a socket that doesn't read, checks each message against its schema); the site
-  (Express: the client, `/api/games` and each Game's bundle, and `/api/config`, which tells the
+  (Express: the client, `/api/library` and each Game's bundle, and `/api/config`, which tells the
   Screen where the Game frame is); and the game domain's server (its one page).
 
 **Making Games**

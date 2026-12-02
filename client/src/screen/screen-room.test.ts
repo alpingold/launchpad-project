@@ -121,6 +121,8 @@ function fakeIframe(): unknown {
 }
 
 const listing = { id: "counts", title: "Counts", players: { min: 2, max: 4 } };
+/** The same Game as the Library's list (/api/library) gives it: `playId` is what a Match is started with. */
+const inLibrary = { id: "counts", playId: "counts", title: "Counts", players: { min: 2, max: 4 }, description: "Count things.", creator: null, madeBy: "Official", publishedAt: null, plays: 3 };
 
 beforeEach(() => {
   // Only the clock is held still, so a timer's milliseconds left are exact.
@@ -132,7 +134,7 @@ beforeEach(() => {
   vi.stubGlobal("window", { addEventListener: (_type: string, listener: Listener) => pageListeners.push(listener), removeEventListener() {} });
   vi.stubGlobal("document", { createElement: fakeIframe });
   vi.stubGlobal("fetch", (url: string) => {
-    const body = url === "/api/config" ? { frameUrl: "http://localhost:3001/v1/" } : url === "/api/games" ? [listing] : "the Game's code";
+    const body = url === "/api/config" ? { frameUrl: "http://localhost:3001/v1/" } : url === "/api/library" ? [inLibrary] : "the Game's code";
     return Promise.resolve({ ok: true, json: () => Promise.resolve(body), text: () => Promise.resolve(body) });
   });
 });
@@ -210,7 +212,7 @@ const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body
 /** A site that answers as it should. */
 function workingSite(path: string): Response {
   if (path === "/api/config") return answer({ frameUrl: "http://localhost:3001/v1/" });
-  if (path === "/api/games") return answer([listing]);
+  if (path === "/api/library") return answer([inLibrary]);
   return answer({ error: "notFound" }, 404);
 }
 
@@ -258,8 +260,16 @@ describe("opening a Room", () => {
     expect(screen.state.games).toEqual([listing]);
   });
 
+  test("the Lobby lists the Library's Games: an uploaded one by its published Version's id, with its Creator's name", async () => {
+    const uploaded = { id: "g1", playId: "g1-v2", title: "Best Word", players: { min: 3, max: 8 }, look: { font: "rounded" }, description: "Words.", creator: "Ada", madeBy: "AI-made", publishedAt: 100, plays: 0 };
+    siteIs((path) => (path === "/api/library" ? answer([inLibrary, uploaded]) : workingSite(path)));
+    const screen = newScreen();
+    await screen.begin();
+    expect(screen.state.games).toEqual([listing, { id: "g1-v2", title: "Best Word", players: { min: 3, max: 8 }, look: { font: "rounded" }, creator: "Ada", uploaded: true }]);
+  });
+
   test("a site that answers with an error, for its config or its Games: the Host is told, and no Room is asked for", async () => {
-    for (const broken of ["/api/config", "/api/games"]) {
+    for (const broken of ["/api/config", "/api/library"]) {
       siteIs((path) => (path === broken ? answer({ error: "internal" }, 500) : workingSite(path)));
       const screen = newScreen();
       await screen.begin();

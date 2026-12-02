@@ -165,12 +165,10 @@ export function signInRoutes(options: SignInOptions): SignIn {
   const perDay = new WindowLimit(EMAILS_PER_DAY, DAY_MS, clock);
   const wrongLinks = new WindowLimit(WRONG_LINKS_PER_MINUTE, MINUTE_MS, clock);
 
-  function sweep(): void {
-    deleteExpired(database, seconds());
-    for (const limit of [perAddress, perVisitor, perVisitorDay, perDay, wrongLinks]) limit.sweep();
-  }
+  // Links and sessions that have run out are deleted on a timer: a row in the database stays until
+  // something deletes it. (The limits above forget on their own: limits.ts.)
   let cancel = clock.setTimeout(function again() {
-    sweep();
+    deleteExpired(database, seconds());
     cancel = clock.setTimeout(again, SWEEP_MS);
   }, SWEEP_MS);
 
@@ -230,7 +228,7 @@ export function signInRoutes(options: SignInOptions): SignIn {
     perVisitor.record(visitor);
     perVisitorDay.record(visitor);
     perAddress.record(email);
-    sweep();
+    deleteExpired(database, seconds());
 
     const token = newToken();
     createSignInLink(database, { tokenHash: hash(token), email, createdAt: seconds(), expiresAt: seconds() + SIGN_IN_LINK_MS / 1000 });

@@ -106,9 +106,8 @@ export function forwardedAddress(request: IncomingMessage): string {
   return last !== undefined && last !== "" ? last : (request.socket.remoteAddress ?? "unknown");
 }
 
-export { createFrameServer, frameContentSecurityPolicy, inlineScriptHash, type FrameServerOptions } from "./frame-origin.js";
-export { IN_MEMORY, openDatabase, transaction, type Database } from "./db/database.js";
-export { RecordedMail, type Mail, type Message } from "./mail.js";
+export { createFrameServer } from "./frame-origin.js";
+export { IN_MEMORY, openDatabase, type Database } from "./db/database.js";
+export { RecordedMail } from "./mail.js";
 export { OPEN_ROOMS_PATH } from "./open-rooms.js";
-export { DEFAULT_MAX_ROOMS, Rooms, type Clock } from "./rooms.js";
 export { MAX_SOCKETS_PER_ADDRESS, WEBSOCKET_PATH } from "./transport.js";

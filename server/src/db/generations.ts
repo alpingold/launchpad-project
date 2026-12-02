@@ -12,6 +12,7 @@
  *
  * Times here are whole seconds since 1970, as the tables keep them.
  */
+import { SDK_VERSION_NAME } from "@boilergames/sdk/v1/engine";
 import { z } from "zod";
 import { transaction, type Database } from "./database.js";
 import type { About, Problem } from "./games.js";
@@ -295,8 +296,8 @@ export function finishGeneration(
     if (generation.kind === "generation") db.prepare("INSERT INTO games (id, owner_id, created_at) VALUES (?, ?, ?)").run(done.gameId, generation.accountId, done.at);
     const last = one(z.object({ last: z.number().int().nullable() }), db.prepare("SELECT max(number) AS last FROM versions WHERE game_id = ?").get(done.gameId));
     db.prepare(
-      "INSERT INTO versions (id, game_id, number, made_by, source, state, bundle, about, sdk_version, created_at, checked_at) VALUES (?, ?, ?, ?, ?, 'ready', ?, ?, 'v1', ?, ?)",
-    ).run(done.versionId, done.gameId, (last?.last ?? 0) + 1, generation.kind, done.source, done.bundle, JSON.stringify(done.about), done.at, done.at);
+      "INSERT INTO versions (id, game_id, number, made_by, source, state, bundle, about, sdk_version, created_at, checked_at) VALUES (?, ?, ?, ?, ?, 'ready', ?, ?, ?, ?, ?)",
+    ).run(done.versionId, done.gameId, (last?.last ?? 0) + 1, generation.kind, done.source, done.bundle, JSON.stringify(done.about), SDK_VERSION_NAME, done.at, done.at);
     db.prepare("UPDATE generations SET state = 'ready', game_id = ?, version_id = ?, code = ?, updated_at = ?, waiting_why = NULL, waiting_until = NULL WHERE id = ?").run(
       done.gameId,
       done.versionId,

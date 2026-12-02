@@ -2,9 +2,10 @@
  * The Library (BUILD-PLAN Step 19): every Official game, then every published Game, each with its
  * description, its Creator's display name and its counted plays. Read-only and public.
  *
- * A Game here is named by its **Game id** (an Official game by its name), which lasts: the Lobby's
- * list names an uploaded Game by its published Version's id, which changes with every publish, and a
- * page people link to can't. `playId` is what /screen?play= takes.
+ * A Game here is named by its **Game id** (an Official game by its name), which lasts: a Match is
+ * started with an uploaded Game's published Version's id, which changes with every publish, and a
+ * page people link to can't. `playId` is that id: what /screen?play= takes, and what the Screen's
+ * Lobby, which reads this same list, starts a Match with.
  *
  * Neither route reads who is asking: a private Game is "not found" to everyone, its owner included
  * (they have /my/games), so the answer can't tell anyone which private Games exist.

@@ -1,13 +1,13 @@
 /**
- * Games and their Versions (BUILD-PLAN Step 14): a Creator's own Games under /api/my/, the list of
- * Games every Lobby shows, and each Game's code.
+ * Games and their Versions (BUILD-PLAN Step 14): a Creator's own Games under /api/my/, and each
+ * Game's listing and code. (The list of Games every Lobby shows is the Library's: library.ts.)
  *
  * Every /api/my/ route is for a signed-in account with a display name, and only ever about that
  * account's own Games: another account's Game answers exactly as a Game that doesn't exist, so
  * nobody learns which ids are real.
  *
- * What a Room plays: an Official game by its name, or an uploaded Game by its **Version's** id. The
- * list names a published Game by its published Version's id, so a Match keeps the code it started
+ * What a Room plays: an Official game by its name, or an uploaded Game by its **Version's** id (the
+ * Library's `playId` for a published Game), so a Match keeps the code it started
  * with, even after a reload, even if the Creator publishes a newer Version meanwhile.
  *
  * Who may fetch a Version (its listing and its bundle): its Game's owner, always; anyone, while its
@@ -15,7 +15,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { LOAD_MS, MAX_BUNDLE_BYTES, MAX_SOURCE_BYTES, RUN_MS, SEEDS, type PlaytestRunner } from "@boilergames/playtest/client";
-import express, { Router, type ErrorRequestHandler, type Request, type Response } from "express";
+import express, { Router, type ErrorRequestHandler, type Request, type RequestHandler, type Response } from "express";
 import { z } from "zod";
 import { Checks, MAX_WAITING } from "./checks.js";
 import type { Account } from "./db/accounts.js";
@@ -30,7 +30,6 @@ import {
   gamesOwnedBy,
   playableVersion,
   publish,
-  publishedGames,
   liftTakedown,
   setDescription,
   takeDown,
@@ -66,11 +65,6 @@ export const DESCRIPTION_MAX = 300;
  * below, with the same message.
  */
 export const MAX_UPLOAD_BODY_BYTES = MAX_SOURCE_BYTES + 64 * 1024;
-/**
- * The most published Games /api/games lists, newest first: the list can't grow without bound before
- * the Library (milestone 2b) gives Games pages of their own.
- */
-export const MAX_LISTED_GAMES = 200;
 /** What a Creator is told, on publishing and on the Game's page, while an admin's takedown stands. */
 export const TAKEN_DOWN = "An admin took this Game down. Write to the site's owner if you think that was a mistake.";
 /**
@@ -93,7 +87,7 @@ export const UPLOAD_PATHS = ["/api/my/games", "/api/my/games/:id/versions"];
 
 const TOO_LARGE = `A Game's code may be at most ${MAX_SOURCE_BYTES / 1024} KB.`;
 
-/** One line of /api/games: what a Lobby needs before it loads a Game's code. */
+/** A Game as /api/games/<id> gives it: what a Screen needs before it loads the Game's code. */
 export interface Listing {
   readonly id: string;
   readonly title: string;
@@ -107,7 +101,7 @@ export interface Listing {
 
 /** The Official games, as games/dist holds them. */
 export interface OfficialGames {
-  /** As the Lobby lists them: games.json without the descriptions, which only the Library shows. */
+  /** games.json without the descriptions, which the Library adds (`descriptions`, below). */
   readonly listing: readonly Listing[];
   readonly bundles: ReadonlyMap<string, Buffer>;
   /** Each one's description, by id, for the Library. */
@@ -170,19 +164,29 @@ export function gameRoutes(options: GameRoutesOptions): GameRoutes {
     next();
   });
 
-  /** The signed-in account, if it may make Games; otherwise answers and returns undefined. */
-  function creator(request: Request, response: Response): Account | undefined {
-    const account = options.signedIn(request, response);
-    if (account === undefined) return void response.status(401).json({ error: "Sign in first." });
-    if (account.displayName === null) return void response.status(403).json({ error: "Pick a display name first." });
-    return account;
+  /**
+   * How every /api/my/ route opens: `handle` runs only for a signed-in account that may make Games.
+   * Anyone else is answered here.
+   */
+  function creator(handle: (account: Account, request: Request, response: Response) => void): RequestHandler {
+    return (request, response) => {
+      const account = options.signedIn(request, response);
+      if (account === undefined) return void response.status(401).json({ error: "Sign in first." });
+      if (account.displayName === null) return void response.status(403).json({ error: "Pick a display name first." });
+      handle(account, request, response);
+    };
   }
 
-  /** The account's own Game by its id; otherwise answers "no such Game" (another's Game too) and returns undefined. */
-  function ownGame(account: Account, request: Request, response: Response): Game | undefined {
-    const game = gameById(database, String(request.params["id"]));
-    if (game === undefined || game.ownerId !== account.id) return void response.status(404).json({ error: "There's no such Game of yours." });
-    return game;
+  /**
+   * How every route about one Game (/api/my/games/:id...) opens: a Creator, as above, and their own
+   * Game by its id. Another account's Game is answered exactly as one that doesn't exist.
+   */
+  function ownGame(handle: (game: Game, account: Account, request: Request, response: Response) => void): RequestHandler {
+    return creator((account, request, response) => {
+      const game = gameById(database, String(request.params["id"]));
+      if (game === undefined || game.ownerId !== account.id) return void response.status(404).json({ error: "There's no such Game of yours." });
+      handle(game, account, request, response);
+    });
   }
 
   /** The source in an Upload, if it may be checked now; otherwise answers why not and returns undefined. */
@@ -208,9 +212,7 @@ export function gameRoutes(options: GameRoutesOptions): GameRoutes {
     return body.data.source;
   }
 
-  router.post("/api/my/games", (request, response) => {
-    const account = creator(request, response);
-    if (account === undefined) return;
+  router.post("/api/my/games", creator((account, request, response) => {
     const source = uploadable(account, request, response);
     if (source === undefined) return;
     if (countGames(database, account.id) >= GAMES_PER_ACCOUNT) {
@@ -223,13 +225,9 @@ export function gameRoutes(options: GameRoutesOptions): GameRoutes {
     });
     checks?.add(version.id, account.id);
     response.status(201).json({ game: detail(game, [version]) });
-  });
+  }));
 
-  router.post("/api/my/games/:id/versions", (request, response) => {
-    const account = creator(request, response);
-    if (account === undefined) return;
-    const game = ownGame(account, request, response);
-    if (game === undefined) return;
+  router.post("/api/my/games/:id/versions", ownGame((game, account, request, response) => {
     const source = uploadable(account, request, response);
     if (source === undefined) return;
     if (countVersions(database, game.id) >= VERSIONS_PER_GAME) {
@@ -238,11 +236,9 @@ export function gameRoutes(options: GameRoutesOptions): GameRoutes {
     const version = transaction(database, () => createVersion(database, { id: newId(), gameId: game.id, source, createdAt: seconds() }));
     checks?.add(version.id, account.id);
     response.status(201).json({ version });
-  });
+  }));
 
-  router.get("/api/my/games", (request, response) => {
-    const account = creator(request, response);
-    if (account === undefined) return;
+  router.get("/api/my/games", creator((account, request, response) => {
     const games = gamesOwnedBy(database, account.id).map((game) => {
       const versions = versionsOf(database, game.id);
       const shown = versions.find((version) => version.id === game.publishedVersionId) ?? versions.find((version) => version.state === "ready");
@@ -256,34 +252,22 @@ export function gameRoutes(options: GameRoutesOptions): GameRoutes {
       };
     });
     response.json({ games });
-  });
+  }));
 
-  router.get("/api/my/games/:id", (request, response) => {
-    const account = creator(request, response);
-    if (account === undefined) return;
-    const game = ownGame(account, request, response);
-    if (game === undefined) return;
+  router.get("/api/my/games/:id", ownGame((game, _account, request, response) => {
     response.json({ game: detail(game, versionsOf(database, game.id)) });
-  });
+  }));
 
   // A Version's source, as plain text, to its Game's owner only: for the page's comparison between
   // Versions and its Download button. Never kept by a browser (the no-store on every /api/my answer).
   // Another account's Game, a Version of another Game and one that doesn't exist are all "not found".
-  router.get("/api/my/games/:id/versions/:versionId/source", (request, response) => {
-    const account = creator(request, response);
-    if (account === undefined) return;
-    const game = ownGame(account, request, response);
-    if (game === undefined) return;
+  router.get("/api/my/games/:id/versions/:versionId/source", ownGame((game, _account, request, response) => {
     const source = versionSource(database, game.id, String(request.params["versionId"]));
     if (source === undefined) return void response.status(404).json({ error: "There's no such Game of yours." });
     response.type("text/plain").send(source);
-  });
+  }));
 
-  router.put("/api/my/games/:id", (request, response) => {
-    const account = creator(request, response);
-    if (account === undefined) return;
-    const game = ownGame(account, request, response);
-    if (game === undefined) return;
+  router.put("/api/my/games/:id", ownGame((game, _account, request, response) => {
     const body = z.object({ description: z.string() }).safeParse(request.body);
     if (!body.success) return void response.status(400).json({ error: "Send a description." });
     const description = body.data.description.trim();
@@ -294,13 +278,9 @@ export function gameRoutes(options: GameRoutesOptions): GameRoutes {
     if (blocked !== undefined) return void response.status(400).json({ error: refusals.description(blocked) });
     setDescription(database, game.id, description);
     response.json({ game: detail({ ...game, description }, versionsOf(database, game.id)) });
-  });
+  }));
 
-  router.post("/api/my/games/:id/publish", (request, response) => {
-    const account = creator(request, response);
-    if (account === undefined) return;
-    const game = ownGame(account, request, response);
-    if (game === undefined) return;
+  router.post("/api/my/games/:id/publish", ownGame((game, _account, request, response) => {
     const body = z.object({ versionId: z.string() }).safeParse(request.body);
     if (!body.success) return void response.status(400).json({ error: "Say which Version to publish." });
     if (game.takenDownAt !== null) return void response.status(409).json({ error: TAKEN_DOWN });
@@ -315,16 +295,12 @@ export function gameRoutes(options: GameRoutesOptions): GameRoutes {
       return void response.status(409).json({ error: "Only a Version of this Game that passed its check can be published." });
     }
     response.json({ game: detail({ ...game, publishedVersionId: body.data.versionId }, versionsOf(database, game.id)) });
-  });
+  }));
 
-  router.post("/api/my/games/:id/unpublish", (request, response) => {
-    const account = creator(request, response);
-    if (account === undefined) return;
-    const game = ownGame(account, request, response);
-    if (game === undefined) return;
+  router.post("/api/my/games/:id/unpublish", ownGame((game, _account, request, response) => {
     unpublish(database, game.id);
     response.json({ game: detail({ ...game, publishedVersionId: null }, versionsOf(database, game.id)) });
-  });
+  }));
 
   // An admin takes any Game down, by its Game id or by the id the list of Games shows (its published
   // Version's), and the takedown sticks: the Creator can't publish it again until an admin lifts it.
@@ -358,13 +334,6 @@ export function gameRoutes(options: GameRoutesOptions): GameRoutes {
     response.json({ liftedTakedown: found.game.id });
   });
 
-  // The Lobby's list: the Official games, then every published Game, newest first. It changes when a
-  // Game is published or taken down, so a browser asks again every time.
-  router.get("/api/games", (_request, response) => {
-    response.setHeader("Cache-Control", "no-cache");
-    response.json([...official.listing, ...publishedGames(database, MAX_LISTED_GAMES).map(listingOf)]);
-  });
-
   /**
    * A Version the request may fetch: its owner's, always; anyone's while its Game is published.
    * Otherwise undefined, whether it doesn't exist, isn't ready or isn't theirs.
@@ -389,7 +358,7 @@ export function gameRoutes(options: GameRoutesOptions): GameRoutes {
     response.status(404).json({ error: "There's no such Game." });
   };
 
-  // One Game's listing: for a Screen that plays a Version the list doesn't show (the Creator's own
+  // One Game's listing: for a Screen that plays a Version the Library's list doesn't show (the Creator's own
   // unpublished one), or no longer shows (after a reload, when a newer one has been published).
   router.get("/api/games/:id", (request, response) => {
     const officialOne = official.listing.find((listing) => listing.id === request.params["id"]);

@@ -12,7 +12,7 @@
  */
 import { randomBytes as cryptoRandomBytes, timingSafeEqual } from "node:crypto";
 import { MAX_VIEW_BYTES } from "@boilergames/sdk/v1/engine";
-import { addressBlock } from "./limits.js";
+import { addressBlock, WindowLimit } from "./limits.js";
 import {
   MAX_SEATS,
   PHONE_MESSAGES_PER_SECOND,
@@ -197,16 +197,17 @@ export class Rooms {
   readonly #random: (size: number) => Buffer;
   readonly #connections = new Map<ConnectionId, Connection>();
   readonly #rooms = new Map<string, RoomState>();
-  /** By address, when each wrong guess and each Room opened happened, within the last minute. */
-  readonly #failures = new Map<string, number[]>();
-  readonly #opened = new Map<string, number[]>();
-  #lastSweep = 0;
+  /** By address: wrong guesses, and Rooms opened, within the last minute. */
+  readonly #failures: WindowLimit;
+  readonly #opened: WindowLimit;
   readonly #maxRooms: number;
 
   constructor(options: RoomsOptions) {
     this.#options = options;
     this.#random = options.randomBytes ?? cryptoRandomBytes;
     this.#maxRooms = options.maxRooms ?? DEFAULT_MAX_ROOMS;
+    this.#failures = new WindowLimit(FAILED_TRIES_PER_MINUTE, MINUTE_MS, options.clock);
+    this.#opened = new WindowLimit(ROOMS_OPENED_PER_MINUTE, MINUTE_MS, options.clock);
   }
 
   /** A socket opened. Its id must be new: the transport never reuses one. */
@@ -292,27 +293,9 @@ export class Rooms {
     return false;
   }
 
-  /** How many times `address` appears in `log` within the last minute (forgetting older entries). */
-  #recent(log: Map<string, number[]>, address: string): number {
-    const now = this.#options.clock.now();
-    // Now and then, forget addresses whose entries are all over a minute old, so the maps can't grow forever.
-    if (now - this.#lastSweep >= MINUTE_MS) {
-      this.#lastSweep = now;
-      for (const map of [this.#failures, this.#opened]) for (const [key, times] of map) if (times.every((at) => now - at >= MINUTE_MS)) map.delete(key);
-    }
-    const times = (log.get(address) ?? []).filter((at) => now - at < MINUTE_MS);
-    if (times.length === 0) log.delete(address);
-    else log.set(address, times);
-    return times.length;
-  }
-
-  #note(log: Map<string, number[]>, address: string): void {
-    log.set(address, [...(log.get(address) ?? []), this.#options.clock.now()]);
-  }
-
   /** Refuses a wrong guess, and counts it against the address. */
   #wrongGuess(connection: Connection, reason: "noSuchRoom" | "badToken"): void {
-    this.#note(this.#failures, connection.address);
+    this.#failures.record(connection.address);
     this.#refuseAndClose(connection, reason);
   }
 
@@ -324,7 +307,7 @@ export class Rooms {
     connection.cancelFirst = undefined;
     if (message.type === "resumeRoom" || message.type === "join" || message.type === "rejoin") {
       // Too many wrong guesses from this address: no more tries until the minute slides.
-      if (this.#recent(this.#failures, connection.address) >= FAILED_TRIES_PER_MINUTE) return this.#refuseAndClose(connection, "tooFast");
+      if (this.#failures.wait(connection.address) > 0) return this.#refuseAndClose(connection, "tooFast");
     }
     switch (message.type) {
       case "openRoom":
@@ -341,12 +324,12 @@ export class Rooms {
   }
 
   #openRoom(connection: Connection): void {
-    if (this.#recent(this.#opened, connection.address) >= ROOMS_OPENED_PER_MINUTE) return this.#refuseAndClose(connection, "tooFast");
+    if (this.#opened.wait(connection.address) > 0) return this.#refuseAndClose(connection, "tooFast");
     if (this.#rooms.size >= this.#maxRooms) return this.#refuseAndClose(connection, "tooManyRooms");
     let here = 0;
     for (const open of this.#rooms.values()) if (open.openedBy === connection.address) here += 1;
     if (here >= MAX_OPEN_ROOMS_PER_ADDRESS) return this.#refuseAndClose(connection, "tooManyRoomsHere");
-    this.#note(this.#opened, connection.address);
+    this.#opened.record(connection.address);
     const room: RoomState = {
       code: this.#newCode(),
       openedBy: connection.address,
@@ -402,10 +385,7 @@ export class Rooms {
   #rejoin(connection: Connection, code: string, seatToken: string): void {
     const room = this.#rooms.get(code);
     if (room === undefined) return this.#wrongGuess(connection, "noSuchRoom");
-    // Every Seat is compared, without stopping at a match, so the time taken says nothing about
-    // which Seat (if any) the token belongs to.
-    let seat: SeatState | undefined;
-    for (const candidate of room.seats) if (sameToken(candidate.token, seatToken) && seat === undefined) seat = candidate;
+    const seat = room.seats.find((candidate) => sameToken(candidate.token, seatToken));
     if (seat === undefined) return this.#wrongGuess(connection, "badToken");
     const older = seat.phone;
     seat.phone = connection;

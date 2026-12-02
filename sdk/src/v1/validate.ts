@@ -2,7 +2,7 @@
  * Checks a View, a Look or a Drawing that arrives as `unknown`.
  *
  * Why by hand: a View comes from a stranger's Game, so the site can't trust its TypeScript types,
- * and `sdk` has no dependencies (it is bundled into every Game), so there is no Zod here.
+ * and `sdk` has no dependencies, so there is no Zod here.
  *
  * Every check returns a list of problems instead of stopping at the first one, and each problem
  * says where it is and what to fix, in words a Game author can act on:
@@ -48,9 +48,6 @@ export const MAX_DRAWING_POINTS = 2_000;
 export const DRAWING_SIZE = 1_000;
 /** Characters in a path's `d`. */
 export const MAX_PATH_LENGTH = 2_000;
-
-// These four are not in the build plan. They close gaps it left open, and are listed, with the
-// other rules this file adds, in the step's report for the owner to confirm.
 
 /** Points in one polygon. Without it, one polygon could hold millions of numbers. */
 export const MAX_POLYGON_POINTS = 1_000;
@@ -247,43 +244,95 @@ function fields(v: unknown, at: string, p: Problems, noun: string, table: Readon
 }
 
 // ---------------------------------------------------------------------------------------------
-// Actions
+// Actions, and plain data
 
 /**
  * An Action inside a View: a plain object with a string `type`, made only of what JSON keeps
- * (it is sent to a phone and back). `noun` and `field` say what it belongs to, for the message.
+ * (it is sent to a phone and back). `noun` says what it belongs to, for the message.
  */
 function action(v: unknown, at: string, p: Problems, noun: string): void {
   if (!isRecord(v) || typeof v["type"] !== "string") {
     p.add(at, `${noun} needs an action with a "type"`);
     return;
   }
-  json(v, at, p, 0);
+  for (const problem of plainDataProblems(v, at, { maxDepth: MAX_ACTION_DEPTH })) p.add(problem.at, `is ${problem.found}`);
 }
 
-/** What JSON keeps whole. An object field set to `undefined` is allowed: JSON leaves it out. */
-function json(v: unknown, at: string, p: Problems, depth: number): void {
-  if (depth > MAX_ACTION_DEPTH) {
-    p.add(at, `an action may nest at most ${MAX_ACTION_DEPTH} levels deep`);
-    return;
-  }
-  if (v === null || typeof v === "string" || typeof v === "boolean") return;
-  if (typeof v === "number") {
-    if (!Number.isFinite(v)) p.add(at, "must be a finite number: JSON can't carry NaN or Infinity");
-    return;
-  }
-  if (Array.isArray(v)) {
-    for (let i = 0; i < v.length; i++) {
-      if (v[i] === undefined) p.add(`${at}[${i}]`, "must not be undefined: JSON turns it into null");
-      else json(v[i], `${at}[${i}]`, p, depth + 1);
+/** One place where a value isn't plain data: `at` is the path to it, `found` is what is there. */
+export interface PlainDataProblem {
+  readonly at: string;
+  readonly found: string;
+}
+
+/**
+ * Is this plain data? The one walk that answers it, for an Action in a View and for a Game's state
+ * alike: every place where `value` holds something JSON would drop or change, each to be read as
+ * "`at` is `found`". An empty list means it is plain data.
+ *
+ * An object's field set to `undefined` is allowed. `{ ...state, winner: undefined }` is ordinary
+ * TypeScript, and JSON leaves the field out, so the copy the site keeps simply doesn't have it.
+ *
+ * `maxDepth` refuses deeper nesting without walking it, which also stops at data that contains
+ * itself. Without it the walk follows the data all the way down, so data that contains itself (or
+ * is nested many thousands deep) runs out of stack: a RangeError, for the caller to catch.
+ * `firstOnly` stops at the first problem, for a caller that shows only one.
+ */
+export function plainDataProblems(value: unknown, at: string, options: { readonly maxDepth?: number; readonly firstOnly?: boolean } = {}): PlainDataProblem[] {
+  const maxDepth = options.maxDepth ?? Infinity;
+  const problems: PlainDataProblem[] = [];
+  const enough = (): boolean => options.firstOnly === true && problems.length > 0;
+
+  const walk = (v: unknown, at: string, depth: number): void => {
+    const found = (what: string): void => {
+      problems.push({ at, found: what });
+    };
+    if (depth > maxDepth) return found(`nested too deeply: it may nest at most ${maxDepth} levels deep`);
+    switch (typeof v) {
+      case "string":
+      case "boolean":
+        return;
+      case "number":
+        if (!Number.isFinite(v)) found(`${String(v)}, which JSON turns into null`);
+        return;
+      case "undefined":
+        // An object's field set to undefined never reaches here (see below). This is the value
+        // itself, or an item in a list, which JSON would turn into null.
+        return found("undefined; use null instead");
+      case "function":
+        return found("a function");
+      case "bigint":
+      case "symbol":
+        return found(`a ${typeof v}`);
     }
-    return;
+    if (v === null) return;
+    if (Array.isArray(v)) {
+      for (let i = 0; i < v.length && !enough(); i++) {
+        if (i in v) walk(v[i], `${at}[${i}]`, depth + 1);
+        else problems.push({ at: `${at}[${i}]`, found: "an empty slot, which JSON turns into null" });
+      }
+      return;
+    }
+    // Every primitive returned above; TypeScript can't follow the switch on typeof, hence the cast.
+    if (!isRecord(v)) return found(`a ${kindOf(v as object)}, not a plain object`);
+    for (const key of Object.keys(v)) {
+      if (enough()) return;
+      if (v[key] !== undefined) walk(v[key], `${at}.${key}`, depth + 1);
+    }
+  };
+
+  walk(value, at, 0);
+  return problems;
+}
+
+/** "Set", "Map", "Date", or a class's own name: what kind of object something is, for a problem message. */
+export function kindOf(value: object): string {
+  try {
+    const name: unknown = (Object.getPrototypeOf(value) as { constructor?: { name?: unknown } } | null)?.constructor?.name;
+    if (typeof name === "string" && name !== "" && name !== "Object") return name;
+    return Object.prototype.toString.call(value).slice(8, -1);
+  } catch {
+    return "special object";
   }
-  if (isRecord(v)) {
-    for (const key of Object.keys(v)) if (v[key] !== undefined) json(v[key], `${at}.${key}`, p, depth + 1);
-    return;
-  }
-  p.add(at, "must be plain data (text, numbers, true/false, null, lists and plain objects)");
 }
 
 /** A text box's or drawing pad's Action: an Action minus the field the Player fills in. */
