@@ -335,8 +335,13 @@ export class ScreenRoom {
     save(SAVED, this.#saved);
   }
 
-  /** Sends each phone whose View changed its new View, in as few messages as fit; and the timer if it changed. */
+  /**
+   * Sends each phone whose View changed its new View, in as few messages as fit. When the timer
+   * changed, every phone gets its View again: a phone learns the time left only from a `view`
+   * message, so one whose View stayed the same would otherwise keep counting down the old timer.
+   */
   #sendViews(views: Readonly<Record<string, unknown>>, deadline: number | null, always = false): void {
+    if (deadline !== this.#sentDeadline) this.#sent.clear();
     const changed = new Map<string, unknown>();
     for (const [seatId, view] of Object.entries(views)) {
       const text = JSON.stringify(view);
