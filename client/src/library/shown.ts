@@ -5,13 +5,14 @@
  */
 import type { LibraryEntry } from "./library-api.js";
 
-export type LibrarySort = "az" | "newest" | "played";
+export type LibrarySort = "votes" | "played" | "newest" | "az";
 
 /**
  * The Library's own order: how its list is sorted before a visitor picks another. The home page's
- * shelf shows the first few Games in this order, so the two change together.
+ * shelf shows the first few Games in this order, so the two change together. The site sends the
+ * list in this same order (server/src/library.ts), which is the order the Screen's Lobby shows.
  */
-export const LIBRARY_ORDER: LibrarySort = "az";
+export const LIBRARY_ORDER: LibrarySort = "votes";
 
 export interface LibraryChoice {
   /** Words to find in a title, a description or a Creator's name; empty for every Game. */
@@ -37,6 +38,8 @@ function matches(entry: LibraryEntry, words: readonly string[]): boolean {
 const byTitle = (a: LibraryEntry, b: LibraryEntry) => titles.compare(a.title, b.title) || a.id.localeCompare(b.id);
 
 const ORDERS: Readonly<Record<LibrarySort, (a: LibraryEntry, b: LibraryEntry) => number>> = {
+  // Official games are ranked like any other Game.
+  votes: (a, b) => b.votes - a.votes || b.plays - a.plays || byTitle(a, b),
   az: byTitle,
   // An Official game has no date: they came with the site, so they are the oldest.
   newest: (a, b) => (b.publishedAt ?? -Infinity) - (a.publishedAt ?? -Infinity) || byTitle(a, b),

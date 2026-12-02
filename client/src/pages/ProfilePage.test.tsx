@@ -19,6 +19,7 @@ const game = (title: string, extra: Partial<LibraryEntry> = {}): LibraryEntry =>
   madeBy: "AI-made",
   publishedAt: 100,
   plays: 230,
+  votes: 51,
   ...extra,
 });
 

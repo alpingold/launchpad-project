@@ -96,8 +96,8 @@ test("a Profile is the Creator's name, their description and their published Gam
       name: "Ada",
       description: "I make Games about arguing.",
       games: [
-        { id: "newer", playId: "newer-v1", title: "New One", players: { min: 2, max: 5 }, description: "", creator: "Ada", madeBy: "Uploaded", publishedAt: 200, plays: 0 },
-        { id: "older", playId: "older-v1", title: "Old One", players: { min: 2, max: 5 }, description: "An old Game.", creator: "Ada", madeBy: "Uploaded", publishedAt: 100, plays: 1 },
+        { id: "newer", playId: "newer-v1", title: "New One", players: { min: 2, max: 5 }, description: "", creator: "Ada", madeBy: "Uploaded", publishedAt: 200, plays: 0, votes: 0 },
+        { id: "older", playId: "older-v1", title: "Old One", players: { min: 2, max: 5 }, description: "An old Game.", creator: "Ada", madeBy: "Uploaded", publishedAt: 100, plays: 1, votes: 0 },
       ],
     });
     // Not the email, and not the account's id either: nothing but the keys above.

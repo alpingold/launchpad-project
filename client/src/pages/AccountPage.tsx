@@ -126,6 +126,7 @@ export function DeleteAccountStep({ me, games, onKeep, onDeleted }: { me: Me; ga
       <ul className="my-problems">
         <li>your account, your display name and your Profile</li>
         <li>{theirGames(games)}, every Version of them and their code. They leave the Library straight away</li>
+        <li>the Votes you gave, and the Votes your Games were given</li>
         <li>your Generations, with their ideas and Concepts, and your saved GenAI Studio key</li>
       </ul>
       <p className="page-quiet">The nightly backups still hold a copy for up to 60 days, then it is gone from those too.</p>

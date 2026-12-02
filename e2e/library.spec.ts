@@ -1,6 +1,6 @@
 // The Library on the real site, in each browser: a Creator publishes two Games, and a stranger,
 // signed out, finds them by searching, filters and sorts them, opens one's page and hosts it from
-// there. One database serves the whole run, so every check is scoped to this test's own Games.
+// there; and a signed-in member gives a Game their Vote and takes it back. One database serves the whole run, so every check is scoped to this test's own Games.
 import type { BrowserContext, Page } from "@playwright/test";
 import { BEST_WORD, settles, uploadGame, versionLine } from "./creator-helpers.js";
 import { expect, test } from "./fixtures.js";
@@ -72,6 +72,9 @@ test("a stranger searches the Library, filters and sorts it, opens a Game's page
   await expect(page.getByRole("listitem", { name: `Zinnia ${tag}` })).toContainText(`by ${name}`);
   await expect(page.getByRole("listitem", { name: `Zinnia ${tag}` })).toContainText("Not played yet");
 
+  // The Library opens sorted by most Votes; neither has one, nor a play, so they go by title.
+  await expect(page.getByRole("radio", { name: "Most Votes" })).toBeChecked();
+  await expect(page.getByRole("listitem", { name: `Zinnia ${tag}` })).toContainText("0 Votes");
   // Sorting: newest puts Zinnia first; A–Z puts it back; most played (both unplayed) goes by title.
   const sortBy = (order: string) => page.getByRole("radiogroup", { name: "Sort by" }).getByRole("radio", { name: order }).click();
   await sortBy("Newest");
@@ -80,6 +83,8 @@ test("a stranger searches the Library, filters and sorts it, opens a Game's page
   await sortBy("Most played");
   await expect(cardTitles(page)).toHaveText([`Aster ${tag}`, `Zinnia ${tag}`]);
   await sortBy("A–Z");
+  await expect(cardTitles(page)).toHaveText([`Aster ${tag}`, `Zinnia ${tag}`]);
+  await sortBy("Most Votes");
   await expect(cardTitles(page)).toHaveText([`Aster ${tag}`, `Zinnia ${tag}`]);
 
   // Six people: Aster takes at most 4.
@@ -105,6 +110,13 @@ test("a stranger searches the Library, filters and sorts it, opens a Game's page
   await expect(page.getByText(`Uploaded by ${name}`)).toBeVisible();
   await expect(page.getByText("3 to 8 players")).toBeVisible();
   await expect(page.getByText("Not played yet")).toBeVisible();
+  // Its Votes; signed out, the way to Vote is to sign in, and it comes back to this page.
+  await expect(page.getByText("0 Votes")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in to Vote" })).toHaveAttribute("href", `/sign-in?next=${encodeURIComponent(`/library/${zinniaId}`)}`);
+  // Its Creator sees no button: nobody Votes for their own Game.
+  await creator.goto(`${APP}/library/${zinniaId}`);
+  await expect(creator.getByText("This is your Game, so you can't Vote for it.")).toBeVisible();
+  await expect(creator.getByRole("button", { name: /Vote/ })).toHaveCount(0);
 
   // The Creator's name leads to their Profile, which lists their published Games, and back.
   await page.getByRole("link", { name, exact: true }).click();
@@ -141,6 +153,114 @@ test("an Official game's page, and hosting it from there", async ({ context, ano
   await page.clock.install();
   await page.getByRole("link", { name: "Host this Game" }).click();
   await hostWithPhones(page, another, "Sum It Up");
+});
+
+test("a signed-in member gives a Game their Vote, still has it after a reload, and takes it back", async ({ context, signedIn }) => {
+  // An Official game: the shared account can't Vote for a Game of its own. One database serves the
+  // whole run and other browsers Vote for the same Game, so its count isn't checked here (the
+  // server's own tests do that): only this account's own Vote.
+  await context.addCookies(signedIn.cookies);
+  const page = context.pages()[0] ?? (await context.newPage());
+  await page.goto(`${APP}/library/allotments`);
+  const give = page.getByRole("button", { name: "Give it your Vote" });
+  const takeBack = page.getByRole("button", { name: "Take back your Vote" });
+  // A run that stopped half way may have left the Vote given.
+  await expect(give.or(takeBack)).toBeVisible();
+  if (await takeBack.isVisible()) await takeBack.click();
+  await expect(page.getByText("One Vote for each Game. You can take it back.")).toBeVisible();
+
+  await give.click();
+  await expect(takeBack).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("You voted for this Game.")).toBeVisible();
+  await expect(page.getByText(/^[\d,]+ Votes?$/)).toBeVisible();
+  await page.reload();
+  await expect(takeBack).toBeVisible();
+
+  await takeBack.click();
+  await expect(give).toHaveAttribute("aria-pressed", "false");
+  await page.reload();
+  await expect(give).toBeVisible();
+});
+
+/** Best Word's own Look, as its source writes it. */
+const BEST_WORD_LOOK = 'look: { colors: { background: "#14213d", accent: "#fca311" }, font: "poster", corners: "round" },';
+
+/**
+ * How a Game's page is drawn: the colours and typeface of its Look's area, and the least contrast of
+ * any words in it against what they are drawn on (WCAG's ratio, 1 to 21), measured from what the
+ * browser actually painted. The site's bar and foot are reported too: they must not be in the area.
+ */
+function drawn(page: Page) {
+  return page.evaluate(() => {
+    const channels = (colour: string) => (colour.match(/[\d.]+/g) ?? []).map(Number);
+    const luminance = (colour: string) => {
+      const [r = 0, g = 0, b = 0] = channels(colour).map((channel) => (channel / 255 <= 0.04045 ? channel / 255 / 12.92 : ((channel / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a: string, b: string) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+    const painted = (colour: string) => channels(colour).length === 3 || channels(colour)[3] !== 0;
+    const behind = (element: Element): string => {
+      for (let at: Element | null = element; at !== null; at = at.parentElement) {
+        const colour = getComputedStyle(at).backgroundColor;
+        if (painted(colour)) return colour;
+      }
+      return "rgb(255, 255, 255)";
+    };
+    const area = document.querySelector(".library-game-look");
+    if (area === null) throw new Error("the page has no area in the Game's Look");
+    const withWords = [...area.querySelectorAll("*")].filter((element) => [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== ""));
+    const style = getComputedStyle(area);
+    const colourOf = (selector: string) => getComputedStyle(document.querySelector(selector) ?? document.body).color;
+    return {
+      background: style.backgroundColor,
+      text: style.color,
+      font: style.fontFamily,
+      pieces: withWords.length,
+      leastContrast: Math.min(...withWords.map((element) => contrast(getComputedStyle(element).color, behind(element)))),
+      opacity: Math.min(...withWords.map((element) => Number(getComputedStyle(element).opacity))),
+      siteInside: area.querySelector(".site-nav, .site-foot") !== null || area.closest(".site-nav, .site-foot") !== null,
+      site: `${colourOf(".site-nav a")} ${colourOf(".site-foot")} ${getComputedStyle(document.body).backgroundColor}`,
+    };
+  });
+}
+
+test("each Game's page is drawn in its own Look and can be read, and the site's bar and foot stay the site's", async ({ context, signedIn }) => {
+  const tag = freshTag();
+  await context.addCookies(signedIn.cookies);
+  const page = context.pages()[0] ?? (await context.newPage());
+  expect(BEST_WORD).toContain(BEST_WORD_LOOK);
+  // One Game with no Look at all, and one whose Look is only a background colour, a mid-bright blue
+  // on which the default accent can't be seen.
+  const plainId = await publishGame(page, bestWordAs(`Plain ${tag}`, { min: 3, max: 8 }).replace(BEST_WORD_LOOK, ""), `No Look, ${tag}.`);
+  const blueId = await publishGame(page, bestWordAs(`Blue ${tag}`, { min: 3, max: 8 }).replace(BEST_WORD_LOOK, 'look: { colors: { background: "#3a86ff" } },'), `Only a background, ${tag}.`);
+
+  const pages = new Map<string, Awaited<ReturnType<typeof drawn>>>();
+  for (const id of ["sum-it-up", "scribble-pick", "allotments", plainId, blueId]) {
+    await page.goto(`${APP}/library/${id}`);
+    await expect(page.getByRole("link", { name: "Host this Game" })).toBeVisible();
+    const shown = await drawn(page);
+    pages.set(id, shown);
+    // The title, the link back, the button, who made it and the facts are all in the Look.
+    expect(shown.pieces, id).toBeGreaterThanOrEqual(6);
+    // What the Playtest demands of a Look's text: 4.5 to 1, and nothing dimmed below it.
+    expect(shown.leastContrast, id).toBeGreaterThanOrEqual(4.5);
+    expect(shown.opacity, id).toBe(1);
+    expect(shown.siteInside, id).toBe(false);
+  }
+  const of = (id: string) => pages.get(id)!;
+  // Each in its Game's own colours and typeface.
+  expect(of("sum-it-up").background).toBe("rgb(255, 243, 176)");
+  expect(of("sum-it-up").text).toBe("rgb(51, 92, 103)");
+  expect(of("scribble-pick").background).toBe("rgb(29, 26, 47)");
+  expect(of("scribble-pick").text).toBe("rgb(255, 255, 255)");
+  expect(of("sum-it-up").font).toContain("Anton");
+  expect(of("scribble-pick").font).toContain("Patrick Hand");
+  expect(new Set([...pages.values()].map((shown) => shown.background)).size).toBe(pages.size);
+  // No Look: the default. Only a background: that colour, and black words, which can be read on it.
+  expect(of(plainId)).toMatchObject({ background: "rgb(244, 244, 241)", text: "rgb(0, 0, 0)" });
+  expect(of(blueId)).toMatchObject({ background: "rgb(58, 134, 255)", text: "rgb(0, 0, 0)" });
+  // The site's own bar, foot and ground are the same on every Game's page.
+  expect(new Set([...pages.values()].map((shown) => shown.site)).size).toBe(1);
 });
 
 test("a Game nobody can see has no page: the same answer as one that never existed", async ({ context }) => {

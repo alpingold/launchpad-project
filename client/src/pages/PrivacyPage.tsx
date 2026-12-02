@@ -34,6 +34,10 @@ export function PrivacyPage() {
           plain text, which you can change or empty on your account's page.
         </p>
         <p>
+          If you give a Game your Vote, the site keeps that you did: your account and that Game, and nothing else, not even when. Everyone sees how many Votes a Game has; nobody
+          but you is shown whose they are. Taking a Vote back deletes it.
+        </p>
+        <p>
           While a Game is published, anyone can see its title and description, and load the built code of each of its Versions that passed the check: your code made
           into one readable file. The file you uploaded, as you uploaded it, is shown only to you.
         </p>
@@ -143,7 +147,7 @@ export function PrivacyPage() {
           your email address first, so it can't happen by accident.
         </p>
         <p>
-          That removes, at once, your account, your Games, the code of every Version of them, their counts of plays, your GenAI Studio key and your Generations, and
+          That removes, at once, your account, your Games, the code of every Version of them, their counts of plays and their Votes, the Votes you gave, your GenAI Studio key and your Generations, and
           signs you out. What is removed is overwritten in the database, not only marked as gone. A published Game of yours leaves the Library at once. It can't be
           undone; the nightly copies still hold it for up to 60 days (see Backups).
         </p>

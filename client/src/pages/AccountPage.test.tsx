@@ -10,6 +10,7 @@ test("before the confirmation, the step says the Games go too and that the backu
   const html = step(3);
   expect(html).toContain("your account, your display name and your Profile");
   expect(html).toContain("your 3 Games, every Version of them and their code. They leave the Library straight away");
+  expect(html).toContain("the Votes you gave, and the Votes your Games were given");
   expect(html).toContain("The nightly backups still hold a copy for up to 60 days");
   expect(html).toContain("can&#x27;t be undone");
   // Both come before the box the address is typed into.

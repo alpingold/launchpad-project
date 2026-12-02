@@ -313,7 +313,7 @@ order the tables' keys allow (`server/src/db/remove-account.ts`, tested on a dat
 2. its Games are unpublished (a Game and its published Version point at each other, so that link
    goes first);
 3. every Version of its Games, with their code;
-4. its Games' counts of plays;
+4. its Games' counts of plays, the Votes its Games were given and the Votes it gave;
 5. its Games;
 6. its sessions;
 7. its GenAI Studio key, encrypted;

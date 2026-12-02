@@ -10,18 +10,21 @@ import { createGame, createVersion, finishCheck, publish } from "./db/games.js";
 import { saveKey } from "./db/genai-keys.js";
 import { createGeneration } from "./db/generations.js";
 import { emptyLog } from "./db/remove-account.js";
+import { giveVote } from "./db/votes.js";
 import { createServer, openDatabase, RecordedMail, type Database, type RunningServer } from "./index.js";
 
 const SITE = "https://boilergames.test";
-/** Ada's address, and text only her account holds: in a Version's code, her encrypted key, a Generation's idea and her Profile's description. */
+/** Ada's address, and text only her account holds: in a Version's code, her encrypted key, a Generation's idea, her Profile's description and what a Vote of hers is for. */
 const ADA = "ada.secret.7f3a9c@purdue.edu";
 const BO = "bo.stays.51c2@purdue.edu";
 const CODE = "ada-secret-code-7f3a9c";
 const SEALED = "ada-sealed-key-bytes-4e2b1d";
 const IDEA = "ada-generation-text-9d1c5e";
+/** Stands for the id of a Game she voted for, which says what she liked. */
+const VOTED = "ada-voted-for-3c8e1f";
 const ABOUT = "ada-profile-description-3b8e6f";
 /** Everything of Ada's that must leave the file. */
-const HERS = [ADA, CODE, SEALED, IDEA, ABOUT];
+const HERS = [ADA, CODE, SEALED, IDEA, VOTED, ABOUT];
 
 let folder: string;
 let file: string;
@@ -81,7 +84,7 @@ function onDisk(each: string, text: string): boolean {
   return [each, `${each}-wal`, `${each}-journal`].some((part) => existsSync(part) && readFileSync(part).includes(Buffer.from(text)));
 }
 
-/** Ada and Bo, signed in, each with a published Game; Ada with a key, a Generation and a description on her Profile too. All of it in the file, and in a copy made before a migration. */
+/** Ada and Bo, signed in, each with a published Game and a Vote for the other's; Ada with a key, a Generation, a description on her Profile and one more Vote too. All of it in the file, and in a copy made before a migration. */
 async function adaAndBo(): Promise<{ ada: { cookie: string; id: string }; bo: { cookie: string; id: string } }> {
   const ada = await signIn(ADA, "Ada L");
   const bo = await signIn(BO, "Bo B");
@@ -90,6 +93,10 @@ async function adaAndBo(): Promise<{ ada: { cookie: string; id: string }; bo: { 
   saveKey(db, ada.id, { sealed: { ciphertext: Buffer.from(SEALED), nonce: Buffer.alloc(12, 3), tag: Buffer.alloc(16, 4) }, last4: "Kq7%", savedAt: 1 });
   createGeneration(db, { id: "adas-generation", accountId: ada.id, kind: "generation", idea: `An idea: ${IDEA}`, state: "concept", at: 1 });
   expect((await call("POST", "/api/me/description", { body: { description: `I make Games. ${ABOUT}` }, cookie: ada.cookie })).status).toBe(200);
+  giveVote(db, ada.id, { official: VOTED });
+  giveVote(db, ada.id, { gameId: "bos-game" });
+  giveVote(db, bo.id, { gameId: "adas-game" });
+  giveVote(db, bo.id, { official: "bo-voted-for" });
   // Into the file, as a long-running server's rows would be, and a copy as the server makes before a migration.
   expect(emptyLog(db)).toBe(true);
   db.prepare("VACUUM INTO ?").run(copy);
@@ -132,11 +139,13 @@ afterEach(async () => {
 });
 
 test("deleting my account leaves none of its bytes in the file, its write-ahead log or a copy made before a migration, and signs the browser out", async () => {
-  const { ada } = await adaAndBo();
+  const { ada, bo } = await adaAndBo();
 
   const reply = await call("DELETE", "/api/me", { body: { email: ADA }, cookie: ada.cookie });
   expect(reply.status, JSON.stringify(reply.body)).toBe(200);
   expect(reply.body).toEqual({ deleted: true });
+  // Her Votes and the Vote her Game was given are gone; Bo's Vote for another Game stays.
+  expect(db.prepare("SELECT account_id, subject FROM votes").all()).toEqual([{ account_id: bo.id, subject: "official:bo-voted-for" }]);
 
   // At once, with the site still running: nothing waits for a restart.
   for (const text of HERS) {

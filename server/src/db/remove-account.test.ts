@@ -12,6 +12,7 @@ import { saveKey } from "./genai-keys.js";
 import { beginStep, createGeneration, endStep } from "./generations.js";
 import { addPlay } from "./plays.js";
 import { emptyLog, removeAccount } from "./remove-account.js";
+import { giveVote } from "./votes.js";
 
 let db: Database;
 
@@ -29,7 +30,7 @@ function generationsOf(db: Database, accountId: string, text: string, made?: { g
   db.prepare("UPDATE generations SET state = 'failed', reason = 'it failed' WHERE id = ?").run(`${accountId}-gen-failed`);
 }
 
-/** An account with a published Game of two Versions (one played), an unpublished Game, two sessions and a used and an unused sign-in link. */
+/** An account with a published Game of two Versions (one played), an unpublished Game, a Vote for an Official game, two sessions and a used and an unused sign-in link. */
 function someone(id: string, email: string): void {
   createAccount(db, { id, email, createdAt: 1 });
   setDisplayName(db, id, id, id);
@@ -42,6 +43,7 @@ function someone(id: string, email: string): void {
   }
   publish(db, `${id}-published`, `${id}-published-v2`);
   addPlay(db, { gameId: `${id}-published` });
+  giveVote(db, id, { official: "demo" });
   for (const n of [1, 2]) createSession(db, { tokenHash: `${id}-session-${n}`, accountId: id, createdAt: 1, expiresAt: 9e9 });
   for (const n of [1, 2]) createSignInLink(db, { tokenHash: `${id}-link-${n}`, email, createdAt: 1, expiresAt: 9e9 });
   saveKey(db, id, { sealed: { ciphertext: Buffer.from(`${id}-sealed-key`), nonce: Buffer.alloc(12, 1), tag: Buffer.alloc(16, 2) }, last4: "Zq9#", savedAt: 1 });
@@ -56,6 +58,8 @@ function rowsOf(id: string, email: string): Record<string, number> {
     games: count("SELECT count(*) AS n FROM games WHERE owner_id = ?", id),
     versions: count("SELECT count(*) AS n FROM versions WHERE game_id LIKE ? || '-%'", id),
     plays: count("SELECT count(*) AS n FROM plays WHERE subject LIKE ? || '-%'", id),
+    // The Votes it gave. (The Votes its Games were given have their own test.)
+    votes: count("SELECT count(*) AS n FROM votes WHERE account_id = ?", id),
     sessions: count("SELECT count(*) AS n FROM sessions WHERE account_id = ?", id),
     genaiKeys: count("SELECT count(*) AS n FROM genai_keys WHERE account_id = ?", id),
     generations: count("SELECT count(*) AS n FROM generations WHERE account_id = ?", id),
@@ -70,18 +74,26 @@ beforeEach(() => {
   someone("bo", "bo@purdue.edu");
 });
 
-test("removes the account, its Generations and their steps, its Games, every Version's code, its counts of plays, its sessions and its sign-in links", () => {
-  expect(removeAccount(db, "ada@purdue.edu")).toEqual({ generationSteps: 2, generations: 2, games: 2, versions: 4, plays: 1, sessions: 2, genaiKeys: 1, signInLinks: 2, accounts: 1 });
-  expect(rowsOf("ada", "ada@purdue.edu")).toEqual({ accounts: 0, games: 0, versions: 0, plays: 0, sessions: 0, genaiKeys: 0, generations: 0, generationSteps: 0, signInLinks: 0 });
+test("removes the account, its Generations and their steps, its Games, every Version's code, its counts of plays, its Votes, its sessions and its sign-in links", () => {
+  expect(removeAccount(db, "ada@purdue.edu")).toEqual({ generationSteps: 2, generations: 2, games: 2, versions: 4, plays: 1, votes: 1, sessions: 2, genaiKeys: 1, signInLinks: 2, accounts: 1 });
+  expect(rowsOf("ada", "ada@purdue.edu")).toEqual({ accounts: 0, games: 0, versions: 0, plays: 0, votes: 0, sessions: 0, genaiKeys: 0, generations: 0, generationSteps: 0, signInLinks: 0 });
   // No row is left pointing at something gone.
   expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+});
+
+test("removes the Votes the account gave and the Votes its Games were given, and no other Vote", () => {
+  giveVote(db, "ada", { gameId: "bo-published" });
+  giveVote(db, "bo", { gameId: "ada-published" });
+  // Ada's two and the one for her Game; Bo's Vote for the Official game stays.
+  expect(removeAccount(db, "ada@purdue.edu")?.votes).toBe(3);
+  expect(db.prepare("SELECT account_id, subject FROM votes").all()).toEqual([{ account_id: "bo", subject: "official:demo" }]);
 });
 
 test("leaves everyone else's alone", () => {
   const before = rowsOf("bo", "bo@purdue.edu");
   removeAccount(db, "ada@purdue.edu");
   expect(rowsOf("bo", "bo@purdue.edu")).toEqual(before);
-  expect(before).toEqual({ accounts: 1, games: 2, versions: 4, plays: 1, sessions: 2, genaiKeys: 1, generations: 2, generationSteps: 2, signInLinks: 2 });
+  expect(before).toEqual({ accounts: 1, games: 2, versions: 4, plays: 1, votes: 1, sessions: 2, genaiKeys: 1, generations: 2, generationSteps: 2, signInLinks: 2 });
 });
 
 test("finds the account however the address is typed", () => {
@@ -100,7 +112,7 @@ test("works on an older copy of the database, made before the tables for Games a
   createAccount(old, { id: "ada", email: "ada@purdue.edu", createdAt: 1 });
   createSession(old, { tokenHash: "s", accountId: "ada", createdAt: 1, expiresAt: 9e9 });
   createSignInLink(old, { tokenHash: "l", email: "ada@purdue.edu", createdAt: 1, expiresAt: 9e9 });
-  expect(removeAccount(old, "ada@purdue.edu")).toEqual({ generationSteps: 0, generations: 0, games: 0, versions: 0, plays: 0, sessions: 1, genaiKeys: 0, signInLinks: 1, accounts: 1 });
+  expect(removeAccount(old, "ada@purdue.edu")).toEqual({ generationSteps: 0, generations: 0, games: 0, versions: 0, plays: 0, votes: 0, sessions: 1, genaiKeys: 0, signInLinks: 1, accounts: 1 });
   expect(old.prepare("SELECT count(*) AS n FROM accounts").get()?.["n"]).toBe(0);
   old.close();
 });
@@ -113,6 +125,8 @@ describe("what is removed is overwritten, not only marked as free", () => {
   const SEALED = "ada-sealed-key-bytes-4e2b1d";
   /** In her Generations: their idea, Concept, code and a step's problem. */
   const GENERATED = "ada-generation-text-9d1c5e";
+  /** What she voted for: stands for a Game's id, which says what she liked. */
+  const VOTED = "ada-voted-for-3c8e1f";
   let folder: string;
   beforeEach(() => {
     folder = mkdtempSync(join(tmpdir(), "remove-"));
@@ -132,6 +146,7 @@ describe("what is removed is overwritten, not only marked as free", () => {
     saveKey(db, "ada", { sealed: { ciphertext: Buffer.from(SEALED), nonce: Buffer.alloc(12, 3), tag: Buffer.alloc(16, 4) }, last4: "Kq7%", savedAt: 1 });
     finishCheck(db, "v", { ok: true, bundle: "//", about: { title: "g", players: { min: 1, max: 4 } } }, 1);
     generationsOf(db, "ada", GENERATED, { gameId: "g", versionId: "v" });
+    giveVote(db, "ada", { official: VOTED });
     createAccount(db, { id: "bo", email: "bo@purdue.edu", createdAt: 1 });
     // Into the file, as a long-running server's rows would be, and the log emptied.
     expect(emptyLog(db)).toBe(true);
@@ -150,6 +165,7 @@ describe("what is removed is overwritten, not only marked as free", () => {
     emptyLog(db);
     db.close();
     expect(onDisk(file, GENERATED)).toBe(true);
+    expect(onDisk(file, VOTED)).toBe(true);
     expect(onDisk(file, SEALED)).toBe(true);
     expect(onDisk(file, SECRET)).toBe(true);
     expect(onDisk(file, EMAIL)).toBe(true);
@@ -165,6 +181,7 @@ describe("what is removed is overwritten, not only marked as free", () => {
     expect(onDisk(file, EMAIL)).toBe(false);
     expect(onDisk(file, SEALED)).toBe(false);
     expect(onDisk(file, GENERATED)).toBe(false);
+    expect(onDisk(file, VOTED)).toBe(false);
     expect(onDisk(file, "bo@purdue.edu")).toBe(true);
   });
 
@@ -182,5 +199,6 @@ describe("what is removed is overwritten, not only marked as free", () => {
     expect(onDisk(copy, EMAIL)).toBe(false);
     expect(onDisk(copy, SEALED)).toBe(false);
     expect(onDisk(copy, GENERATED)).toBe(false);
+    expect(onDisk(copy, VOTED)).toBe(false);
   });
 });

@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { aboutPlays, playerCount, type LibraryEntry } from "./library-api.js";
-import { howMany, shown, type LibraryChoice } from "./shown.js";
+import { aboutPlays, playerCount, votesFact, type LibraryEntry } from "./library-api.js";
+import { howMany, LIBRARY_ORDER, shown, type LibraryChoice } from "./shown.js";
 
 function entry(id: string, change: Partial<LibraryEntry> = {}): LibraryEntry {
-  return { id, playId: id, title: id, players: { min: 2, max: 6 }, description: "", creator: "Ada", madeBy: "Uploaded", publishedAt: 100, plays: 0, ...change };
+  return { id, playId: id, title: id, players: { min: 2, max: 6 }, description: "", creator: "Ada", madeBy: "Uploaded", publishedAt: 100, votes: 0, plays: 0, ...change };
 }
 
 const ANY: LibraryChoice = { search: "", people: null, sort: "az" };
@@ -58,6 +58,18 @@ describe("sorting", () => {
     expect(ids(shown(entries, { ...ANY, sort: "played" }))).toEqual(["o1", "u2", "u1", "u4", "u3"]);
   });
 
+  test("most Votes, the order the Library opens in: by Votes; a tie by counted plays; still level, by title", () => {
+    const voted = [
+      entry("o1", { title: "Sum It Up", madeBy: "Official", creator: null, publishedAt: null, votes: 2, plays: 40 }),
+      entry("u1", { title: "apple race", votes: 0, plays: 99 }),
+      entry("u2", { title: "Zebra", votes: 5, plays: 0 }),
+      entry("u3", { title: "Level 10", votes: 2, plays: 41 }),
+      entry("u4", { title: "Level 9", votes: 2, plays: 40 }),
+    ];
+    expect(LIBRARY_ORDER).toBe("votes");
+    expect(ids(shown(voted, { ...ANY, sort: "votes" }))).toEqual(["u2", "u3", "u4", "o1", "u1"]);
+  });
+
   test("the list it was given is left alone", () => {
     const before = ids(entries);
     shown(entries, { ...ANY, sort: "played" });
@@ -68,6 +80,15 @@ describe("sorting", () => {
 test("the words for plays and Players", () => {
   expect([0, 1, 2, 1234].map(aboutPlays)).toEqual(["Not played yet", "About 1 play", "About 2 plays", "About 1,234 plays"]);
   expect([playerCount({ min: 2, max: 6 }), playerCount({ min: 4, max: 4 }), playerCount({ min: 1, max: 1 })]).toEqual(["2 to 6 players", "4 players", "1 player"]);
+});
+
+test("the words for Votes", () => {
+  expect([0, 1, 2, 1234].map(votesFact)).toEqual([
+    { count: "0", word: "Votes" },
+    { count: "1", word: "Vote" },
+    { count: "2", word: "Votes" },
+    { count: "1,234", word: "Votes" },
+  ]);
 });
 
 test("the Library says how many Games it has, and one Game is not \"1 Games\"", () => {

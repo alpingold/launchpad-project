@@ -101,7 +101,7 @@ class Client {
 describe("HTTP", () => {
   test("serves the built client, the list of Official games, and each Game's bundle", async () => {
     expect(await (await fetch(`http://${base}/`)).text()).toContain("BoilerGames");
-    expect(await (await fetch(`http://${base}/api/library`)).json()).toEqual([{ ...GAME, playId: "demo", description: "", creator: null, madeBy: "Official", publishedAt: null, plays: 0 }]);
+    expect(await (await fetch(`http://${base}/api/library`)).json()).toEqual([{ ...GAME, playId: "demo", description: "", creator: null, madeBy: "Official", publishedAt: null, votes: 0, plays: 0 }]);
     const bundle = await fetch(`http://${base}/api/games/demo/bundle.js`);
     // As text, never as a script: the site never runs a Game's code itself (games.ts).
     expect(bundle.headers.get("content-type")).toContain("text/plain");
