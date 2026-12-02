@@ -171,6 +171,9 @@ a { color: inherit; text-underline-offset: 3px; }
 .page-quiet { margin: 0; color: var(--site-quiet-ink); font-size: var(--site-small); }
 .page-link { font: inherit; background: none; border: none; color: var(--site-ink); text-decoration: underline; text-underline-offset: inherit; cursor: pointer; }
 .page-actions { display: flex; flex-wrap: wrap; gap: var(--site-space-6); align-items: center; }
+/* The account page: signing out and the quiet way to delete, set apart under a seam. Its confirm step is a notice that holds a form. */
+.account-end { justify-content: space-between; border-top: var(--site-thick) solid var(--site-line); padding-top: var(--site-space-6); }
+.account-delete.page-notice { padding-bottom: var(--site-space-6); }
 
 /* Two wordings of one thing, for a wide window and a narrow one (a phone): the page holds both. */
 .site-narrow-only { display: none; }

@@ -288,9 +288,15 @@ Then on the server, as root: stop the site (`systemctl stop boilergames`), move 
 
 ### Removing an account by hand
 
-Until the site has its own delete button (BUILD-PLAN, Step 13), someone who wants their account gone writes to
-hello@boilergames.party (the privacy page says so). Check that the message comes from the address
-the account signs in with. Then, on the server, as the site's user:
+A member deletes their own account on the site: signed in, their name at the top of a page leads to
+`/account`, and "Delete my account" there asks them to type their email address, then removes the
+account and signs the browser out (`DELETE /api/me` in `server/src/sign-in.ts`, tested through the
+route in `server/src/delete-account.test.ts`). Nobody has to write to the owner for it.
+
+The command below runs the same removal (`removeAccountEverywhere` in
+`server/src/db/remove-account.ts`), for the one case the button can't cover: someone who can no
+longer sign in and writes to hello@boilergames.party instead. Check that the message comes from the
+address the account signs in with. Then, on the server, as the site's user:
 
     sudo -u boilergames /usr/local/bin/node /opt/boilergames/current/server/dist/remove-account.js
 

@@ -24,6 +24,6 @@ test("the privacy page is linked from the foot of the front page, the Screen's L
 test("at phone width, the privacy page doesn't scroll sideways", async ({ another }) => {
   const phone = await (await another("narrow", PHONE)).newPage();
   await phone.goto(`${APP}/privacy`);
-  await expect(phone.getByRole("heading", { name: "Having your account removed" })).toBeVisible();
+  await expect(phone.getByRole("heading", { name: "Deleting your account" })).toBeVisible();
   expect(await phone.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
 });
