@@ -49,6 +49,12 @@ ProtectSystem=strict
 # /var/log), and anything else that is ever put there, all gone at once. Only its private /var/tmp
 # (PrivateTmp below) appears in it.
 TemporaryFileSystem=/var:ro
+# An empty /run of its own. The real one holds the system's local sockets (the system bus, the
+# journal, snapd, the name resolver), and a socket is not the network: with them in view a Game
+# wrote lines into the system log and had the resolver look names up on the real network, which is
+# a way out (attacked on a throwaway server on 2026-12-02; all seven attacks got through until this
+# line). The runner needs nothing there: systemd hands it its connection and its log already open.
+TemporaryFileSystem=/run:ro
 # /home, /root and /run/user: not there at all.
 ProtectHome=yes
 # The rest it has no need to read: not there at all. ("-": fine if one doesn't exist.) The site's
