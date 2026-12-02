@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { WebSocket } from "ws";
 import * as playtest from "@boilergames/playtest";
 import { playsOf } from "./db/plays.js";
+import { PROFILE_DESCRIPTION_MAX } from "./profiles.js";
 import { DESCRIPTION_MAX, UPLOADS_PER_DAY, UPLOADS_PER_HOUR } from "./games.js";
 import { MAX_IDEA_CHARS, MAX_REQUEST_CHARS } from "./generations/numbers.js";
 import { createServer, forwardedAddress, IN_MEMORY, MAX_SOCKETS_PER_ADDRESS, OPEN_ROOMS_PATH, openDatabase, realClock, WEBSOCKET_PATH, type RunningServer } from "./index.js";
@@ -115,9 +116,9 @@ describe("HTTP", () => {
 
   test("the lengths a page holds its text boxes to are the site's own, not copies", async () => {
     const { lengths } = (await (await fetch(`http://${base}/api/config`)).json()) as { lengths: unknown };
-    expect(lengths).toEqual({ displayNameMin: DISPLAY_NAME_MIN, displayNameMax: DISPLAY_NAME_MAX, descriptionMax: DESCRIPTION_MAX, ideaMax: MAX_IDEA_CHARS, noteMax: MAX_REQUEST_CHARS });
+    expect(lengths).toEqual({ displayNameMin: DISPLAY_NAME_MIN, displayNameMax: DISPLAY_NAME_MAX, descriptionMax: DESCRIPTION_MAX, profileDescriptionMax: PROFILE_DESCRIPTION_MAX, ideaMax: MAX_IDEA_CHARS, noteMax: MAX_REQUEST_CHARS });
     // As plain numbers too, so a slip in a constant shows here.
-    expect(lengths).toEqual({ displayNameMin: 2, displayNameMax: 30, descriptionMax: 300, ideaMax: 2000, noteMax: 1000 });
+    expect(lengths).toEqual({ displayNameMin: 2, displayNameMax: 30, descriptionMax: 300, profileDescriptionMax: 300, ideaMax: 2000, noteMax: 1000 });
   });
 
   test("the limits /make quotes are the Playtest's own numbers and the site's own Upload limits, not copies", async () => {

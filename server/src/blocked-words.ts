@@ -1,6 +1,6 @@
 /**
  * Blocked words: words the site refuses where text becomes public, in
- * a display name when it is chosen, and in a Game's title and description when it is published (and
+ * a display name when it is chosen, in a Profile's description when it is saved, and in a Game's title and description when it is published (and
  * a description changed while published).
  *
  * The list is short on purpose: slurs and the crudest words, the ones nobody could defend in a
@@ -68,5 +68,6 @@ export function blockedWordIn(text: string): string | undefined {
 export const refusals = {
   displayName: (word: string) => `That display name has a word the site doesn't allow: "${word}". Pick another.`,
   title: (word: string) => `The Game's title has a word the site doesn't allow: "${word}". Change the title in the Game's code, upload it as a new Version and publish that.`,
+  profileDescription: (word: string) => `Your Profile's description has a word the site doesn't allow: "${word}". Change it and try again.`,
   description: (word: string) => `The description has a word the site doesn't allow: "${word}". Change it and try again.`,
 } as const;

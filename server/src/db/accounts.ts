@@ -15,15 +15,17 @@ export interface Account {
   readonly email: string;
   /** What other people see. Null until the account picks one. */
   readonly displayName: string | null;
+  /** What they wrote for their Profile: public, plain text, "" until they write one. */
+  readonly description: string;
   readonly admin: boolean;
   readonly createdAt: number;
 }
 
 const accountRow = z
-  .object({ id: z.string(), email: z.string(), display_name: z.string().nullable(), admin: z.union([z.literal(0), z.literal(1)]), created_at: z.number().int() })
-  .transform((row): Account => ({ id: row.id, email: row.email, displayName: row.display_name, admin: row.admin === 1, createdAt: row.created_at }));
+  .object({ id: z.string(), email: z.string(), display_name: z.string().nullable(), description: z.string(), admin: z.union([z.literal(0), z.literal(1)]), created_at: z.number().int() })
+  .transform((row): Account => ({ id: row.id, email: row.email, displayName: row.display_name, description: row.description, admin: row.admin === 1, createdAt: row.created_at }));
 
-const ACCOUNT_COLUMNS = "accounts.id, accounts.email, accounts.display_name, accounts.admin, accounts.created_at";
+const ACCOUNT_COLUMNS = "accounts.id, accounts.email, accounts.display_name, accounts.description, accounts.admin, accounts.created_at";
 
 export function accountByEmail(db: Database, email: string): Account | undefined {
   return one(accountRow, db.prepare(`SELECT ${ACCOUNT_COLUMNS} FROM accounts WHERE email = ?`).get(email));
@@ -31,7 +33,7 @@ export function accountByEmail(db: Database, email: string): Account | undefined
 
 export function createAccount(db: Database, account: { readonly id: string; readonly email: string; readonly createdAt: number }): Account {
   db.prepare("INSERT INTO accounts (id, email, created_at) VALUES (?, ?, ?)").run(account.id, account.email, account.createdAt);
-  return { id: account.id, email: account.email, displayName: null, admin: false, createdAt: account.createdAt };
+  return { id: account.id, email: account.email, displayName: null, description: "", admin: false, createdAt: account.createdAt };
 }
 
 /**
@@ -43,6 +45,31 @@ export function setDisplayName(db: Database, accountId: string, name: string, ke
   if (taken !== undefined) return "taken";
   db.prepare("UPDATE accounts SET display_name = ?, display_name_key = ? WHERE id = ?").run(name, key, accountId);
   return "set";
+}
+
+/** Sets the description on the account's Profile. */
+export function setProfileDescription(db: Database, accountId: string, description: string): void {
+  db.prepare("UPDATE accounts SET description = ? WHERE id = ?").run(description, accountId);
+}
+
+/**
+ * What an account shows everyone: its display name and its description. `id` is for the server's
+ * own next query and is told to nobody. Its email is never read here.
+ */
+export interface PublicAccount {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+}
+
+/**
+ * The public part of the account whose display name has this key (the form of a name that is
+ * unique: setDisplayName), or undefined. An account that hasn't picked a name has no key, so it
+ * is never found.
+ */
+export function publicAccountByNameKey(db: Database, key: string): PublicAccount | undefined {
+  const row = db.prepare("SELECT id, display_name AS name, description FROM accounts WHERE display_name_key = ?").get(key);
+  return one(z.object({ id: z.string(), name: z.string(), description: z.string() }), row);
 }
 
 export function createSignInLink(db: Database, link: { readonly tokenHash: string; readonly email: string; readonly createdAt: number; readonly expiresAt: number }): void {

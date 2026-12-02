@@ -33,7 +33,7 @@ export interface LibraryEntry {
   readonly players: { readonly min: number; readonly max: number };
   readonly look?: unknown;
   readonly description: string;
-  /** The Creator's display name; null for an Official game, which the site made. */
+  /** The Creator's display name, which is also where their Profile is (/profile/<name>); null for an Official game, which the site made. */
   readonly creator: string | null;
   /** How it was made (the glossary's "Made by"): "AI-made" when the site's AI made any of its Versions. */
   readonly madeBy: "Official" | "Uploaded" | "AI-made";
@@ -66,7 +66,7 @@ function officialEntry(database: Database, official: OfficialGames, listing: Lis
   };
 }
 
-function uploadedEntry(row: LibraryRow): LibraryEntry {
+export function uploadedEntry(row: LibraryRow): LibraryEntry {
   const { title, players, look } = row.about;
   return {
     id: row.gameId,

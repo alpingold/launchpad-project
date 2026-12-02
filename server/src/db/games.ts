@@ -336,6 +336,11 @@ export function libraryGames(db: Database, most: number): LibraryRow[] {
   return all(libraryRow, db.prepare(`${LIBRARY_SELECT} ORDER BY versions.created_at DESC, games.id LIMIT ?`).all(most));
 }
 
+/** One Creator's published Games, newest first: what their Profile lists. */
+export function libraryGamesBy(db: Database, ownerId: string): LibraryRow[] {
+  return all(libraryRow, db.prepare(`${LIBRARY_SELECT} AND games.owner_id = ? ORDER BY versions.created_at DESC, games.id`).all(ownerId));
+}
+
 /** One published Game by its Game id, or undefined: unpublished, taken down and never-existing alike. */
 export function libraryGame(db: Database, gameId: string): LibraryRow | undefined {
   return one(libraryRow, db.prepare(`${LIBRARY_SELECT} AND games.id = ?`).get(gameId));

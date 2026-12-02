@@ -186,7 +186,7 @@ describe("signing in", () => {
     expect(set).toMatch(/; Path=\//);
     expect(set).toMatch(/; Max-Age=7776000/);
     expect(set).not.toMatch(/Domain=/i);
-    expect(await me(cookie)).toEqual({ id: expect.any(String), email: "ada@purdue.edu", displayName: null });
+    expect(await me(cookie)).toEqual({ id: expect.any(String), email: "ada@purdue.edu", displayName: null, description: "" });
   });
 
   test("signing in again with the same address finds the same account", async () => {

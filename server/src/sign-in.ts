@@ -68,6 +68,8 @@ export interface Me {
   readonly id: string;
   readonly email: string;
   readonly displayName: string | null;
+  /** What they wrote for their Profile; "" until they write one. */
+  readonly description: string;
 }
 
 export interface SignInOptions {
@@ -114,7 +116,17 @@ export function displayName(typed: string): { readonly ok: true; readonly name: 
   const length = [...name].length;
   if (length < DISPLAY_NAME_MIN || length > DISPLAY_NAME_MAX) return { ok: false, error: `A display name is ${DISPLAY_NAME_MIN} to ${DISPLAY_NAME_MAX} characters.` };
   if (!/[\p{L}\p{N}]/u.test(name)) return { ok: false, error: "A display name needs at least one letter or digit." };
-  return { ok: true, name, key: name.normalize("NFKC").toLowerCase() };
+  return { ok: true, name, key: displayNameKey(name) };
+}
+
+/** A display name's key: the form that must be unique, and that a Profile is found by. */
+export function displayNameKey(name: string): string {
+  return name.normalize("NFC").trim().normalize("NFKC").toLowerCase();
+}
+
+/** An account as the server tells it to that account itself, and to nobody else. */
+export function accountToItself(account: Account): Me {
+  return { id: account.id, email: account.email, displayName: account.displayName, description: account.description };
 }
 
 function hash(token: string): string {
@@ -199,7 +211,7 @@ export function signInRoutes(options: SignInOptions): SignIn {
     return found.account;
   }
 
-  const me = (account: Account): Me => ({ id: account.id, email: account.email, displayName: account.displayName });
+  const me = accountToItself;
 
   function tooMany(response: Response, waitMs: number, what: string): void {
     response.setHeader("Retry-After", String(Math.ceil(waitMs / 1000)));

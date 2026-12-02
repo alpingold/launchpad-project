@@ -16,6 +16,7 @@ import { MAX_IDEA_CHARS, MAX_REQUEST_CHARS } from "./generations/numbers.js";
 import type { KeySecret } from "./generations/key-secret.js";
 import type { Model } from "./generations/model.js";
 import { Pipeline } from "./generations/pipeline.js";
+import { PROFILE_DESCRIPTION_MAX, profileRoutes } from "./profiles.js";
 import { libraryRoutes } from "./library.js";
 import type { Mail } from "./mail.js";
 import { playCounter } from "./plays.js";
@@ -62,7 +63,7 @@ const READING = new Set(["GET", "HEAD", "OPTIONS"]);
 export const MAX_BODY_BYTES = 16 * 1024;
 
 /** The client's pages. Each is the same index.html; the client draws the page its path names. */
-const PAGES = ["/screen", "/play", "/sign-in", "/sign-in/confirm", "/sign-in/name", "/my/games", "/my/games/:id", "/library", "/library/:id", "/make", "/privacy", "/my/genai-key", "/make/ai", "/my/generations/:id"];
+const PAGES = ["/screen", "/play", "/sign-in", "/sign-in/confirm", "/sign-in/name", "/my/games", "/my/games/:id", "/library", "/library/:id", "/profile/:name", "/account", "/make", "/privacy", "/my/genai-key", "/make/ai", "/my/generations/:id"];
 
 /**
  * Every request that changes something passes here first, before its body is read and before any
@@ -137,6 +138,7 @@ export function createSite(options: SiteOptions & SiteParts): Site {
   const games = gameRoutes({ database: options.database, clock: options.clock, playtest: options.playtest, official, signedIn: signIn.signedIn });
   app.use(games.router);
   app.use(libraryRoutes({ database: options.database, official }));
+  app.use(profileRoutes({ database: options.database, signedIn: signIn.signedIn }));
   const plays = playCounter({ database: options.database, clock: options.clock, official });
   // The AI maker is on only with a model, a key secret and the Playtest (shared with Uploads):
   // without any of them, a release runs as before, the maker's pages say it isn't available, and its
@@ -153,7 +155,7 @@ export function createSite(options: SiteOptions & SiteParts): Site {
   // What the pages need to know about this deployment: where the Game frame is served, and the
   // limits a Game is held to (for /make), how long what a visitor types may be, and whether the AI
   // maker is on.
-  const lengths = { displayNameMin: DISPLAY_NAME_MIN, displayNameMax: DISPLAY_NAME_MAX, descriptionMax: DESCRIPTION_MAX, ideaMax: MAX_IDEA_CHARS, noteMax: MAX_REQUEST_CHARS };
+  const lengths = { displayNameMin: DISPLAY_NAME_MIN, displayNameMax: DISPLAY_NAME_MAX, descriptionMax: DESCRIPTION_MAX, profileDescriptionMax: PROFILE_DESCRIPTION_MAX, ideaMax: MAX_IDEA_CHARS, noteMax: MAX_REQUEST_CHARS };
   app.get("/api/config", (_request, response) => {
     response.json({ frameUrl: options.frameUrl, limits: GAME_LIMITS, lengths, aiMaker });
   });
