@@ -6,6 +6,7 @@
  * only their hashes do.
  */
 import { z } from "zod";
+import { randomAvatar, type Avatar } from "../avatars.js";
 import type { Database } from "./database.js";
 import { one } from "./rows.js";
 
@@ -17,23 +18,56 @@ export interface Account {
   readonly displayName: string | null;
   /** What they wrote for their Profile: public, plain text, "" until they write one. */
   readonly description: string;
+  /** Their Avatar's seven choices: public, wherever their name is. */
+  readonly avatar: Avatar;
   readonly admin: boolean;
   readonly createdAt: number;
 }
 
-const accountRow = z
-  .object({ id: z.string(), email: z.string(), display_name: z.string().nullable(), description: z.string(), admin: z.union([z.literal(0), z.literal(1)]), created_at: z.number().int() })
-  .transform((row): Account => ({ id: row.id, email: row.email, displayName: row.display_name, description: row.description, admin: row.admin === 1, createdAt: row.created_at }));
+/** The seven columns an Avatar is kept in, as a row has them. */
+const avatarColumns = {
+  avatar_head: z.number().int(),
+  avatar_eyes: z.number().int(),
+  avatar_mouth: z.number().int(),
+  avatar_brows: z.number().int(),
+  avatar_nose: z.number().int(),
+  avatar_face: z.number().int(),
+  avatar_background: z.number().int(),
+};
 
-const ACCOUNT_COLUMNS = "accounts.id, accounts.email, accounts.display_name, accounts.description, accounts.admin, accounts.created_at";
+/** For another file's row that carries an account's Avatar (the Library's: db/games.ts). */
+export const avatarRow = z.object(avatarColumns);
+
+/** The same columns, for a SELECT that reads from `accounts`. */
+export const AVATAR_COLUMNS = Object.keys(avatarColumns)
+  .map((column) => `accounts.${column}`)
+  .join(", ");
+
+/** A row's seven columns as one Avatar. */
+export function avatarOf(row: z.output<typeof avatarRow>): Avatar {
+  return { head: row.avatar_head, eyes: row.avatar_eyes, mouth: row.avatar_mouth, brows: row.avatar_brows, nose: row.avatar_nose, face: row.avatar_face, background: row.avatar_background };
+}
+
+/** An Avatar's seven numbers, in the order of its columns. */
+const avatarValues = (avatar: Avatar) => [avatar.head, avatar.eyes, avatar.mouth, avatar.brows, avatar.nose, avatar.face, avatar.background];
+
+const accountRow = z
+  .object({ id: z.string(), email: z.string(), display_name: z.string().nullable(), description: z.string(), admin: z.union([z.literal(0), z.literal(1)]), created_at: z.number().int(), ...avatarColumns })
+  .transform((row): Account => ({ id: row.id, email: row.email, displayName: row.display_name, description: row.description, avatar: avatarOf(row), admin: row.admin === 1, createdAt: row.created_at }));
+
+const ACCOUNT_COLUMNS = `accounts.id, accounts.email, accounts.display_name, accounts.description, accounts.admin, accounts.created_at, ${AVATAR_COLUMNS}`;
 
 export function accountByEmail(db: Database, email: string): Account | undefined {
   return one(accountRow, db.prepare(`SELECT ${ACCOUNT_COLUMNS} FROM accounts WHERE email = ?`).get(email));
 }
 
-export function createAccount(db: Database, account: { readonly id: string; readonly email: string; readonly createdAt: number }): Account {
-  db.prepare("INSERT INTO accounts (id, email, created_at) VALUES (?, ?, ?)").run(account.id, account.email, account.createdAt);
-  return { id: account.id, email: account.email, displayName: null, description: "", admin: false, createdAt: account.createdAt };
+/** Makes an account. Its Avatar is random unless one is given, so no account is ever without one. */
+export function createAccount(db: Database, account: { readonly id: string; readonly email: string; readonly createdAt: number; readonly avatar?: Avatar }): Account {
+  const avatar = account.avatar ?? randomAvatar();
+  db.prepare(
+    "INSERT INTO accounts (id, email, created_at, avatar_head, avatar_eyes, avatar_mouth, avatar_brows, avatar_nose, avatar_face, avatar_background) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  ).run(account.id, account.email, account.createdAt, ...avatarValues(avatar));
+  return { id: account.id, email: account.email, displayName: null, description: "", avatar, admin: false, createdAt: account.createdAt };
 }
 
 /**
@@ -52,14 +86,20 @@ export function setProfileDescription(db: Database, accountId: string, descripti
   db.prepare("UPDATE accounts SET description = ? WHERE id = ?").run(description, accountId);
 }
 
+/** Sets the account's Avatar. The choices were checked before they came here (avatars.ts, avatarSchema). */
+export function setAvatar(db: Database, accountId: string, avatar: Avatar): void {
+  db.prepare("UPDATE accounts SET avatar_head = ?, avatar_eyes = ?, avatar_mouth = ?, avatar_brows = ?, avatar_nose = ?, avatar_face = ?, avatar_background = ? WHERE id = ?").run(...avatarValues(avatar), accountId);
+}
+
 /**
- * What an account shows everyone: its display name and its description. `id` is for the server's
+ * What an account shows everyone: its display name, its description and its Avatar. `id` is for the server's
  * own next query and is told to nobody. Its email is never read here.
  */
 export interface PublicAccount {
   readonly id: string;
   readonly name: string;
   readonly description: string;
+  readonly avatar: Avatar;
 }
 
 /**
@@ -68,8 +108,11 @@ export interface PublicAccount {
  * is never found.
  */
 export function publicAccountByNameKey(db: Database, key: string): PublicAccount | undefined {
-  const row = db.prepare("SELECT id, display_name AS name, description FROM accounts WHERE display_name_key = ?").get(key);
-  return one(z.object({ id: z.string(), name: z.string(), description: z.string() }), row);
+  const row = db.prepare(`SELECT id, display_name AS name, description, ${AVATAR_COLUMNS} FROM accounts WHERE display_name_key = ?`).get(key);
+  return one(
+    z.object({ id: z.string(), name: z.string(), description: z.string(), ...avatarColumns }).transform((found): PublicAccount => ({ id: found.id, name: found.name, description: found.description, avatar: avatarOf(found) })),
+    row,
+  );
 }
 
 export function createSignInLink(db: Database, link: { readonly tokenHash: string; readonly email: string; readonly createdAt: number; readonly expiresAt: number }): void {

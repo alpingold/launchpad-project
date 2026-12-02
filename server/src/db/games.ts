@@ -6,6 +6,8 @@
  */
 import { SDK_VERSION_NAME } from "@boilergames/sdk/v1/engine";
 import { z } from "zod";
+import type { Avatar } from "../avatars.js";
+import { AVATAR_COLUMNS, avatarOf, avatarRow } from "./accounts.js";
 import type { Database } from "./database.js";
 import { all, one } from "./rows.js";
 
@@ -291,6 +293,8 @@ export interface LibraryRow {
   readonly about: About;
   readonly description: string;
   readonly creator: string;
+  /** Their Avatar's choices, drawn beside their name. */
+  readonly creatorAvatar: Avatar;
   /** When the published Version was made. */
   readonly publishedAt: number;
   /** Its counted plays (plays.ts). */
@@ -312,6 +316,7 @@ const libraryRow = z
     plays: z.number().int(),
     votes: z.number().int(),
     ai_made: z.number().int(),
+    ...avatarRow.shape,
   })
   .transform(
     (row): LibraryRow => ({
@@ -320,6 +325,7 @@ const libraryRow = z
       about: row.about,
       description: row.description,
       creator: row.display_name,
+      creatorAvatar: avatarOf(row),
       publishedAt: row.published_at,
       plays: row.plays,
       votes: row.votes,
@@ -328,7 +334,7 @@ const libraryRow = z
   );
 
 /** Published Games only: a taken-down Game is unpublished, so it isn't here either. */
-const LIBRARY_SELECT = `SELECT games.id AS game_id, versions.id AS version_id, versions.about, games.description, accounts.display_name,
+const LIBRARY_SELECT = `SELECT games.id AS game_id, versions.id AS version_id, versions.about, games.description, accounts.display_name, ${AVATAR_COLUMNS},
   versions.created_at AS published_at, coalesce(plays.count, 0) AS plays,
   (SELECT count(*) FROM votes WHERE votes.subject = games.id) AS votes,
   EXISTS (SELECT 1 FROM versions AS made WHERE made.game_id = games.id AND made.made_by <> 'upload') AS ai_made

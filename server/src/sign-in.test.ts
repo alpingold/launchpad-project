@@ -186,7 +186,9 @@ describe("signing in", () => {
     expect(set).toMatch(/; Path=\//);
     expect(set).toMatch(/; Max-Age=7776000/);
     expect(set).not.toMatch(/Domain=/i);
-    expect(await me(cookie)).toEqual({ id: expect.any(String), email: "ada@purdue.edu", displayName: null, description: "" });
+    // A new account starts with a random Avatar: seven whole numbers (avatars.test.ts checks their ranges).
+    const avatar = { head: expect.any(Number), eyes: expect.any(Number), mouth: expect.any(Number), brows: expect.any(Number), nose: expect.any(Number), face: expect.any(Number), background: expect.any(Number) };
+    expect(await me(cookie)).toEqual({ id: expect.any(String), email: "ada@purdue.edu", displayName: null, description: "", avatar });
   });
 
   test("signing in again with the same address finds the same account", async () => {

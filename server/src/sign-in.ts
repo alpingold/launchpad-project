@@ -18,6 +18,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
+import type { Avatar } from "./avatars.js";
 import { blockedWordIn, refusals } from "./blocked-words.js";
 import { accountByEmail, createAccount, createSession, createSignInLink, deleteExpired, deleteSession, deleteSignInLink, sessionAccount, setDisplayName, touchSession, useSignInLink, type Account } from "./db/accounts.js";
 import { transaction, type Database } from "./db/database.js";
@@ -72,6 +73,8 @@ export interface Me {
   readonly displayName: string | null;
   /** What they wrote for their Profile; "" until they write one. */
   readonly description: string;
+  /** Their Avatar's seven choices (avatars.ts). */
+  readonly avatar: Avatar;
 }
 
 export interface SignInOptions {
@@ -128,7 +131,7 @@ export function displayNameKey(name: string): string {
 
 /** An account as the server tells it to that account itself, and to nobody else. */
 export function accountToItself(account: Account): Me {
-  return { id: account.id, email: account.email, displayName: account.displayName, description: account.description };
+  return { id: account.id, email: account.email, displayName: account.displayName, description: account.description, avatar: account.avatar };
 }
 
 function hash(token: string): string {

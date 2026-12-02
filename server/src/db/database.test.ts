@@ -10,7 +10,7 @@ import { countAsk, countStartedSince, generationById, moveGeneration } from "./g
 
 const TABLES = ["accounts", "games", "genai_keys", "generation_steps", "generations", "migrations", "plays", "sessions", "sign_in_links", "versions", "votes"];
 /** Every migration in server/migrations, in order. A test's own extra ones are numbered 0099 and up, after them all. */
-const ALL_MIGRATIONS = ["0001-accounts.sql", "0002-games.sql", "0003-takedowns.sql", "0004-plays.sql", "0005-genai-keys.sql", "0006-generations.sql", "0007-busy-retries.sql", "0008-generations-counted.sql", "0009-votes.sql", "0010-profiles.sql"];
+const ALL_MIGRATIONS = ["0001-accounts.sql", "0002-games.sql", "0003-takedowns.sql", "0004-plays.sql", "0005-genai-keys.sql", "0006-generations.sql", "0007-busy-retries.sql", "0008-generations-counted.sql", "0009-votes.sql", "0010-profiles.sql", "0011-avatars.sql"];
 const quiet = () => undefined;
 
 let folder: string;
@@ -79,7 +79,7 @@ test("a database one migration behind gets only the missing one, and a copy of t
 
   const lines: string[] = [];
   const db = openDatabase({ file, now: () => 1_800_000_000_000, log: (line) => lines.push(line) });
-  expect(lines.filter((line) => line.startsWith("Database: applied"))).toEqual(["Database: applied 0002-games.sql", "Database: applied 0003-takedowns.sql", "Database: applied 0004-plays.sql", "Database: applied 0005-genai-keys.sql", "Database: applied 0006-generations.sql", "Database: applied 0007-busy-retries.sql", "Database: applied 0008-generations-counted.sql", "Database: applied 0009-votes.sql", "Database: applied 0010-profiles.sql"]);
+  expect(lines.filter((line) => line.startsWith("Database: applied"))).toEqual(["Database: applied 0002-games.sql", "Database: applied 0003-takedowns.sql", "Database: applied 0004-plays.sql", "Database: applied 0005-genai-keys.sql", "Database: applied 0006-generations.sql", "Database: applied 0007-busy-retries.sql", "Database: applied 0008-generations-counted.sql", "Database: applied 0009-votes.sql", "Database: applied 0010-profiles.sql", "Database: applied 0011-avatars.sql"]);
   expect(Object.keys(tables(db))).toEqual(TABLES);
   expect(db.prepare("SELECT email FROM accounts").all()).toEqual([expect.objectContaining({ email: "ada@purdue.edu" })]);
   db.close();
@@ -176,7 +176,7 @@ test("a database made by the release with 0001 to 0006, holding a Generation, op
 
   const lines: string[] = [];
   const db = openDatabase({ file, log: (line) => lines.push(line) });
-  expect(lines.filter((line) => line.startsWith("Database: applied"))).toEqual(["Database: applied 0007-busy-retries.sql", "Database: applied 0008-generations-counted.sql", "Database: applied 0009-votes.sql", "Database: applied 0010-profiles.sql"]);
+  expect(lines.filter((line) => line.startsWith("Database: applied"))).toEqual(["Database: applied 0007-busy-retries.sql", "Database: applied 0008-generations-counted.sql", "Database: applied 0009-votes.sql", "Database: applied 0010-profiles.sql", "Database: applied 0011-avatars.sql"]);
   expect(applied(db)).toEqual(ALL_MIGRATIONS);
   // What the old release counted as a model call is an ask now, in the same column.
   expect(generationById(db, "g1")).toMatchObject({ state: "concept", asks: 1 });
@@ -248,5 +248,31 @@ test("a transaction keeps all of its writes or none", () => {
   expect(db.prepare("SELECT count(*) AS n FROM accounts").get()).toEqual(expect.objectContaining({ n: 0 }));
   transaction(db, () => account.run("a1", "ada@purdue.edu"));
   expect(db.prepare("SELECT count(*) AS n FROM accounts").get()).toEqual(expect.objectContaining({ n: 1 }));
+  db.close();
+});
+
+test("accounts made before Avatars get one when the migration runs: each choice within its range, not all the same, and the database refuses a choice outside its range", () => {
+  const file = join(folder, "site.db");
+  const old = openDatabase({ file, migrations: migrations("0010-profiles.sql"), log: quiet });
+  for (let n = 0; n < 200; n++) old.prepare("INSERT INTO accounts (id, email, created_at) VALUES (?, ?, ?)").run(`a${n}`, `a${n}@purdue.edu`, 1);
+  old.close();
+
+  const db = openDatabase({ file, log: quiet });
+  // How many choices each part has (docs/SPEC.md: 6 heads, eyes and mouths, 4 brows and noses, 8 of each colour).
+  const options = { avatar_head: 6, avatar_eyes: 6, avatar_mouth: 6, avatar_brows: 4, avatar_nose: 4, avatar_face: 8, avatar_background: 8 };
+  const rows = db.prepare(`SELECT ${Object.keys(options).join(", ")} FROM accounts`).all();
+  expect(rows).toHaveLength(200);
+  for (const [column, count] of Object.entries(options)) {
+    const values = rows.map((row) => Number(row[column]));
+    for (const value of values) {
+      expect(Number.isInteger(value)).toBe(true);
+      expect(value).toBeGreaterThanOrEqual(0);
+      expect(value).toBeLessThan(count);
+    }
+    // Random per account and per part: 200 accounts reach every choice (the chance one is missed is under one in a billion).
+    expect(new Set(values).size, column).toBe(count);
+    expect(() => db.prepare(`UPDATE accounts SET ${column} = ? WHERE id = 'a0'`).run(count), column).toThrow(/CHECK/);
+    expect(() => db.prepare(`UPDATE accounts SET ${column} = -1 WHERE id = 'a0'`).run(), column).toThrow(/CHECK/);
+  }
   db.close();
 });

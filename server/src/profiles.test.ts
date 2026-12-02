@@ -17,6 +17,8 @@ import { PROFILE_DESCRIPTION_MAX } from "./profiles.js";
 
 const SITE = "https://boilergames.test";
 const ADA_EMAIL = "ada.private@purdue.edu";
+/** Every account here has this Avatar (avatars.test.ts is about Avatars). */
+const AVATAR = { head: 2, eyes: 1, mouth: 0, brows: 3, nose: 1, face: 5, background: 2 };
 const NOT_FOUND = { status: 404, body: { error: "There's no such Profile." } };
 
 let root: string;
@@ -35,7 +37,7 @@ function game(id: string, ownerId: string, title: string, options: { publish?: b
 
 /** An account with a display name, and a session: the cookie that signs a request in as it. */
 function account(id: string, email: string, name: string): string {
-  createAccount(database, { id, email, createdAt: 1 });
+  createAccount(database, { id, email, createdAt: 1, avatar: AVATAR });
   setDisplayName(database, id, name, name.toLowerCase());
   const token = `token-of-${id}`;
   createSession(database, { tokenHash: createHash("sha256").update(token).digest("hex"), accountId: id, createdAt: 1, expiresAt: 9e9 });
@@ -95,9 +97,10 @@ test("a Profile is the Creator's name, their description and their published Gam
     expect(reply.body).toEqual({
       name: "Ada",
       description: "I make Games about arguing.",
+      avatar: AVATAR,
       games: [
-        { id: "newer", playId: "newer-v1", title: "New One", players: { min: 2, max: 5 }, description: "", creator: "Ada", madeBy: "Uploaded", publishedAt: 200, plays: 0, votes: 0 },
-        { id: "older", playId: "older-v1", title: "Old One", players: { min: 2, max: 5 }, description: "An old Game.", creator: "Ada", madeBy: "Uploaded", publishedAt: 100, plays: 1, votes: 0 },
+        { id: "newer", playId: "newer-v1", title: "New One", players: { min: 2, max: 5 }, description: "", creator: "Ada", creatorAvatar: AVATAR, madeBy: "Uploaded", publishedAt: 200, plays: 0, votes: 0 },
+        { id: "older", playId: "older-v1", title: "Old One", players: { min: 2, max: 5 }, description: "An old Game.", creator: "Ada", creatorAvatar: AVATAR, madeBy: "Uploaded", publishedAt: 100, plays: 1, votes: 0 },
       ],
     });
     // Not the email, and not the account's id either: nothing but the keys above.
@@ -111,7 +114,7 @@ const descriptionOf = async (name: string) => ((await call("GET", `/api/profiles
 test("an account with no published Games still has a Profile, with an empty description until one is written", async () => {
   account("n1", "nobody@purdue.edu", "Nobody Yet");
   game("unshown", "n1", "Not Out Yet", { publish: false });
-  expect(await call("GET", "/api/profiles/Nobody%20Yet")).toEqual(expect.objectContaining({ status: 200, body: { name: "Nobody Yet", description: "", games: [] } }));
+  expect(await call("GET", "/api/profiles/Nobody%20Yet")).toEqual(expect.objectContaining({ status: 200, body: { name: "Nobody Yet", description: "", avatar: AVATAR, games: [] } }));
 });
 
 test("there is no Profile for a name nobody has, and none is found by an account's id or email: an account with no display name has no Profile", async () => {
@@ -132,9 +135,9 @@ test("only the signed-in account writes its own description: it is trimmed, kept
   const written = `  <b>Second-year</b> & "usually" near the vending machines. https://example.com  `;
   const reply = await call("POST", "/api/me/description", { body: { description: written }, cookie: ada });
   expect(reply.status).toBe(200);
-  expect(reply.body).toEqual({ account: { id: "a1", email: ADA_EMAIL, displayName: "Ada", description: written.trim() } });
+  expect(reply.body).toEqual({ account: { id: "a1", email: ADA_EMAIL, displayName: "Ada", description: written.trim(), avatar: AVATAR } });
   expect(reply.headers.get("cache-control")).toBe("no-store");
-  expect(((await call("GET", "/api/me", { cookie: ada })).body as { account: unknown }).account).toEqual({ id: "a1", email: ADA_EMAIL, displayName: "Ada", description: written.trim() });
+  expect(((await call("GET", "/api/me", { cookie: ada })).body as { account: unknown }).account).toEqual({ id: "a1", email: ADA_EMAIL, displayName: "Ada", description: written.trim(), avatar: AVATAR });
   expect(await descriptionOf("Ada")).toBe(written.trim());
   expect(await descriptionOf("Grace")).toBe("");
 

@@ -17,6 +17,7 @@
  * (they have /my/games), so the answer can't tell anyone which private Games exist.
  */
 import { Router, type Response } from "express";
+import type { Avatar } from "./avatars.js";
 import type { Database } from "./db/database.js";
 import { libraryGame, libraryGames, type LibraryRow } from "./db/games.js";
 import { playsOf } from "./db/plays.js";
@@ -42,6 +43,8 @@ export interface LibraryEntry {
   readonly description: string;
   /** The Creator's display name, which is also where their Profile is (/profile/<name>); null for an Official game, which the site made. */
   readonly creator: string | null;
+  /** The Creator's Avatar, as its seven choices (avatars.ts), drawn beside their name; null for an Official game. */
+  readonly creatorAvatar: Avatar | null;
   /** How it was made (the glossary's "Made by"): "AI-made" when the site's AI made any of its Versions. */
   readonly madeBy: "Official" | "Uploaded" | "AI-made";
   /**
@@ -69,6 +72,7 @@ function officialEntry(database: Database, official: OfficialGames, listing: Lis
     ...(listing.look === undefined ? {} : { look: listing.look }),
     description: official.descriptions.get(listing.id) ?? "",
     creator: null,
+    creatorAvatar: null,
     madeBy: "Official",
     publishedAt: null,
     votes: votesOf(database, { official: listing.id }),
@@ -86,6 +90,7 @@ export function uploadedEntry(row: LibraryRow): LibraryEntry {
     ...(look === undefined ? {} : { look }),
     description: row.description,
     creator: row.creator,
+    creatorAvatar: row.creatorAvatar,
     madeBy: row.aiMade ? "AI-made" : "Uploaded",
     publishedAt: row.publishedAt,
     votes: row.votes,

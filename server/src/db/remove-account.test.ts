@@ -109,7 +109,8 @@ test("works on an older copy of the database, made before the tables for Games a
   // As the copy made before 0002-games.sql was applied: accounts, sessions and sign-in links only.
   const old = new DatabaseSync(":memory:", { enableForeignKeyConstraints: true });
   old.exec(readFileSync(join(MIGRATIONS, "0001-accounts.sql"), "utf8"));
-  createAccount(old, { id: "ada", email: "ada@purdue.edu", createdAt: 1 });
+  // Written as that copy's own table has it: createAccount writes columns later migrations added.
+  old.prepare("INSERT INTO accounts (id, email, created_at) VALUES ('ada', 'ada@purdue.edu', 1)").run();
   createSession(old, { tokenHash: "s", accountId: "ada", createdAt: 1, expiresAt: 9e9 });
   createSignInLink(old, { tokenHash: "l", email: "ada@purdue.edu", createdAt: 1, expiresAt: 9e9 });
   expect(removeAccount(old, "ada@purdue.edu")).toEqual({ generationSteps: 0, generations: 0, games: 0, versions: 0, plays: 0, votes: 0, sessions: 1, genaiKeys: 0, signInLinks: 1, accounts: 1 });

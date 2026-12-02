@@ -16,6 +16,8 @@ import { MAX_LIBRARY_GAMES } from "./library.js";
 const SITE = "https://boilergames.test";
 const OFFICIAL = { id: "demo", title: "Demo", players: { min: 1, max: 4 }, look: { font: "rounded" } };
 const EMAIL = "ada.private@purdue.edu";
+/** Ada's Avatar: its seven choices go wherever her name does. */
+const AVATAR = { head: 2, eyes: 1, mouth: 0, brows: 3, nose: 1, face: 5, background: 2 };
 
 let root: string;
 let database: Database;
@@ -45,7 +47,7 @@ beforeAll(async () => {
   await writeFile(join(root, "games/games.json"), JSON.stringify([{ ...OFFICIAL, description: "Tap things. The most taps wins." }]));
   await writeFile(join(root, "games/demo.js"), "var BoilerGamesGame = {};");
   database = openDatabase({ file: IN_MEMORY, log: () => undefined });
-  createAccount(database, { id: "a1", email: EMAIL, createdAt: 1 });
+  createAccount(database, { id: "a1", email: EMAIL, createdAt: 1, avatar: AVATAR });
   setDisplayName(database, "a1", "Ada", "ada");
 
   game("older", ["Old One"], { madeAt: 100, description: "An old Game." });
@@ -72,9 +74,9 @@ test("the Library: every Official game and every published Game, the most played
   const response = await fetch(`${base}/api/library`);
   expect(response.headers.get("cache-control")).toBe("no-cache");
   expect(await response.json()).toEqual([
-    { id: "older", playId: "older-v1", title: "Old One", players: { min: 2, max: 5 }, description: "An old Game.", creator: "Ada", madeBy: "Uploaded", publishedAt: 100, votes: 0, plays: 2 },
-    { id: "demo", playId: "demo", title: "Demo", players: { min: 1, max: 4 }, look: { font: "rounded" }, description: "Tap things. The most taps wins.", creator: null, madeBy: "Official", publishedAt: null, votes: 0, plays: 1 },
-    { id: "newer", playId: "newer-v2", title: "New One", players: { min: 2, max: 5 }, description: "A newer Game.", creator: "Ada", madeBy: "Uploaded", publishedAt: 201, votes: 0, plays: 0 },
+    { id: "older", playId: "older-v1", title: "Old One", players: { min: 2, max: 5 }, description: "An old Game.", creator: "Ada", creatorAvatar: AVATAR, madeBy: "Uploaded", publishedAt: 100, votes: 0, plays: 2 },
+    { id: "demo", playId: "demo", title: "Demo", players: { min: 1, max: 4 }, look: { font: "rounded" }, description: "Tap things. The most taps wins.", creator: null, creatorAvatar: null, madeBy: "Official", publishedAt: null, votes: 0, plays: 1 },
+    { id: "newer", playId: "newer-v2", title: "New One", players: { min: 2, max: 5 }, description: "A newer Game.", creator: "Ada", creatorAvatar: AVATAR, madeBy: "Uploaded", publishedAt: 201, votes: 0, plays: 0 },
   ]);
 });
 
@@ -88,7 +90,7 @@ test("one Game by its Game id, or an Official game by its name: the same entry a
 });
 
 test("no listing carries an email address, an account's id, the source or the bundle: each entry has exactly its own keys", async () => {
-  const keys = ["creator", "description", "id", "madeBy", "playId", "players", "plays", "publishedAt", "title", "votes"];
+  const keys = ["creator", "creatorAvatar", "description", "id", "madeBy", "playId", "players", "plays", "publishedAt", "title", "votes"];
   const list = (await (await fetch(`${base}/api/library`)).json()) as Record<string, unknown>[];
   for (const entry of list) expect(Object.keys(entry).filter((key) => key !== "look").sort()).toEqual(keys);
   for (const path of ["/api/library", "/api/library/older", "/api/library/demo"]) {

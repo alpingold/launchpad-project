@@ -1,6 +1,6 @@
 /**
- * Profiles: a Creator's public page. GET /api/profiles/<display name> is their display name, the
- * description they wrote and their published Games, as the Library lists them. Public and
+ * Profiles: a Creator's public page. GET /api/profiles/<display name> is their display name, their
+ * Avatar, the description they wrote and their published Games, as the Library lists them. Public and
  * read-only, and the same answer whoever asks: nothing private is in it. The email least of all:
  * the query behind it (db/accounts.ts, publicAccount) never reads that column.
  *
@@ -17,11 +17,14 @@
  * POST /api/me/description is how a Creator writes theirs: plain text, checked against the blocked
  * words when it is saved, because it is public at once. The page shows it as text, never as markup,
  * and never turns an address in it into a link (SPEC: no links, no pictures).
+ *
+ * POST /api/me/avatar is how they change their Avatar: seven choices, each within its range.
  */
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { blockedWordIn, refusals } from "./blocked-words.js";
-import { publicAccountByNameKey, setProfileDescription, type Account } from "./db/accounts.js";
+import { avatarSchema, type Avatar } from "./avatars.js";
+import { publicAccountByNameKey, setAvatar, setProfileDescription, type Account } from "./db/accounts.js";
 import type { Database } from "./db/database.js";
 import { libraryGamesBy } from "./db/games.js";
 import { uploadedEntry, type LibraryEntry } from "./library.js";
@@ -35,6 +38,8 @@ export interface Profile {
   /** The Creator's display name, as they wrote it: the end of the Profile's address, /profile/<name>. */
   readonly name: string;
   readonly description: string;
+  /** Their Avatar's seven choices (avatars.ts): the page draws it. */
+  readonly avatar: Avatar;
   /** Their published Games, newest first. */
   readonly games: readonly LibraryEntry[];
 }
@@ -56,7 +61,7 @@ export function profileRoutes(options: ProfileOptions): Router {
     }
     // Asked again every time: a name, a description or which Games are published can change at any moment.
     response.setHeader("Cache-Control", "no-cache");
-    const profile: Profile = { name: account.name, description: account.description, games: libraryGamesBy(database, account.id).map(uploadedEntry) };
+    const profile: Profile = { name: account.name, description: account.description, avatar: account.avatar, games: libraryGamesBy(database, account.id).map(uploadedEntry) };
     response.json(profile);
   });
 
@@ -72,6 +77,17 @@ export function profileRoutes(options: ProfileOptions): Router {
     if (blocked !== undefined) return void response.status(400).json({ error: refusals.profileDescription(blocked) });
     setProfileDescription(database, account.id, description);
     response.json({ account: accountToItself({ ...account, description }) });
+  });
+
+  // An Avatar is seven choices and nothing else: each is checked against its range (avatars.ts),
+  // and a body with anything more, or anything missing, is refused whole. No picture ever comes in.
+  router.post("/api/me/avatar", (request, response) => {
+    const account = options.signedIn(request, response);
+    if (account === undefined) return void response.status(401).json({ error: "Sign in first." });
+    const body = z.object({ avatar: avatarSchema }).safeParse(request.body);
+    if (!body.success) return void response.status(400).json({ error: "That isn't an Avatar the site can draw. Choose each part from the ones shown." });
+    setAvatar(database, account.id, body.data.avatar);
+    response.json({ account: accountToItself({ ...account, avatar: body.data.avatar }) });
   });
 
   return router;
