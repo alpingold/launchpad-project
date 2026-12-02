@@ -360,3 +360,11 @@ again (nothing is published by lifting it):
 
 Either id works for both; once the Game is down the list no longer shows it, so use the Game's own
 id, which the first command answers with. The server's log names the admin and the Game each time.
+
+### Reports of a problem
+
+"Report a problem", at the foot of every page and on every Game's page, is a link that opens an
+email to hello@boilergames.party in the visitor's own mail program, with the address written beside
+it. From a Game's page the subject names the Game and the message begins with its Game id, which is
+the id the takedown above takes. The site sends and stores nothing about a report: there is no
+route, table or admin page for them, only the owner's inbox.

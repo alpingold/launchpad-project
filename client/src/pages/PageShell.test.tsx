@@ -4,9 +4,11 @@ import { expect, test } from "vitest";
 import { App } from "../App.js";
 import { PageShell } from "./PageShell.js";
 
-const FOOT = '<footer class="site-foot"><a href="/privacy">Privacy</a></footer>';
+const LINKS =
+  '<a href="/privacy">Privacy</a><span class="report-problem"><a href="mailto:hello@boilergames.party?subject=A%20problem%20on%20BoilerGames">Report a problem</a><span>hello@boilergames.party</span></span>';
+const FOOT = `<footer class="site-foot">${LINKS}</footer>`;
 
-test("a page is its content with the privacy page's link at its foot", () => {
+test("a page is its content with the privacy page's link and Report a problem at its foot", () => {
   expect(renderToStaticMarkup(<PageShell>Hello</PageShell>)).toBe(`<main class="page">Hello${FOOT}</main>`);
 });
 
@@ -33,7 +35,7 @@ test("a page under the site's top bar has the bar first, then its content in one
 });
 
 test("a Room's page keeps its foot close, and a page with one line to say has none", () => {
-  expect(renderToStaticMarkup(<PageShell foot="close">Join</PageShell>)).toBe('<main class="page">Join<footer class="site-foot site-foot-close"><a href="/privacy">Privacy</a></footer></main>');
+  expect(renderToStaticMarkup(<PageShell foot="close">Join</PageShell>)).toBe(`<main class="page">Join<footer class="site-foot site-foot-close">${LINKS}</footer></main>`);
   expect(renderToStaticMarkup(<PageShell foot="none">Joining…</PageShell>)).toBe('<main class="page">Joining…</main>');
 });
 

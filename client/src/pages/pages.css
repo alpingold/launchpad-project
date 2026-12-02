@@ -487,13 +487,18 @@ a { color: inherit; text-underline-offset: 3px; }
 .make section { margin-top: var(--site-space-5); }
 .make summary { cursor: pointer; text-decoration: underline; margin-bottom: var(--site-space-3); }
 
-/* Every page's foot (PageShell.tsx): the privacy page's link. It is the last thing in the page; its
+/* Every page's foot (PageShell.tsx): the privacy page's link, then Report a problem with the address
+   it writes to. It is the last thing in the page; its
    line runs the page's full width, padding included, and it keeps its distance from the content. */
 .site-foot {
   margin: calc(var(--site-space-6) + var(--site-page-pad) - var(--site-page-gap)) calc(-1 * var(--site-page-pad)) calc(-1 * var(--site-page-pad));
   padding: var(--site-space-4) var(--site-page-pad) var(--site-space-6);
   border-top: var(--site-hairline) solid var(--site-foot-line); font-size: var(--site-small); color: var(--site-quiet-ink);
 }
+.site-foot { display: flex; flex-wrap: wrap; gap: var(--site-space-3) var(--site-space-5); }
+/* Report a problem: the link, then the address as words, for a browser with no mail program. */
+.report-problem { display: inline-flex; flex-wrap: wrap; gap: var(--site-space-3); overflow-wrap: anywhere; }
+.library-game-report { font-size: var(--site-small); color: var(--site-quiet-ink); }
 /* On a page with nothing else on it, there is no gap above the foot to take off. */
 .site-foot:first-child { margin-top: calc(var(--site-space-6) + var(--site-page-pad)); }
 /* A Room's pages (the Screen's Lobby, a phone) keep the foot close, inside the page's own width. */

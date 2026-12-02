@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { SiteNav } from "./site-parts.js";
+import { ReportProblem, SiteNav } from "./site-parts.js";
 
 /**
  * The one shell every page of the site sits in: the link back to where the visitor came from, the
@@ -62,6 +62,7 @@ export function PageShell({
       {foot === "none" ? null : (
         <footer className={foot === "close" ? "site-foot site-foot-close" : "site-foot"}>
           <a href="/privacy">Privacy</a>
+          <ReportProblem />
         </footer>
       )}
     </main>
