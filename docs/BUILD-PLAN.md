@@ -245,9 +245,10 @@ a Room, and the privacy page says what is sent to the AI.
 
 ## Step 9: the restyle (`client`)
 
-The site's pages take the approved design. No page gains or loses a feature, except the two the
-owner kept from the directions (SPEC, "Design"): a colour for each Player, and Games on the home
-page.
+The site's pages take the approved design. No page gains or loses a feature, except those the
+owner kept from the directions and the mockups (SPEC, "Design"): a colour for each Player, Games
+on the home page, and the short list of small ones. What that note says was dropped is left out
+even where a mockup draws it.
 
 - First the footing the review found missing: colours and sizes as CSS variables (one blue is
   written in 9 places), and one page shell (header, back link, footer) used by every page.

@@ -382,3 +382,23 @@ directions showed that the site didn't have:
   Library's order, each with its "made by" line, and a link to the rest.
 
 The phone already shows the Room Code and Game rows already say who made them; both stay.
+
+The owner approved the mockups of every page and the Avatar's shapes the same day. The mockups
+drew some things the site didn't have. These small ones were kept:
+
+- The phone's Lobby shows the chosen Game, how many Players are in, and the Player's Seat number.
+- The phone's result shows that Player's own score and place.
+- The lost-connection notice has a "Try now" button.
+- On a phone the home page puts joining first and tells a Host to use a laptop, with a link to
+  open a Room on the phone anyway.
+- A Player's colour also shows on the Screen's result.
+- The check-your-email page has "Send it again" and "Use another address".
+- The Library and the home page's list say how many Games there are.
+- A Creator's own Profile has buttons to change the Avatar and to edit the name and description.
+- The Avatar's editor draws each option on the Avatar as it is now.
+
+These bigger ones were dropped, and where a mockup shows one the page is built without it: a
+Host's "Stop the Match" button, editing a Concept by hand, "Go back to Version" and "See the
+Concept" on a Version, drag-and-drop and a live checklist on Upload, a queue position and each
+simulated Match's progress on a Generation, and a count of Games out of the limit with a running
+Generation as a row on My Games. Anything of these the site already did stays as it was.
