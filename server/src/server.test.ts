@@ -14,6 +14,7 @@ import { DESCRIPTION_MAX, UPLOADS_PER_DAY, UPLOADS_PER_HOUR } from "./games.js";
 import { MAX_IDEA_CHARS, MAX_REQUEST_CHARS } from "./generations/numbers.js";
 import { createServer, forwardedAddress, IN_MEMORY, MAX_SOCKETS_PER_ADDRESS, OPEN_ROOMS_PATH, openDatabase, realClock, WEBSOCKET_PATH, type RunningServer } from "./index.js";
 import { MIN_COUNTED_MATCH_MS } from "./plays.js";
+import { ROOMS_OPENED_PER_MINUTE } from "./rooms.js";
 import { DISPLAY_NAME_MAX, DISPLAY_NAME_MIN } from "./sign-in.js";
 
 let server: RunningServer;
@@ -308,6 +309,28 @@ describe("who may open a socket", () => {
       expect(await upgradeStatus(`ws://${at}${WEBSOCKET_PATH}`, { origin: SITE, headers: { "x-forwarded-for": "1.2.3.4, 203.0.113.7" } })).toBe("429");
       // Another address still gets in.
       expect(await upgradeStatus(`ws://${at}${WEBSOCKET_PATH}`, { origin: SITE, headers: { "x-forwarded-for": "203.0.113.8" } })).toBe("opened");
+    } finally {
+      await proxied.close();
+    }
+  });
+
+  test("IPv6 addresses in one /64 block are one address to the Rooms' limits: a home connection has the whole block", async () => {
+    const proxied = createServer({ clientDist: join(root, "client"), gamesDist: join(root, "games"), siteOrigin: SITE, frameUrl: FRAME_URL, addressOf: forwardedAddress });
+    await new Promise<void>((resolve) => proxied.http.listen(0, "127.0.0.1", resolve));
+    const at = `127.0.0.1:${(proxied.http.address() as AddressInfo).port}`;
+    const openRoom = async (address: string) => {
+      const screen = await Client.open({ at, headers: { "x-forwarded-for": address } });
+      screen.send({ type: "openRoom", v: 1 });
+      return screen;
+    };
+    try {
+      // Five Rooms, each from another address of the same block, written in different ways.
+      const sameBlock = ["2001:db8:1:2::1", "2001:db8:1:2::2", "2001:0db8:0001:0002:aaaa:bbbb:cccc:dddd", "2001:DB8:1:2:ffff:ffff:ffff:ffff", "2001:db8:1:2:0:0:0:9"];
+      expect(sameBlock).toHaveLength(ROOMS_OPENED_PER_MINUTE);
+      for (const address of sameBlock) await (await openRoom(address)).next("roomOpened");
+      expect(await (await openRoom("2001:db8:1:2::abcd")).next("refused")).toEqual({ type: "refused", reason: "tooFast" });
+      // The block beside it is somebody else.
+      await (await openRoom("2001:db8:1:3::1")).next("roomOpened");
     } finally {
       await proxied.close();
     }

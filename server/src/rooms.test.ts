@@ -608,19 +608,6 @@ describe("limits", () => {
     expect(h.openRoom("198.51.100.1").code).toMatch(/^[A-Z]{4}$/);
   });
 
-  test("IPv6 addresses in one /64 block are one address to every per-address limit: a home connection has the whole block", () => {
-    const h = harness();
-    // Five Rooms, each from another address of the same block, written in different ways.
-    const sameBlock = ["2001:db8:1:2::1", "2001:db8:1:2::2", "2001:0db8:0001:0002:aaaa:bbbb:cccc:dddd", "2001:DB8:1:2:ffff:ffff:ffff:ffff", "2001:db8:1:2:0:0:0:9"];
-    expect(sameBlock).toHaveLength(ROOMS_OPENED_PER_MINUTE);
-    for (const address of sameBlock) expect(h.openRoom(address).code).toMatch(/^[A-Z]{4}$/);
-    const screen = h.connect("screen", "2001:db8:1:2::abcd");
-    h.say(screen, { type: "openRoom", v: 1 });
-    expect(h.messages(screen)).toEqual([{ type: "refused", reason: "tooFast" }]);
-    // The block beside it is somebody else.
-    expect(h.openRoom("2001:db8:1:3::1").code).toMatch(/^[A-Z]{4}$/);
-  });
-
   test("IPv4 addresses are each their own, however close, and so is one written inside an IPv6 address", () => {
     const h = harness();
     for (let i = 0; i < ROOMS_OPENED_PER_MINUTE; i++) expect(h.openRoom("198.51.100.1").code).toMatch(/^[A-Z]{4}$/);
