@@ -415,6 +415,29 @@ describe("the chosen Game", () => {
     expect(fresh.sent.at(-1)).toEqual({ type: "chooseGame", title: "Counts" });
   });
 
+  test("a reloaded Screen has the Game its Room had chosen, as the server kept it, and doesn't tell the phones there is none", async () => {
+    // A new page: it has chosen nothing itself. The server's Room still says Counts.
+    const screen = new ScreenRoom({ append() {} } as unknown as HTMLElement);
+    await screen.begin();
+    const socket = FakeSocket.latest;
+    socket.open();
+    socket.sent.length = 0;
+    socket.say({ type: "roomOpened", hostToken: "host-token-0123456789", room: { ...emptyRoom, chosen: "Counts" } });
+    expect(screen.state.chosenId).toBe("counts");
+    expect(socket.sent).not.toContainEqual({ type: "chooseGame", title: null });
+  });
+
+  test("a reloaded Screen whose Room had chosen a Game the Lobby no longer offers has none chosen, and says so", async () => {
+    const screen = new ScreenRoom({ append() {} } as unknown as HTMLElement);
+    await screen.begin();
+    const socket = FakeSocket.latest;
+    socket.open();
+    socket.sent.length = 0;
+    socket.say({ type: "roomOpened", hostToken: "host-token-0123456789", room: { ...emptyRoom, chosen: "Unpublished since" } });
+    expect(screen.state.chosenId).toBeNull();
+    expect(socket.sent).toEqual([{ type: "chooseGame", title: null }]);
+  });
+
   test("a Game the page was opened for (Host this Game, Play it) is chosen from the start", async () => {
     siteIs((path) => (path === "/api/games/the-version" ? answer({ id: "the-version", title: "Tried", players: { min: 2, max: 4 } }) : workingSite(path)));
     const { screen, socket } = await inLobby("the-version");

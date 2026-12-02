@@ -216,18 +216,25 @@ export class ScreenRoom {
         this.#saved = { ...this.#saved, code: message.room.code, hostToken: message.hostToken };
         save(SAVED, this.#saved);
         this.#set({ room: message.room, phase: this.#frame === undefined ? "lobby" : "match" });
-        // The server's copy of the chosen Game is whatever this page last got through: after a
-        // reload or a dropped socket, say it again.
-        this.#sayChosen();
-        if (this.#frame !== undefined) return this.#catchUp(message.room);
+        // A page that has chosen nothing (a reload) takes the Game its Room had chosen, which the
+        // server kept, if the Lobby still offers one of that title.
+        if (this.state.chosenId === null && message.room.chosen !== null) {
+          const title = message.room.chosen;
+          this.#set({ chosenId: this.state.games.find((game) => game.title === title)?.id ?? null });
+        }
+        if (this.#frame !== undefined) this.#catchUp(message.room);
         // Back after a reload, with a Match the server still has: carry on with it.
-        if (this.#saved.match !== undefined) {
+        else if (this.#saved.match !== undefined) {
           if (message.room.match !== null) void this.#resumeMatch(this.#saved.match);
           else this.#forgetMatch();
         } else if (message.room.match !== null) {
           // The server still has a Match this Screen ended while its socket was down.
           this.#connection?.send(this.#lastEnd ?? { type: "endMatch", reason: "broken" });
         }
+        // What this page chose while its socket was down, or was opened for, the server doesn't
+        // have yet. Last, so a Match ended meanwhile is over first: the server takes a choice only
+        // in the Lobby.
+        this.#sayChosen();
         return;
       }
       case "room":
@@ -392,6 +399,9 @@ export class ScreenRoom {
     this.#lastEnd = message;
     this.#latestViews = {};
     this.#connection?.send(message);
+    // Back in the Lobby: a choice the server wouldn't take during the Match (the page was opened
+    // for a Game while one ran) is said now.
+    this.#sayChosen();
     this.#frame?.destroy();
     this.#frame = undefined;
     this.#forgetMatch();
