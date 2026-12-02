@@ -1,6 +1,6 @@
 # Build plan
 
-What is left to build, in order, as of 2026-12-01. It assumes you have read nothing else. The steps
+What is left to build, in order, as of 2026-12-02. It assumes you have read nothing else. The steps
 that built the live site (the old steps 0 to 36) are finished and are in this file's git history.
 
 ## Read these first, in this order
@@ -49,7 +49,8 @@ that built the live site (the old steps 0 to 36) are finished and are in this fi
 
 ## Where things stand
 
-Branch `rewrite`, Node 24, six npm workspace packages and the browser tests:
+Branch `rewrite` is what is live; branch `finish` holds everything built since, and nothing on it
+is live until the owner pushes it. Node 24, six npm workspace packages and the browser tests:
 
 | Folder     | Holds                                                               |
 | ---------- | ------------------------------------------------------------------- |
@@ -62,9 +63,23 @@ Branch `rewrite`, Node 24, six npm workspace packages and the browser tests:
 | `e2e`      | Playwright tests: the walls, the frame, the real site               |
 | `deploy`   | The server's setup, service and release scripts (not a package)     |
 
-Live at boilergames.party (the Game frame on boilergames-play.party), release `163c8dc`: everything
-in the spec not marked *(to build)*, with the AI maker switched off. The Playtest's wall held
-against 32 attacks, last run 2026-11-20. Packages import each other's TypeScript source through the
+Live at boilergames.party (the Game frame on boilergames-play.party), release `163c8dc`, with the
+AI maker switched off. The Playtest's wall held against 32 attacks, last run 2026-11-20.
+
+On `finish`, as of 2026-12-02: Steps 1 to 5 are done, and so is the agent's work in Steps 8 to 13
+(the design, the restyle, Votes, Profiles and Avatars, a Game's page in its own Look, deleting an
+account and reporting a problem), with the fixes from a code review of those steps. What waits on
+the owner:
+
+- Pushing `finish`: a push is a deploy. Each migration not yet in `SHIPPED` gets its hash added
+  there once it is pushed.
+- Step 6 (one more attack and the live eval) and Step 7 (turning the AI maker on).
+- Step 9's last line: looking at each page on their own phone.
+- Step 14: squashing the migrations and the play-test night.
+
+Left for an agent: Step 15, the tour and the last tidying.
+
+Packages import each other's TypeScript source through the
 `@boilergames/source` export condition, so nothing needs building before a type check or a unit
 test; the browser tests start the real server, so run `npm run build` first. During development
 run the browser tests in Chromium only: `npm run test:e2e -- --project=chromium`.

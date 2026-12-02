@@ -46,11 +46,11 @@ for the ones they like.
 
 **The Library**
 
-15. As a visitor, I want a Library with search and player counts, sorted by most Votes unless I choose A–Z, newest or most played, so that I can find something for the group in front of me. *(Sorting by Votes: to build.)*
-16. As a visitor, I want a page for each Game, drawn in that Game's own Look, with its description, player count, who made it and how ("AI-made" or "Uploaded"), its Votes and how often it was played, so that I know what I'm starting. *(The Look and the Votes: to build.)*
-17. As a signed-in member, I want to give a Game my Vote and take it back (not for my own Game), so that good Games rise. *(To build.)*
-18. As a Creator, I want a Profile with my name, my Avatar, a description I write and my published Games, so that people can find what else I made. *(To build.)*
-19. As a member, I want to put my Avatar together from the site's shapes and colours (a head, eyes, a mouth, brows, a nose), starting from a random one, so that I have a face on the site without uploading a picture. *(To build.)*
+15. As a visitor, I want a Library with search and player counts, sorted by most Votes unless I choose A–Z, newest or most played, so that I can find something for the group in front of me.
+16. As a visitor, I want a page for each Game, drawn in that Game's own Look, with its description, player count, who made it and how ("AI-made" or "Uploaded"), its Votes and how often it was played, so that I know what I'm starting.
+17. As a signed-in member, I want to give a Game my Vote and take it back (not for my own Game), so that good Games rise.
+18. As a Creator, I want a Profile with my name, my Avatar, a description I write and my published Games, so that people can find what else I made.
+19. As a member, I want to put my Avatar together from the site's shapes and colours (a head, eyes, a mouth, brows, a nose), starting from a random one, so that I have a face on the site without uploading a picture.
 
 **Accounts**
 
@@ -82,7 +82,7 @@ for the ones they like.
 36. As a Creator, I want to publish and unpublish my own Game, so that I don't wait for anyone.
 37. As the owner, I want publishing to refuse names and descriptions with blocked words (and show which), so that the Library stays clean without a review queue.
 38. As a Player, I want every Game walled off in the Host's browser with no network of any kind, no access to the site's page, cookies or any Seat's token, and no code of its own on my phone, so that a Game made by a stranger can't take over an account or tell anyone what I did in it.
-39. As anyone, I want a "Report a problem" link on every Game's page and in the site's footer that opens an email to the owner, so that I can say a Game is broken or offensive, or anything else, without an account. *(To build.)*
+39. As anyone, I want a "Report a problem" link on every Game's page and in the site's footer that opens an email to the owner, so that I can say a Game is broken or offensive, or anything else, without an account.
 40. As a visitor, I want a privacy page that says what's stored, what's sent to the AI, and that Games aren't reviewed before going public, so that I can decide whether to play.
 41. As a Player, I want to be reminded on my phone that BoilerGames never asks for my password or email in a Game, so that a fake sign-in box in a Game doesn't fool me.
 42. As the owner, I want limits on abuse (message floods, Room Code guessing, filling the Generation queue, too many Uploads or sign-in emails), so that one person can't break the site for everyone. *(Three of them are tightened in BUILD-PLAN's first steps.)*
@@ -253,6 +253,9 @@ for the ones they like.
   Uploads to people the university can identify. Playing and Hosting need no account. If sign-in
   opens to other addresses later, Purdue-verified becomes a mark on an account again, needed to
   Vote and to start a Generation.
+- A page that needs an account sends a signed-out visitor to sign in and brings them back after:
+  one of the Creator's own pages, or the Game's page in the Library they wanted to Vote on. Only
+  those addresses are kept, never one a stranger could put in a link.
 - The server keeps a sign-in link and a session only as a hash, so a copy of the database can't be
   used to sign in as anyone.
 - The site sends at most 300 sign-in emails a day, and one visitor can use only a small share of
@@ -260,7 +263,7 @@ for the ones they like.
 - Sending email sits behind a small interface, so tests and local development record the link
   instead of sending it.
 
-**The Library and its people** *(to build, except the Library itself)*
+**The Library and its people**
 - A **Vote** is one row: this account is for this Game. It can be given and taken back, by any
   signed-in account, never for one's own Game. There is no vote against a Game, so a Game's total
   is a count that can't go below zero, and nobody can bury a Game they dislike.
@@ -270,7 +273,7 @@ for the ones they like.
 - A Game's page is drawn in that Game's own **Look**, the one its Matches use, which is already
   checked for readable contrast. The description is the only text a Creator writes for it.
 - A **Profile** is a public page: the Creator's display name, their **Avatar**, a short description
-  they write (checked against the blocked words) and their published Games. No uploaded pictures
+  they write (at most 300 characters, checked against the blocked words) and their published Games. No uploaded pictures
   and no links: those would turn an unreviewed site into a moderation job. Its address ends in the
   display name (`/profile/<name>`), which is unique and already public, so no account's id is
   told to anyone else; it moves when the name changes. An account has one once it has a display
@@ -298,7 +301,12 @@ for the ones they like.
   fails: look in the bucket for last night's copy before any demo.
 - Deleting an account removes everything the database holds about it, its Games and their code
   included, and overwrites what it deletes; the nightly backups still hold it for up to 60 days,
-  which the privacy page says. The button on the site runs the same code the owner's command does.
+  which the privacy page says. The button on the site runs the same code the owner's command does,
+  and first cancels any Generation of the account that is running.
+- Every connection to the database has SQLite's secure delete on: whatever a change frees is
+  overwritten with zeros. Turning it on only while an account is deleted was too late: a row
+  rewritten earlier (a new Profile description, say) left its old copy, email address and all, in
+  the file's free space, where the deletion never reached it.
 - An **Admin** is an account the owner marked from the server. An Admin's takedown unpublishes a
   Game and keeps it from being published again until an Admin lifts it. There is no admin page: the
   README says how to do both.
@@ -361,20 +369,23 @@ for the ones they like.
 
 **Where it stands.** Live at boilergames.party since 2026-11-17: Rooms and Matches, sign-in, Uploads, the Playtest
 behind its wall, the Library, counted plays, nightly backups. The AI maker is built and deployed
-but switched off. Still to come, in this order (BUILD-PLAN has the steps):
+but switched off. Built since, on branch `finish`, and not live until the owner pushes it: the
+fixes and simplifications from the code review of 2026-12-01, the site's visual design on every
+page, Votes and the Library's order, Profiles and Avatars, a Game's page in its own Look, the
+account-deletion button and the report link. Still to come, in this order (BUILD-PLAN has the
+steps):
 
-1. Fixes and simplifications from the code review of 2026-12-01.
-2. Turning the AI maker on, after one more attack on the Playtest's wall and a live run of the eval set.
-3. The site's visual design.
-4. Votes, Profiles and Avatars, the account-deletion button and the report link.
-5. One play-test night with a real group.
-6. The architecture tour: a page that walks through how all of it works.
+1. Turning the AI maker on, after one more attack on the Playtest's wall and a live run of the
+   eval set. Both need the owner.
+2. The owner looking at each restyled page on their own phone.
+3. One play-test night with a real group, after the migrations are squashed into one.
+4. The architecture tour: a page that walks through how all of it works.
 
-Stories above are marked *(to build)* where the site doesn't do them yet.
+Anything above still marked *(to build)* is something the site doesn't do yet.
 
-**Design.** The site's look is chosen in BUILD-PLAN's design step: three directions on three
-pages, one picked by the owner, then every page. Until then the pages are bare on purpose.
-The owner picked the direction called "Spike Tape" on 2026-12-02, and kept two things the
+**Design.** The site's look was chosen in BUILD-PLAN's design step: three directions on three
+pages, one picked by the owner, then a mockup of every page, and every page is now built to its
+mockup. The owner picked the direction called "Spike Tape" on 2026-12-02, and kept two things the
 directions showed that the site didn't have:
 
 - *A colour for each Player.* The server gives each Seat a number: the lowest of 1 to 16 that no
@@ -393,6 +404,10 @@ The owner approved the mockups of every page and the Avatar's shapes the same da
 drew some things the site didn't have. These small ones were kept:
 
 - The phone's Lobby shows the chosen Game, how many Players are in, and the Player's Seat number.
+  The phone learns the chosen Game from the server: the Screen tells the server the Game's title
+  when the Host picks it in the Lobby, and the server keeps it on the Room and sends it to every
+  phone with the rest of the Room. A reloaded Screen reads it back from there. This made the room
+  messages version 2.
 - The phone's result shows that Player's own score and place.
 - The lost-connection notice has a "Try now" button.
 - On a phone the home page puts joining first and tells a Host to use a laptop, with a link to
