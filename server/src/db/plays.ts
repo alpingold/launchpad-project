@@ -1,5 +1,5 @@
 /**
- * The queries about counted plays: one number per Game (BUILD-PLAN Step 18). With database.ts, the
+ * The queries about counted plays: one number per Game. With database.ts, the
  * only file with SQL about them. What counts as a play is decided in plays.ts, not here.
  */
 import { z } from "zod";

@@ -1,5 +1,5 @@
 /**
- * Games and their Versions (BUILD-PLAN Step 14): a Creator's own Games under /api/my/, and each
+ * Games and their Versions: a Creator's own Games under /api/my/, and each
  * Game's listing and code. (The list of Games every Lobby shows is the Library's: library.ts.)
  *
  * Every /api/my/ route is for a signed-in account with a display name, and only ever about that
@@ -305,7 +305,7 @@ export function gameRoutes(options: GameRoutesOptions): GameRoutes {
   // An admin takes any Game down, by its Game id or by the id the list of Games shows (its published
   // Version's), and the takedown sticks: the Creator can't publish it again until an admin lifts it.
   // The Creator can still upload Versions and play them privately. Games are public without review,
-  // so this exists before the first one is published. There is no page for it until milestone 4:
+  // so this exists before the first one is published. There is no page for it:
   // README.md says how.
   /** The Game an admin names; otherwise answers (a non-admin: as if there were no such route) and returns undefined. */
   function adminsGame(request: Request, response: Response): { readonly admin: Account; readonly game: Game } | undefined {

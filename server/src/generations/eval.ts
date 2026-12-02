@@ -1,5 +1,5 @@
 /**
- * The eval set (BUILD-PLAN Step 35, story 53): 12 ideas as a Creator would type them, run one at a
+ * The eval set: 12 ideas as a Creator would type them, run one at a
  * time through the whole pipeline, approving the first usable Concept, so that every change to the
  * instructions or the Kit can be measured. The report says, per idea, whether it passed, its Builds,
  * type fixes, asks of the model, waits for GenAI Studio and time, and every problem from every step; and

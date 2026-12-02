@@ -5,7 +5,7 @@
  *
  * A `vm` context is NOT a wall. Code in it can find its way back to Node's own objects, and a Game
  * can make its own Playtest say anything. The wall is the operating system's, around the whole
- * runner (Step 13: deploy/boilergames-playtest@.service). The context is here so that the Game
+ * runner (deploy/boilergames-playtest@.service). The context is here so that the Game
  * doesn't see Node's globals by accident, and so its time can be limited: each call into it has a
  * timeout, which is how a Game that loops forever is stopped and reported.
  */

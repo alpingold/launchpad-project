@@ -1,6 +1,6 @@
 /**
  * What changed between two Versions' code, line by line, worked out in the browser with the `diff`
- * package (the one dependency approved for milestone 2b). The server only hands over each source.
+ * package (the client's one dependency beyond React and its tools). The server only hands over each source.
  *
  * Unchanged lines far from any change are folded into one "N unchanged lines" row, so a one-line
  * change in a long file is easy to find. A comparison that takes too long (two very different

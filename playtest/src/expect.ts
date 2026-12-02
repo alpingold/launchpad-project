@@ -1,6 +1,6 @@
 /**
  * What a Playtest may also be asked to check, for a Game the site's AI made: the Concept it was made
- * from (BUILD-PLAN, "How the Playtest sees a Concept's phases"). An Upload's request never carries
+ * from (SPEC, "Making Games": the Concept's phases are structured data). An Upload's request never carries
  * it, and without it the Playtest does exactly what it always did.
  *
  * Read by hand, not with a schema library, so the runner loads nothing it didn't load before.

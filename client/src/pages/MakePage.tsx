@@ -1,4 +1,4 @@
-// /make: how to write a Game for the site with any AI, or by hand (story 36). The rules the
+// /make: how to write a Game for the site with any AI, or by hand. The rules the
 // Playtest enforces, what it does with a file, a ready-made prompt to copy, and the SDK's types,
 // from the SDK's reference text, which the site's own AI reads too (@boilergames/sdk/v1/reference).
 import { useMemo, useState } from "react";

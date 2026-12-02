@@ -1,7 +1,7 @@
 /**
  * The Playtest: given a Game's source text, says whether it is a working Game, and if so hands back
- * its bundle and its `about`. The same check for an Upload now and for the AI's Games in milestone
- * 3, so it knows nothing of accounts, HTTP or the database.
+ * its bundle and its `about`. The same check for an Upload and for a Game the site's AI
+ * made, so it knows nothing of accounts, HTTP or the database.
  *
  * Three stages, each only if the one before passed:
  * 1. Types: strict tsc against the SDK's types and nothing else (types.ts).
@@ -15,7 +15,7 @@
  * every Upload, none of that happens and the result is what it always was.
  *
  * It runs code a stranger wrote. Nothing in this package is a wall: on the server it runs inside
- * the operating system's (Step 13).
+ * the operating system's (deploy/boilergames-playtest@.service).
  */
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";

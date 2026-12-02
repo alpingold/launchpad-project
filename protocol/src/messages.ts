@@ -134,8 +134,9 @@ export const screenToServer = z.discriminatedUnion("type", [
   /** The Host started a Match. Every earlier View is forgotten. */
   z.strictObject({ type: z.literal("startMatch"), match: matchInfo }),
   /**
-   * The latest Views, by Seat, for the Seats whose View changed, and the Match's timer: how many
-   * milliseconds are left, or null when it isn't running. The server hands each phone only its own.
+   * The latest Views, by Seat, and the Match's timer: how many milliseconds are left, or null when
+   * it isn't running. The Screen sends the Seats whose View changed, and every Seat's again when the
+   * timer changed or its socket came back. The server hands each phone only its own.
    */
   z.strictObject({
     type: z.literal("views"),

@@ -1,5 +1,5 @@
 /**
- * The Build (BUILD-PLAN Step 31): the AI writes a Game's code, and the Playtest checks it; a failed
+ * The Build: the AI writes a Game's code, and the Playtest checks it; a failed
  * check goes back to the AI with every problem, a few times at most.
  *
  * - **The skeleton** is made from the Concept, never written by the model: the import, the `Phase`

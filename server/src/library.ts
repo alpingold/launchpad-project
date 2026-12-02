@@ -1,5 +1,5 @@
 /**
- * The Library (BUILD-PLAN Step 19): every Official game, then every published Game, each with its
+ * The Library: every Official game, then every published Game, each with its
  * description, its Creator's display name and its counted plays. Read-only and public.
  *
  * A Game here is named by its **Game id** (an Official game by its name), which lasts: a Match is

@@ -1,5 +1,5 @@
 /**
- * The pipeline (BUILD-PLAN Step 32): it carries each Generation from its Creator's idea to a ready
+ * The pipeline: it carries each Generation from its Creator's idea to a ready
  * Version, one stage at a time, and keeps the queue.
  *
  * - **The rows are the truth.** Every stage is written before it begins and every step (a call to
@@ -178,7 +178,7 @@ export class Pipeline {
   }
 
   /**
-   * Asks the AI for a change to one ready Version of the Creator's Game (story 29): a Revision. It
+   * Asks the AI for a change to one ready Version of the Creator's Game: a Revision. It
    * waits in the line, then is built and checked like a Generation's Build, and a pass makes a new
    * Version, which isn't published. A Game a Generation made is checked against its Concept too.
    */

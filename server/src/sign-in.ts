@@ -1,5 +1,5 @@
 /**
- * Accounts and signing in: an emailed link, then a session cookie (BUILD-PLAN Step 11).
+ * Accounts and signing in: an emailed link, then a session cookie.
  *
  * 1. POST /api/sign-in with an email. Only @purdue.edu addresses (SPEC, Accounts). The server makes a
  *    random token, keeps only its SHA-256 hash, and emails <site>/sign-in/confirm#<token>. The token

@@ -1,5 +1,5 @@
 /**
- * A Creator's Generations (BUILD-PLAN Step 33): start one from an idea, list theirs, see one with
+ * A Creator's Generations: start one from an idea, list theirs, see one with
  * its Track (every step and the problems each found), edit its Concept, ask for a new draft with a
  * note, approve it, cancel it. Each Creator sees only their own.
  *

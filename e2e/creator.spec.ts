@@ -167,7 +167,7 @@ test("each Version's code can be downloaded, a Version is compared with the one 
   const { readFile } = await import("node:fs/promises");
   expect(await readFile((await download.path()) ?? "", "utf8")).toBe(BEST_WORD);
 
-  // Going back (story 29): publish Version 2, then Version 1 again.
+  // Going back: publish Version 2, then Version 1 again.
   await versionLine(page, 2).getByRole("button", { name: "Publish" }).click();
   await expect(versionLine(page, 2)).toContainText("Published");
   await versionLine(page, 1).getByRole("button", { name: "Publish" }).click();

@@ -1,10 +1,8 @@
-// /privacy: what BoilerGames keeps, where, and for how long (story 45). Every sentence here was
-// checked against the code or deploy/ when it was written (BUILD-PLAN Step 23, whose report lists
-// where each was checked). Change the site, and this page may have to change with it.
-
+// /privacy: what BoilerGames keeps, where, and for how long. Every sentence here was
+// checked against the code or deploy/ when it was written. Change the site, and this page may have to change with it.
 import { PageShell } from "./PageShell.js";
 
-/** The address people write to, forwarded to the owner (the owner's decision 4 for milestone 2b). */
+/** The address people write to, forwarded to the owner. */
 export const CONTACT = "hello@boilergames.party";
 
 export function PrivacyPage() {

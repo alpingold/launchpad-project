@@ -1,6 +1,6 @@
 # One Playtest runner, started by boilergames-playtest.socket for one connection. It runs a
-# stranger's code, so it runs where that code can reach nothing: this file is the wall (BUILD-PLAN
-# Step 13). deploy/attack-playtest.sh attacked it on a throwaway server on 2026-11-18 and all 31
+# stranger's code, so it runs where that code can reach nothing: this file is the wall.
+# deploy/attack-playtest.sh attacked it on a throwaway server on 2026-11-18 and all 31
 # attacks were contained. Run that again, the same way, after any change to this file.
 #
 # What a Game's code could try, and what stops it:

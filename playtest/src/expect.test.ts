@@ -1,4 +1,4 @@
-// A Game the site's AI made, checked against its Concept (BUILD-PLAN Step 30): each new problem on a
+// A Game the site's AI made, checked against its Concept: each new problem on a
 // small Game written for it, in this process and through the runner. Without `expect` none of these
 // checks happen (unchanged.test.ts proves an Upload's result didn't move).
 import { describe, expect, test } from "vitest";

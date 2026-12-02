@@ -1,4 +1,4 @@
-// A Creator's Generations over real HTTP (BUILD-PLAN Step 33), against the development fake: an idea
+// A Creator's Generations over real HTTP, against the development fake: an idea
 // to a Concept, edited, redrafted and approved, to a Game on My Games, published as AI-made; each
 // Creator sees only their own; and with the maker off every route refuses. The key is searched for
 // in every answer and log line.

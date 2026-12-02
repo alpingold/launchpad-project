@@ -1,5 +1,5 @@
 // /my/genai-key: the Creator's own Purdue GenAI Studio key, which the site's AI maker uses to make
-// Games for them (story 24). Save it, see whether one is saved (its last 4 characters only), delete it.
+// Games for them. Save it, see whether one is saved (its last 4 characters only), delete it.
 import { useEffect, useState, type FormEvent } from "react";
 import { needsACreator } from "../creator/needs-a-creator.js";
 import { deleteKey, keyStatus, saveKey, type KeyStatus } from "../maker/maker-api.js";

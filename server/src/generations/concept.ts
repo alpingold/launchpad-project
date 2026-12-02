@@ -1,5 +1,5 @@
 /**
- * The Concept (BUILD-PLAN Step 29): the written design of a whole Game, drafted by the AI and approved
+ * The Concept: the written design of a whole Game, drafted by the AI and approved
  * or edited by its Creator before any code is written. It is structured data, checked by
  * `checkConcept`, never free text: the Build's skeleton and the Playtest's check against the Concept
  * are made from its fields.
@@ -35,7 +35,7 @@ export interface Concept {
   readonly pitch: string;
   readonly players: { readonly min: number; readonly max: number };
   readonly phases: readonly ConceptPhase[];
-  /** `none` is a real choice: a score only when the idea asks for one (story 33). */
+  /** `none` is a real choice: a score only when the idea asks for one. */
   readonly scoring: { readonly kind: Scoring; readonly how: string };
   /** How long a Match is. */
   readonly length: string;

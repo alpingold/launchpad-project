@@ -1,5 +1,5 @@
 /**
- * Counted plays (BUILD-PLAN Step 18): which ended Matches add one to their Game's count.
+ * Counted plays: which ended Matches add one to their Game's count.
  *
  * The Engine runs in the Host's browser (ADR 0005), so it is the Host's browser that says a Match
  * finished, and a Room needs no account. These rules make a false count slow, not impossible, which
