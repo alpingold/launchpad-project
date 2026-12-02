@@ -1,9 +1,10 @@
-// The Screen's side of a Room, from the outside: what it sends the server while a Match runs.
+// The Screen's side of a Room, from the outside: what it sends the server while a Match runs, and
+// what it tells the Host when the Room can't be opened.
 //
 // Nothing of the Screen's own is replaced. The test stands in for the browser around it: the site's
 // HTTP (`fetch`), the socket to the server (`WebSocket`), and the Game frame's iframe, which here
 // runs the real Engine with a small Game, the way the frame's worker does.
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { resumeMatch, startMatch, type AnyGame, type Begun, type Match } from "@boilergames/sdk/v1/engine";
 import { defineGame } from "@boilergames/sdk/v1";
 import type { Room } from "@boilergames/protocol";
@@ -61,12 +62,15 @@ type Listener = (event: { readonly data?: unknown; readonly source?: unknown }) 
 class FakeSocket {
   static readonly OPEN = 1;
   static latest: FakeSocket;
+  /** Every socket the page opened since the test began, oldest first. */
+  static all: FakeSocket[] = [];
   readyState = 0;
   readonly sent: Record<string, unknown>[] = [];
   readonly #listeners = new Map<string, Listener[]>();
 
   constructor() {
     FakeSocket.latest = this;
+    FakeSocket.all.push(this);
   }
   addEventListener(type: string, listener: Listener): void {
     this.#listeners.set(type, [...(this.#listeners.get(type) ?? []), listener]);
@@ -75,7 +79,9 @@ class FakeSocket {
     this.sent.push(JSON.parse(text) as Record<string, unknown>);
   }
   close(): void {
+    if (this.readyState === 3) return;
     this.readyState = 3;
+    for (const listener of this.#listeners.get("close") ?? []) listener({});
   }
   open(): void {
     this.readyState = FakeSocket.OPEN;
@@ -120,6 +126,7 @@ beforeEach(() => {
   // Only the clock is held still, so a timer's milliseconds left are exact.
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   pageListeners = [];
+  FakeSocket.all = [];
   vi.stubGlobal("location", { href: "http://localhost:3000/screen", protocol: "http:" });
   vi.stubGlobal("WebSocket", FakeSocket);
   vi.stubGlobal("window", { addEventListener: (_type: string, listener: Listener) => pageListeners.push(listener), removeEventListener() {} });
@@ -193,4 +200,108 @@ test("a Step that changes neither a View nor the timer sends nothing", async () 
   // Stopping a timer that isn't running changes nothing anyone sees.
   await tap("a", "stop");
   expect(socket.sent).toEqual([]);
+});
+
+// ---------------------------------------------------------------------------------------------
+// Opening the Room: the site may not answer, or answer with an error.
+
+const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+/** A site that answers as it should. */
+function workingSite(path: string): Response {
+  if (path === "/api/config") return answer({ frameUrl: "http://localhost:3001/v1/" });
+  if (path === "/api/games") return answer([listing]);
+  return answer({ error: "notFound" }, 404);
+}
+
+function siteIs(site: (path: string) => Response | Promise<Response>): void {
+  vi.stubGlobal("fetch", async (path: string) => site(path));
+}
+
+const newScreen = () => new ScreenRoom({} as HTMLElement);
+
+const emptyRoom: Room = { code: "ABCD", seats: [], screenConnected: true, match: null, lastMatch: null };
+const roomOpened = { type: "roomOpened", hostToken: "host-token-0123456789", room: emptyRoom };
+
+describe("opening a Room", () => {
+  test("a site that answers: the Room opens, with the Games to choose from and nothing to report", async () => {
+    siteIs(workingSite);
+    const screen = newScreen();
+    await screen.begin();
+    expect(FakeSocket.all).toHaveLength(1);
+    const socket = FakeSocket.latest;
+    socket.open();
+    expect(socket.sent).toEqual([{ type: "openRoom", v: 1 }]);
+    socket.say(roomOpened);
+    expect(screen.state.phase).toBe("lobby");
+    expect(screen.state.room?.code).toBe("ABCD");
+    expect(screen.state.games).toEqual([listing]);
+    expect(screen.state.cantOpen).toBeNull();
+  });
+
+  test("a site that doesn't answer: the Host is told, and trying again opens the Room", async () => {
+    siteIs(() => {
+      throw new TypeError("Failed to fetch");
+    });
+    const screen = newScreen();
+    await screen.begin();
+    expect(screen.state.cantOpen).toMatch(/didn't answer/);
+    expect(screen.state.room).toBeNull();
+    expect(FakeSocket.all).toHaveLength(0);
+
+    siteIs(workingSite);
+    await screen.begin();
+    expect(screen.state.cantOpen).toBeNull();
+    FakeSocket.latest.open();
+    FakeSocket.latest.say(roomOpened);
+    expect(screen.state.room?.code).toBe("ABCD");
+    expect(screen.state.games).toEqual([listing]);
+  });
+
+  test("a site that answers with an error, for its config or its Games: the Host is told, and no Room is asked for", async () => {
+    for (const broken of ["/api/config", "/api/games"]) {
+      siteIs((path) => (path === broken ? answer({ error: "internal" }, 500) : workingSite(path)));
+      const screen = newScreen();
+      await screen.begin();
+      expect(screen.state.cantOpen, broken).toMatch(/answered with an error/);
+      expect(FakeSocket.all).toHaveLength(0);
+    }
+  });
+
+  test("a failed try's notice is gone while the next try is under way", async () => {
+    siteIs(() => answer({}, 500));
+    const screen = newScreen();
+    await screen.begin();
+    let finish: (response: Response) => void = () => undefined;
+    siteIs(() => new Promise<Response>((resolve) => (finish = resolve)));
+    const again = screen.begin();
+    expect(screen.state.cantOpen).toBeNull();
+    finish(answer({}, 500));
+    await again;
+    expect(screen.state.cantOpen).not.toBeNull();
+  });
+});
+
+describe("a Screen page that is closed", () => {
+  test("before the site answered: it opens no Room", async () => {
+    siteIs(workingSite);
+    const screen = newScreen();
+    const beginning = screen.begin();
+    screen.close();
+    await beginning;
+    expect(FakeSocket.all).toHaveLength(0);
+    expect(screen.state.cantOpen).toBeNull();
+  });
+
+  test("with its socket open: the socket is closed and not opened again", async () => {
+    siteIs(workingSite);
+    const screen = newScreen();
+    await screen.begin();
+    const socket = FakeSocket.latest;
+    socket.open();
+    screen.close();
+    expect(socket.readyState).toBe(3);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(FakeSocket.all).toHaveLength(1);
+  });
 });
