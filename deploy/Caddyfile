@@ -5,6 +5,10 @@
 # The site.
 boilergames.party {
 	encode zstd gzip
+	# HSTS: a browser that has been here once uses HTTPS for the next year without asking, so a
+	# typed "boilergames.party" can't be caught on its first, plain HTTP request. Only this name:
+	# no includeSubDomains, which would also bind any name later put under it.
+	header Strict-Transport-Security "max-age=31536000"
 	reverse_proxy 127.0.0.1:3000
 }
 
