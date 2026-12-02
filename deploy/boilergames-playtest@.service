@@ -1,7 +1,8 @@
 # One Playtest runner, started by boilergames-playtest.socket for one connection. It runs a
 # stranger's code, so it runs where that code can reach nothing: this file is the wall.
-# deploy/attack-playtest.sh attacked it on a throwaway server on 2026-11-18 and all 31
-# attacks were contained. Run that again, the same way, after any change to this file.
+# deploy/attack-playtest.sh attacked it on a throwaway server on 2026-12-02 and all 39
+# attacks were contained, in 4 runs out of 4, once /run was hidden (below): before that line,
+# seven got through. Run that again, the same way, after any change to this file.
 #
 # What a Game's code could try, and what stops it:
 # - the network: a network of its own with nothing in it, no IP traffic, and no sockets but Unix ones;

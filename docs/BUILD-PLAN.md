@@ -64,8 +64,10 @@ is live until the owner pushes it. Node 24, six npm workspace packages and the b
 | `e2e`      | Playwright tests: the walls, the frame, the real site               |
 | `deploy`   | The server's setup, service and release scripts (not a package)     |
 
-Live at boilergames.party (the Game frame on boilergames-play.party), release `163c8dc`, with the
-AI maker switched off. The Playtest's wall held against 32 attacks, last run 2026-11-20.
+Live at boilergames.party (the Game frame on boilergames-play.party), release `16f1c1d`, with the
+AI maker switched off. The Playtest's wall held against 39 attacks, last run 2026-12-02 on a
+throwaway server, once its runner was given an empty `/run`; that line is in the repository and
+not yet on the live server (it needs a push, then `deploy/setup-server.sh` run there again).
 
 On `finish`, as of 2026-12-02: Steps 1 to 5 are done, and so is the agent's work in Steps 8 to 13
 (the design, the restyle, Votes, Profiles and Avatars, a Game's page in its own Look, deleting an
@@ -74,7 +76,7 @@ the owner:
 
 - Pushing `finish`: a push is a deploy. Each migration not yet in `SHIPPED` gets its hash added
   there once it is pushed.
-- Step 6 (one more attack and the live eval) and Step 7 (turning the AI maker on).
+- Step 6's second half (the live eval; the attack is done, its fix not yet on the live server) and Step 7 (turning the AI maker on).
 - Step 9's last line: looking at each page on their own phone.
 - Step 14: starting the live database again from the baseline (the baseline itself is written),
   and the play-test night.
@@ -217,10 +219,15 @@ browsers and both profiles.
 
 On a throwaway server, with the owner's yes and an `aws login`:
 
-- Add an attack on the local sockets under `/run` (the system bus, journald, snapd), which the
-  Playtest's unit can see and `RestrictAddressFamilies=AF_UNIX` allows. If one gets through, hide
-  `/run` from the unit and run all the attacks again.
-- Then, on the same server, the eval set with `--live`, the owner typing their key with `read -rs`.
+- **Done, 2026-12-02:** seven attacks on the local sockets under `/run` (the system bus,
+  journald, snapd, systemd-resolved), which the Playtest's unit could see and
+  `RestrictAddressFamilies=AF_UNIX` allows. All seven got through on the first run: a Game reached
+  the system bus, wrote forged lines into the journal, queried snapd, and had the resolver look a
+  name up on the real network. `TemporaryFileSystem=/run:ro` in
+  `deploy/boilergames-playtest@.service` hides `/run`; with it all 39 attacks were contained in 4
+  runs out of 4 and a normal Playtest still passed. Still to do: get that line onto the live
+  server (a push, then `deploy/setup-server.sh` there).
+- **Still to do:** on a throwaway server, the eval set with `--live`, the owner typing their key with `read -rs`.
   The eval runs what the model writes with no wall, which is why it runs here and never on the
   live server.
 

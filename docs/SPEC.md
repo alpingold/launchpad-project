@@ -55,7 +55,7 @@ for the ones they like.
 **Accounts**
 
 20. As a visitor, I want to sign in by entering my Purdue email and clicking the link I'm sent, so that I never make or forget a password.
-21. As a member, I want to stay signed in on my device until I sign out, so that I don't sign in every visit.
+21. As a member, I want to stay signed in on my device until I sign out, or until 90 days pass without a visit, so that I don't sign in every visit.
 22. As a member, I want one button that deletes my account and everything tied to it, my Games included, so that I can leave cleanly.
 
 **Making a Game with the site's AI** *(built; switched off until BUILD-PLAN's "Turn the AI maker on")*
@@ -206,8 +206,9 @@ for the ones they like.
 - Limits (each a named constant in the server): an Action is at most 64 KB (a Drawing is 32 KB);
   a phone may send 20 messages a second and the
   Screen 100; one address may make 30 wrong guesses a minute (a Room Code or token refused), open 5
-  Rooms a minute and have 10 open, and hold 200 sockets; 30 Rooms may be open in all (`MAX_ROOMS`,
-  sized for about 256 MB); a socket must say what it is within 10 seconds and answer a ping every
+  Rooms a minute and have 10 open, and hold 200 sockets; 30 Rooms may be open in all unless the `MAX_ROOMS` setting says
+  otherwise (30 is sized for about 256 MB; the live server's settings file, `deploy/boilergames.env`,
+  sets 90, for its 2 GB); a socket must say what it is within 10 seconds and answer a ping every
   30. An IPv6 address is counted by its /64 block, since one home connection has that many.
   Joining that succeeds isn't limited per address: a Room's phones share one Wi-Fi, and 16
   Seats bound them.
