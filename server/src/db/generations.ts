@@ -1,11 +1,11 @@
 /**
- * The queries about Generations and their steps (migrations/0006-generations.sql). With database.ts,
+ * The queries about Generations and their steps (the tables `generations` and `generation_steps`). With database.ts,
  * the only file with SQL about them. Every value goes in as a parameter; every row read is parsed.
  *
- * Two columns are no longer read or written: `busy_retries` (0007) and `counted` (0008), from when
- * busy answers were given back and some failures didn't count toward the day (ADR 0008, amended
- * 2026-12-01). Their migrations have shipped, so the columns stay, at their defaults, until the
- * migrations are squashed into one. And `model_calls` now holds asks, not calls.
+ * Two columns are no longer read or written: `busy_retries` and `counted`, from when busy answers
+ * were given back and some failures didn't count toward the day (ADR 0008, amended 2026-12-01).
+ * They stay, at their defaults: the baseline migration makes exactly the tables the files before it
+ * made, and dropping them would be a migration of its own. And `model_calls` holds asks, not calls.
  *
  * A state changes only from the state the caller last saw (`from`): a Generation the Creator
  * cancelled meanwhile stays cancelled, and the pipeline sees that its write did nothing.

@@ -114,7 +114,7 @@ beforeEach(async () => {
   writeFileSync(join(folder, "client/index.html"), "<!doctype html><title>BoilerGames</title>");
   writeFileSync(join(folder, "games/games.json"), "[]");
   file = join(folder, "site.db");
-  copy = `${file}.backup-1800000000-before-0004-plays`;
+  copy = `${file}.backup-1800000000-before-0002-next`;
   db = openDatabase({ file, log: () => undefined });
   mail = new RecordedMail();
   logged = [];

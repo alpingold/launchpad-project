@@ -7,6 +7,9 @@
  * migration that fails leaves the database as it was, and opening it throws, so the server doesn't
  * start on half a database.
  *
+ * The first file, 0001-baseline.sql, makes every table the site had on 2026-12-02; it replaced the
+ * files that had grown them one by one. A database made by those files is refused, untouched.
+ *
  * The query modules (one per subject) are the only other files with SQL in them.
  */
 import { createHash } from "node:crypto";
@@ -118,14 +121,26 @@ function migrate(db: Database, file: string, migrations: readonly Migration[], n
       throw new Error(`migration ${migration.name} was changed after it was applied; a shipped migration is never edited (add a new one)`);
     }
   }
-  // A migration the database has and this release doesn't is fine: it is what rolling a release
+  // A database that has applied migrations, but never this release's first one, was made by other
+  // files than these: the ones the baseline replaced. Its tables are already there, so the baseline
+  // can't be applied to it. Refuse before anything is tried or copied, in words that say what to
+  // do: the server is started again every two seconds (deploy/boilergames.service), and each try
+  // would otherwise make a copy of the file and throw an older copy away.
+  const first = migrations[0];
+  if (first !== undefined && applied.size > 0 && !applied.has(first.name)) {
+    throw new Error(
+      `this database was made by migrations this release doesn't have (${[...applied.keys()].sort().join(", ")}) and has never had ${first.name}, so it can't be brought up to date. Nothing in it was changed, ` +
+        `and the release that made it still opens it. To run this release, start from an empty database: README, "Starting again from an empty database"`,
+    );
+  }
+  // Otherwise a migration the database has and this release doesn't is fine: it is what rolling a release
   // back looks like, and a migration always leaves the database usable by the release before it
   // (ADR 0007).
   const pending = migrations.filter((migration) => !applied.has(migration.name));
   if (pending.length === 0) return;
 
-  const first = pending[0];
-  if (first !== undefined && file !== IN_MEMORY && hasData(db)) copyBeforeMigrating(db, file, first.name, now, log);
+  const next = pending[0];
+  if (next !== undefined && file !== IN_MEMORY && hasData(db)) copyBeforeMigrating(db, file, next.name, now, log);
 
   for (const migration of pending) {
     db.exec("BEGIN IMMEDIATE");
