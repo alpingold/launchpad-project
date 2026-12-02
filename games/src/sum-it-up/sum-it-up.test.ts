@@ -1,7 +1,7 @@
 // Sum It Up, played to its end by the simulator, and a few of its rules played by hand.
 import { simulate, startMatch, type Match } from "@boilergames/sdk/v1/engine";
 import { describe, expect, test } from "vitest";
-import sumItUp, { MAX_WORD, ROUNDS } from "./index.js";
+import sumItUp, { MAX_WORD, RESULTS_MS, ROUNDS } from "./index.js";
 
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
@@ -31,21 +31,38 @@ function begin(count: number): Match {
   return begun.match;
 }
 
-test("a vote is a point, nobody can vote for their own word, and the Match ends after the last round with the totals", () => {
+test("a vote is a point, nobody can vote for their own word, and the Match ends after the last round's result with the totals", () => {
   const match = begin(3);
   for (let round = 0; round < ROUNDS; round++) {
     for (const id of ["p1", "p2", "p3"]) match.act(id, { type: "write", text: `word-${id}` });
     expect(match.act("p1", { type: "vote", for: "p1" })).toMatchObject({ status: "ignored" });
     match.act("p1", { type: "vote", for: "p2" });
     match.act("p2", { type: "vote", for: "p1" });
-    const last = match.act("p3", { type: "vote", for: "p2" });
-    if (round < ROUNDS - 1) {
-      expect(last).toMatchObject({ status: "running", timer: expect.any(Number) });
-      expect(match.timerFired()).toMatchObject({ status: "running" });
-    } else {
-      expect(last).toEqual({ status: "ended", reason: "finished", end: { scores: { p1: 3, p2: 6, p3: 0 } } });
-    }
+    expect(match.act("p3", { type: "vote", for: "p2" })).toMatchObject({ status: "running", timer: expect.any(Number) });
+    const shown = match.timerFired();
+    if (round < ROUNDS - 1) expect(shown).toMatchObject({ status: "running" });
+    else expect(shown).toEqual({ status: "ended", reason: "finished", end: { scores: { p1: 3, p2: 6, p3: 0 } } });
   }
+});
+
+test("the last round's result is shown on the Screen, like every other round's, before the Match ends", () => {
+  const match = begin(3);
+  for (let round = 0; round < ROUNDS; round++) {
+    for (const id of ["p1", "p2", "p3"]) match.act(id, { type: "write", text: `word-${id}-${round}` });
+    match.act("p1", { type: "vote", for: "p2" });
+    match.act("p2", { type: "vote", for: "p1" });
+    const voted = match.act("p3", { type: "vote", for: "p2" });
+    expect(voted).toMatchObject({ status: "running", timer: RESULTS_MS });
+    // The winning word, in quotes, and the votes so far.
+    expect(match.views().screen.parts).toEqual(
+      expect.arrayContaining([
+        { kind: "text", size: "huge", tone: "good", text: `"word-p2-${round}"` },
+        expect.objectContaining({ kind: "scoreboard", scores: { p1: round + 1, p2: 2 * (round + 1), p3: 0 } }),
+      ]),
+    );
+    match.timerFired();
+  }
+  expect(match.snapshot().status).toBe("ended");
 });
 
 test("the longest words and the most Players still fit: every View stays within the limits", () => {

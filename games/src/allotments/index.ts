@@ -5,7 +5,8 @@
  *
  * Late joiners are welcome: they take the next free colour and join the end of the turn order.
  * A turn has a time limit; a gardener who runs out of it gets a plot picked at random. So every turn
- * claims a plot, and a Match always ends after 36 turns.
+ * claims a plot, and a Match always ends after 36 turns: the full board stays on the Screen for a
+ * moment with everyone's biggest patch, then the Match is over.
  */
 import { defineGame, type Context, type Hex, type PicturePart, type Player, type Shape, type Step } from "@boilergames/sdk/v1";
 
@@ -13,6 +14,8 @@ const SIDE = 6;
 const PLOTS = SIDE * SIDE;
 /** How long a turn lasts before a plot is picked for the gardener. */
 export const TURN_MS = 20_000;
+/** How long the full board is shown before the Match ends. */
+export const RESULT_MS = 8_000;
 /** One colour per gardener, told apart by name too, for anyone who can't tell the colours apart. */
 const COLOURS: readonly { readonly hex: Hex; readonly name: string }[] = [
   { hex: "#d62828", name: "red" },
@@ -47,8 +50,14 @@ function freeColour(state: State): number {
   return fresh !== -1 ? fresh : COLOURS.findIndex((_, i) => !inUse.has(i));
 }
 
+/** Every plot is taken: nobody has a turn any more, and the Match ends when the timer runs out. */
+function full(state: State): boolean {
+  return state.plots.every((owner) => owner !== null);
+}
+
+/** Whose turn it is. Nobody's once the board is full. */
 function active(state: State): string | undefined {
-  return state.order[state.turn];
+  return full(state) ? undefined : state.order[state.turn];
 }
 
 /** The biggest patch of each gardener still here: plots joined side by side, not corner to corner. */
@@ -80,12 +89,13 @@ export function biggestPatches(plots: readonly (string | null)[], players: reado
   return best;
 }
 
-/** Claims `plot` for whoever's turn it is, then passes the turn, or ends the Match when the board is full. */
-function claim(state: State, plot: number, ctx: Context): Step<State> {
+/** Claims `plot` for whoever's turn it is, then passes the turn, or shows the full board for a moment. */
+function claim(state: State, plot: number): Step<State> {
   const gardener = active(state);
   if (gardener === undefined) return { state };
   const plots = state.plots.map((owner, i) => (i === plot ? gardener : owner));
-  if (plots.every((owner) => owner !== null)) return { state: { ...state, plots }, end: { scores: biggestPatches(plots, ctx.players) } };
+  const claimed = { ...state, plots };
+  if (full(claimed)) return { state: claimed, timer: RESULT_MS };
   return { state: { ...state, plots, turn: (state.turn + 1) % state.order.length }, timer: TURN_MS };
 }
 
@@ -104,16 +114,18 @@ export default defineGame<State, Action>({
     return { state: { plots: Array.from({ length: PLOTS }, () => null), order, turn: 0, colours }, timer: TURN_MS };
   },
 
-  onAction(state, player, action, ctx) {
+  onAction(state, player, action) {
     // The Engine only lets through what this Player's View offers: an empty plot, on their turn.
     // Checked again anyway, so the rules hold even if the View and the rules ever drift apart.
     if (player.id !== active(state) || state.plots[action.plot] !== null) return { state };
-    return claim(state, action.plot, ctx);
+    return claim(state, action.plot);
   },
 
   onTimer(state, ctx) {
+    // The full board has been shown long enough.
+    if (full(state)) return { state, end: { scores: biggestPatches(state.plots, ctx.players) } };
     const empty = state.plots.flatMap((owner, i) => (owner === null ? [i] : []));
-    return claim(state, ctx.rng.pick(empty), ctx);
+    return claim(state, ctx.rng.pick(empty));
   },
 
   onJoin(state, player) {
@@ -128,16 +140,16 @@ export default defineGame<State, Action>({
     // Whoever was after the leaver keeps their place in line: the turn moves back with them.
     const turn = order.length === 0 ? 0 : at < state.turn ? state.turn - 1 : state.turn % order.length;
     // Their plots stay, as overgrown ground nobody scores for. If it was their turn, the next
-    // gardener starts a fresh turn.
-    return at === state.turn ? { state: { ...state, order, turn }, timer: TURN_MS } : { state: { ...state, order, turn } };
+    // gardener starts a fresh turn. On a full board nobody has a turn, so the timer is left alone.
+    return at === state.turn && !full(state) ? { state: { ...state, order, turn }, timer: TURN_MS } : { state: { ...state, order, turn } };
   },
 
   screen(state, players) {
     const gardener = players.find((p) => p.id === active(state));
     return {
       parts: [
-        { kind: "text", size: "big", text: gardener === undefined ? "Allotments" : `${gardener.name} is choosing a plot` },
-        { kind: "timer" },
+        { kind: "text", size: "big", text: full(state) ? "The board is full" : gardener === undefined ? "Allotments" : `${gardener.name} is choosing a plot` },
+        ...(full(state) ? [] : [{ kind: "timer" as const }]),
         {
           kind: "row",
           parts: [
@@ -152,7 +164,7 @@ export default defineGame<State, Action>({
             },
           ],
         },
-        { kind: "scoreboard", title: "Biggest patch so far", scores: biggestPatches(state.plots, players) },
+        { kind: "scoreboard", title: full(state) ? "Biggest patch" : "Biggest patch so far", scores: biggestPatches(state.plots, players) },
       ],
     };
   },
@@ -165,7 +177,9 @@ export default defineGame<State, Action>({
       parts: [
         mine
           ? { kind: "text", size: "big", tone: "accent", text: "Your turn: tap an empty plot" }
-          : { kind: "text", size: "big", text: `${gardener?.name ?? "Someone"} is choosing` },
+          : full(state)
+            ? { kind: "text", size: "big", text: "The board is full. Look at the Screen." }
+            : { kind: "text", size: "big", text: `${gardener?.name ?? "Someone"} is choosing` },
         { kind: "text", tone: "quiet", text: `Your plots are the ${colour} ones.` },
         board<Action>(state, mine ? (plot) => ({ type: "claim", plot }) : undefined),
       ],

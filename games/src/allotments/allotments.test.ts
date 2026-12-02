@@ -1,7 +1,7 @@
 // Allotments, played to its end by the simulator, and its scoring.
 import { simulate, startMatch } from "@boilergames/sdk/v1/engine";
 import { describe, expect, test } from "vitest";
-import allotments, { biggestPatches } from "./index.js";
+import allotments, { biggestPatches, RESULT_MS } from "./index.js";
 
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
@@ -24,12 +24,47 @@ describe("the simulator plays it to its end", () => {
   });
 });
 
-test("a full board always ends the Match: every turn claims a plot, even one the clock runs out", () => {
+/** A Match of two where the clock runs out every turn until the board is full. */
+function fillBoard() {
   const begun = startMatch(allotments, { players: [{ id: "a", name: "A" }, { id: "b", name: "B" }], seed: 1 });
   if (!begun.ok) throw new Error(begun.why);
   let outcome = begun.outcome;
-  for (let turn = 0; turn < 36 && outcome.status === "running"; turn++) outcome = begun.match.timerFired();
-  expect(outcome).toMatchObject({ status: "ended", reason: "finished" });
+  for (let turn = 0; turn < 36; turn++) {
+    expect(outcome.status).toBe("running");
+    outcome = begun.match.timerFired();
+  }
+  return { match: begun.match, outcome };
+}
+
+test("a full board always ends the Match: every turn claims a plot, even one the clock runs out", () => {
+  const { match } = fillBoard();
+  expect(match.timerFired()).toMatchObject({ status: "ended", reason: "finished" });
+});
+
+test("the full board is shown on the Screen with the final patches before the Match ends, and nobody can claim any more", () => {
+  const { match, outcome } = fillBoard();
+  expect(outcome).toEqual({ status: "running", timer: RESULT_MS });
+  const { screen, controllers } = match.views();
+  const row = screen.parts.find((part) => part.kind === "row");
+  const picture = row?.kind === "row" ? row.parts.find((part) => part.kind === "picture") : undefined;
+  if (picture?.kind !== "picture") throw new Error("the Screen shows no board");
+  // Every plot is drawn in a gardener's colour: none is left the colour of empty ground.
+  expect(picture.shapes).toHaveLength(36);
+  expect(picture.shapes.filter((shape) => shape.fill === "surface")).toEqual([]);
+  expect(screen.parts[0]).toMatchObject({ kind: "text", text: "The board is full" });
+  const scoreboard = screen.parts.find((part) => part.kind === "scoreboard");
+  // No phone offers a plot to tap.
+  expect(JSON.stringify(controllers)).not.toContain('"action"');
+
+  const ended = match.timerFired();
+  expect(ended).toMatchObject({ status: "ended", reason: "finished" });
+  // The Match's scores are the ones the Screen was showing.
+  expect(ended.status === "ended" && ended.end.scores).toEqual(scoreboard?.kind === "scoreboard" ? scoreboard.scores : undefined);
+});
+
+test("a gardener leaving while the full board is shown doesn't keep it up any longer", () => {
+  const { match } = fillBoard();
+  expect(match.setPlayers([{ id: "a", name: "A" }])).not.toMatchObject({ timer: expect.anything() });
 });
 
 test("scores each gardener's biggest patch of plots joined side by side, not corner to corner", () => {
