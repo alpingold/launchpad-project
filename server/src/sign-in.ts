@@ -42,6 +42,13 @@ export const EMAILS_PER_ADDRESS = 3;
  */
 export const EMAILS_PER_VISITOR_PER_HOUR = 50;
 /**
+ * Sign-in emails asked for from one visitor's network address in a day: a fifth of the site's
+ * EMAILS_PER_DAY. With the hourly limit alone, one visitor could use up the site's whole day in six
+ * hours, and then nobody could sign in until tomorrow. 60 is still two club meetings of 30 on one
+ * shared address in a day.
+ */
+export const EMAILS_PER_VISITOR_PER_DAY = 60;
+/**
  * Sign-in emails in a day, from the whole site. The site must never be a way to flood Purdue inboxes,
  * and SES judges the sender by its complaints.
  */
@@ -154,12 +161,13 @@ export function signInRoutes(options: SignInOptions): SignIn {
 
   const perAddress = new WindowLimit(EMAILS_PER_ADDRESS, SIGN_IN_LINK_MS, clock);
   const perVisitor = new WindowLimit(EMAILS_PER_VISITOR_PER_HOUR, HOUR_MS, clock);
+  const perVisitorDay = new WindowLimit(EMAILS_PER_VISITOR_PER_DAY, DAY_MS, clock);
   const perDay = new WindowLimit(EMAILS_PER_DAY, DAY_MS, clock);
   const wrongLinks = new WindowLimit(WRONG_LINKS_PER_MINUTE, MINUTE_MS, clock);
 
   function sweep(): void {
     deleteExpired(database, seconds());
-    for (const limit of [perAddress, perVisitor, perDay, wrongLinks]) limit.sweep();
+    for (const limit of [perAddress, perVisitor, perVisitorDay, perDay, wrongLinks]) limit.sweep();
   }
   let cancel = clock.setTimeout(function again() {
     sweep();
@@ -216,10 +224,11 @@ export function signInRoutes(options: SignInOptions): SignIn {
     const { email } = checked;
 
     const visitor = options.addressOf(request);
-    const wait = Math.max(perDay.wait("site"), perVisitor.wait(visitor), perAddress.wait(email));
+    const wait = Math.max(perDay.wait("site"), perVisitorDay.wait(visitor), perVisitor.wait(visitor), perAddress.wait(email));
     if (wait > 0) return void tooMany(response, wait, "Too many sign-in emails have been asked for.");
     perDay.record("site");
     perVisitor.record(visitor);
+    perVisitorDay.record(visitor);
     perAddress.record(email);
     sweep();
 
