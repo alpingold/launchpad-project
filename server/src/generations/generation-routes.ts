@@ -12,14 +12,12 @@ import type { Account } from "../db/accounts.js";
 import type { Database } from "../db/database.js";
 import { generationById, generationsOf, stepsOf, type Generation, type Step } from "../db/generations.js";
 import { MAKER_OFF } from "./key-routes.js";
-import { MAX_IDEA_CHARS, MAX_MODEL_CALLS, MAX_REQUEST_CHARS } from "./numbers.js";
+import { MAX_ASKS, MAX_IDEA_CHARS, MAX_LISTED_GENERATIONS, MAX_REQUEST_CHARS } from "./numbers.js";
 import { canRedraft, type Pipeline } from "./pipeline.js";
 
 export const GENERATIONS_PATH = "/api/my/generations";
 /** Where a Creator asks the AI for a change to a Version of their Game: a Revision. */
 export const REVISIONS_PATH = "/api/my/games/:id/revisions";
-/** The most of an account's Generations listed. */
-const MAX_LISTED = 50;
 
 export interface GenerationRoutesOptions {
   readonly database: Database;
@@ -43,9 +41,10 @@ export interface GenerationView {
   /** 0 while the AI works on it; its place in the line from 1 while it waits; null otherwise. */
   readonly place: number | null;
   readonly builds: number;
-  readonly modelCalls: number;
-  /** How many more calls the AI may make for it (MAX_MODEL_CALLS in all): a redraft uses some. */
-  readonly callsLeft: number;
+  /** How many times the AI has been asked for it. */
+  readonly asks: number;
+  /** How many more times the AI may be asked for it (MAX_ASKS in all): a redraft uses some. */
+  readonly asksLeft: number;
   /** Whether a new draft of its Concept may be asked for: enough calls are left for one and a Build. */
   readonly canRedraft: boolean;
   readonly gameId: string | null;
@@ -91,8 +90,8 @@ export function generationRoutes(options: GenerationRoutesOptions): Router {
       waiting: generation.waiting,
       place: maker.place(generation.id) ?? null,
       builds: generation.builds,
-      modelCalls: generation.modelCalls,
-      callsLeft: Math.max(0, MAX_MODEL_CALLS - generation.modelCalls),
+      asks: generation.asks,
+      asksLeft: Math.max(0, MAX_ASKS - generation.asks),
       canRedraft: canRedraft(generation),
       gameId: generation.gameId,
       createdAt: generation.createdAt,
@@ -119,7 +118,7 @@ export function generationRoutes(options: GenerationRoutesOptions): Router {
     const signed = creator(request, response);
     if (signed === undefined) return;
     response.setHeader("Cache-Control", "no-store");
-    response.json(generationsOf(database, signed.account.id).slice(0, MAX_LISTED).map((generation) => view(generation, signed.pipeline, false)));
+    response.json(generationsOf(database, signed.account.id).slice(0, MAX_LISTED_GENERATIONS).map((generation) => view(generation, signed.pipeline, false)));
   });
 
   router.post(GENERATIONS_PATH, (request, response) => {

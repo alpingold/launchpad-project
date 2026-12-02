@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { IN_MEMORY, KEPT_COPIES, MIGRATIONS, openDatabase, transaction, type Database } from "./database.js";
-import { beginStep, endBusyStep, generationById, moveGeneration, stepsOf } from "./generations.js";
+import { countAsk, countStartedSince, generationById, moveGeneration } from "./generations.js";
 
 const TABLES = ["accounts", "games", "genai_keys", "generation_steps", "generations", "migrations", "plays", "sessions", "sign_in_links", "versions"];
 /** Every migration in server/migrations, in order. A test's own extra ones are numbered 0099 and up, after them all. */
@@ -165,8 +165,9 @@ test("a shipped migration is never edited: each file the live database has appli
   expect(now).toEqual(SHIPPED);
 });
 
-test("a database made by the release with 0001 to 0006, holding a Generation, opens with every migration: the busy count and counted start right and work", () => {
-  // The live database's state: 0006 as release 19ab53f had it, with no busy count and no counted.
+test("a database made by the release with 0001 to 0006, holding a Generation, opens with every migration, and its Generation is counted and carried on without the two columns no longer used", () => {
+  // The live database's state: 0006 as release 19ab53f had it. 0007 and 0008 add busy_retries and
+  // counted, which nothing reads or writes any more (ADR 0008's amendment): they stay at their defaults.
   const file = join(folder, "site.db");
   const old = openDatabase({ file, migrations: migrations("0006-generations.sql"), log: quiet });
   old.prepare("INSERT INTO accounts (id, email, created_at) VALUES (?, ?, ?)").run("a1", "ada@purdue.edu", 1);
@@ -177,17 +178,22 @@ test("a database made by the release with 0001 to 0006, holding a Generation, op
   const db = openDatabase({ file, log: (line) => lines.push(line) });
   expect(lines.filter((line) => line.startsWith("Database: applied"))).toEqual(["Database: applied 0007-busy-retries.sql", "Database: applied 0008-generations-counted.sql"]);
   expect(applied(db)).toEqual(ALL_MIGRATIONS);
-  expect(generationById(db, "g1")).toMatchObject({ modelCalls: 1, busyRetries: 0, counted: true });
-  const step = beginStep(db, "g1", "concept", 2);
-  expect(endBusyStep(db, "g1", step, 12, 3)).toBe(true);
-  expect(generationById(db, "g1")).toMatchObject({ modelCalls: 0, busyRetries: 1 });
-  expect(stepsOf(db, "g1").map((each) => each.outcome)).toEqual(["rateLimited"]);
+  // What the old release counted as a model call is an ask now, in the same column.
+  expect(generationById(db, "g1")).toMatchObject({ state: "concept", asks: 1 });
+  expect(countAsk(db, "g1", 16, 2)).toBe(2);
+  expect(moveGeneration(db, "g1", ["concept"], "failed", { reason: "GenAI Studio was busy or down for too long." }, 3)).toBe(true);
+  // A failed one counts toward its account's day, as every one started does.
+  expect(countStartedSince(db, "a1", "generation", 0)).toBe(1);
+  expect(db.prepare("SELECT busy_retries, counted FROM generations WHERE id = 'g1'").get()).toEqual({ busy_retries: 0, counted: 1 });
+  db.close();
+});
 
-  // Only a failed one may be uncounted: the rule 0008 put on the column holds on a row from before it.
-  expect(() => moveGeneration(db, "g1", ["concept"], "build", { counted: false }, 4)).toThrow(/CHECK/);
-  expect(generationById(db, "g1")).toMatchObject({ state: "concept", counted: true });
-  expect(moveGeneration(db, "g1", ["concept"], "failed", { reason: "GenAI Studio was busy.", counted: false }, 5)).toBe(true);
-  expect(generationById(db, "g1")).toMatchObject({ state: "failed", counted: false });
+test("a Generation an earlier release left uncounted counts toward its account's day now", () => {
+  const db = openDatabase({ file: join(folder, "site.db"), log: quiet });
+  db.prepare("INSERT INTO accounts (id, email, created_at) VALUES (?, ?, ?)").run("a1", "ada@purdue.edu", 1);
+  db.prepare("INSERT INTO generations (id, account_id, kind, idea, state, reason, counted, created_at, updated_at) VALUES (?, ?, 'generation', 'taps', 'failed', 'GenAI Studio was busy.', 0, 5, 5)").run("g1", "a1");
+  expect(countStartedSince(db, "a1", "generation", 0)).toBe(1);
+  expect(generationById(db, "g1")).toMatchObject({ state: "failed", asks: 0 });
   db.close();
 });
 

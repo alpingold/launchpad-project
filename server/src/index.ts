@@ -9,6 +9,7 @@ import type { Model } from "./generations/model.js";
 import { IN_MEMORY, openDatabase, type Database } from "./db/database.js";
 import { addressBlock } from "./limits.js";
 import { RecordedMail, type Mail } from "./mail.js";
+import { answerOpenRooms } from "./open-rooms.js";
 import type { Clock } from "./rooms.js";
 import { createSite, type SiteOptions } from "./site.js";
 import { attachRooms } from "./transport.js";
@@ -68,8 +69,11 @@ export function createServer(options: ServerOptions): RunningServer {
   const rawAddressOf = options.addressOf ?? ((request: IncomingMessage) => request.socket.remoteAddress ?? "unknown");
   const addressOf = (request: IncomingMessage) => addressBlock(rawAddressOf(request));
   const site = createSite({ ...options, database, clock, addressOf, mail: options.mail ?? new RecordedMail(), playtest: options.playtest ?? null, model: options.model ?? null, keySecret: options.keySecret ?? null });
-  const http = createHttpServer(site.app);
-  const { stop } = attachRooms(http, {
+  // The release installer's question comes first and never reaches the site's routes (open-rooms.ts).
+  const http = createHttpServer((request, response) => {
+    if (!answerOpenRooms(request, response, () => rooms.openRooms())) site.app(request, response);
+  });
+  const { rooms, stop } = attachRooms(http, {
     clock,
     addressOf,
     siteOrigin: options.siteOrigin,
@@ -105,4 +109,5 @@ export function forwardedAddress(request: IncomingMessage): string {
 export { createFrameServer } from "./frame-origin.js";
 export { IN_MEMORY, openDatabase, type Database } from "./db/database.js";
 export { RecordedMail } from "./mail.js";
+export { OPEN_ROOMS_PATH } from "./open-rooms.js";
 export { MAX_SOCKETS_PER_ADDRESS, WEBSOCKET_PATH } from "./transport.js";

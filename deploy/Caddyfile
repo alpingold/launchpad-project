@@ -5,6 +5,11 @@
 # The site.
 boilergames.party {
 	encode zstd gzip
+	# /internal/ is for programs on the server itself (the release installer asks the site how many
+	# Rooms are open). The site already refuses such a request when it comes through here; this
+	# refuses it before it gets that far, so the two would both have to fail.
+	@internal path /internal /internal/*
+	respond @internal "Not found" 404
 	# HSTS: a browser that has been here once uses HTTPS for the next year without asking, so a
 	# typed "boilergames.party" can't be caught on its first, plain HTTP request. Only this name:
 	# no includeSubDomains, which would also bind any name later put under it.

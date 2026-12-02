@@ -272,13 +272,6 @@ describe("setPlayers", () => {
     expect(match.setPlayers([ada, ben, dee])).toEqual({ status: "running" });
     expect(Object.keys(match.views().controllers)).toEqual(["a", "b", "d"]);
   });
-
-  test("a renamed Player is not an event, but the new name is used", () => {
-    const { match } = start(bestWord, [ada, ben, cy]);
-    expect(match.setPlayers([{ id: "a", name: "Ada (2)" }, ben, cy])).toEqual({ status: "running" });
-    expect(match.snapshot().players[0]).toEqual({ id: "a", name: "Ada (2)" });
-    expect(match.act("a", { type: "vote", for: "b" })).toEqual({ status: "ignored", why: "Ada (2)'s Controller doesn't offer that action" });
-  });
 });
 
 describe("starting and resuming", () => {

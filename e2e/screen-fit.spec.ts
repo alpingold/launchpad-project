@@ -10,10 +10,8 @@ const SIZES = [
   { name: "1080p", width: 1920, height: 1080, smallestTextPx: 21 },
 ] as const;
 
-test("the Screen's View fits the window at 720p and 1080p, with 8 Players and the longest names, in every phase", async ({ context, another, profile }) => {
-  // Nine browsers per run; in saved profiles that is nine browser processes, and a layout doesn't
-  // depend on what a profile has stored.
-  test.skip(profile === "saved", "a layout check: the fresh profiles cover it");
+test("the Screen's View fits the window at 720p and 1080p, with 8 Players and the longest names, in every phase", async ({ context, another }) => {
+  // Fresh profiles only (playwright.config.ts): a layout doesn't depend on what a profile has stored.
   test.setTimeout(240_000);
   const { screen, code } = await openScreen(context);
   const phones: Page[] = [];

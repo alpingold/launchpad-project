@@ -12,7 +12,7 @@
  *   line. Only the latest attempt is sent, so the conversation stays within what the model remembers.
  * - **Two kinds of failure.** Problems from the source, type or bundle stages are a *type fix*:
  *   cheap, and they don't use up a Build. Problems from playing are a *Build*. Both have a cap, and so
- *   has the whole Generation's count of model calls (numbers.ts).
+ *   has the whole Generation's count of asks (numbers.ts).
  *
  * Only the Playtest runs the code the model writes, in its walled runner: this file only passes text.
  */
@@ -183,9 +183,9 @@ export type BuildResult =
 
 export interface BuildOptions {
   /**
-   * How the Build asks the model, for a Build or a type fix. The pipeline counts the call and writes
+   * How the Build asks the model, for a Build or a type fix. The pipeline counts the ask and writes
    * it down before making it, and answers `undefined` instead when the Generation has used all its
-   * model calls.
+   * asks.
    */
   readonly ask: (messages: readonly ChatMessage[], kind: BuildStep["kind"]) => Promise<Completion | undefined>;
   readonly playtest: PlaytestRunner;
@@ -233,7 +233,7 @@ export async function buildGame(options: BuildOptions): Promise<BuildResult> {
     if (progress.toCheck === undefined) {
       await options.onProgress?.("build", progress);
       const answer = await options.ask(messagesFor(options, progress), kind);
-      if (answer === undefined) return ended("The Generation used all the model calls it may make, before the Game passed its check.");
+      if (answer === undefined) return ended("The Generation used all the asks of the AI it may make, before the Game passed its check.");
       if (!answer.ok) {
         await options.onStep?.({ kind, build: progress.builds, outcome: "modelFailed", problems: [] });
         return ended("GenAI Studio didn't answer.", answer.failure);
