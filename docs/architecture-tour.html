@@ -4,9 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BoilerGames Architecture Tour</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
 /* Layout idea: an engineer's notebook. One reading column, a contents rail beside it on wide
    screens, diagrams drawn in the text colour with one colour kept for walls. */
@@ -19,9 +16,10 @@
   --wall: #b4341f;      /* anything that is a security boundary */
   --mark: #8a6a12;      /* draft and to-build marks */
   --mark-bg: #f6edcf;
-  --display: "IBM Plex Sans Condensed", "Arial Narrow", sans-serif;
-  --body: "IBM Plex Sans", system-ui, sans-serif;
-  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  /* Fonts the device already has: this page asks no other server for anything. */
+  --display: "Arial Narrow", "Roboto Condensed", "Liberation Sans Narrow", system-ui, sans-serif;
+  --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -106,24 +104,28 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--rule);
     <li><a href="#tap">One tap, start to end</a></li>
     <li><a href="#walls">The walls</a></li>
     <li><a href="#rooms">Rooms on the server</a></li>
+    <li><a href="#design">How it looks</a></li>
     <li><a href="#accounts">Accounts and data</a></li>
+    <li><a href="#library">The Library and its people</a></li>
     <li><a href="#playtest">The Playtest</a></li>
     <li><a href="#ai">The AI maker</a></li>
     <li><a href="#deploy">Running it</a></li>
     <li><a href="#mentor">Hard questions</a></li>
+    <li><a href="#notdone">Not done yet</a></li>
   </ol>
 </nav>
 <main>
 <header class="top">
-  <span class="draft">Draft · 1 December 2026 · the live parts</span>
+  <span class="draft">As built · 2 December 2026 · branch rewrite</span>
   <h1>How BoilerGames works</h1>
-  <p class="lede">A group shares one big screen and plays from their phones. Anyone at Purdue can make a new game by describing it. This page walks through every part that makes that work, and why each part is the way it is.</p>
-  <p>Words in the site's own vocabulary (Room, Screen, Seat, View, Step) are capitalised and mean exactly what <code>GLOSSARY.md</code> says. Each section ends with where to find the code.</p>
+  <p class="lede">A group shares one big screen and plays from their phones. Anyone at Purdue can make a new game: by uploading one they wrote, or (once it is switched on) by describing it to the site's AI. This page walks through every part that makes that work, and why each part is the way it is.</p>
+  <p>Words in the site's own vocabulary (Room, Screen, Seat, View, Step) are capitalised and mean exactly what <code>GLOSSARY.md</code> says. Each section says what the part does, then why it is built that way, and ends with where to find the code. It describes what the code does, checked against the code, not what was planned.</p>
+  <p><b>One thing to know before you start:</b> the AI maker is built and deployed, but switched off on the live site. Everything else here is running code. What is still to do is listed at <a href="#notdone">the end</a>.</p>
 </header>
 
 <section id="map">
   <h2><span class="n">01</span>The whole thing on one page</h2>
-  <p>There is one server and it does very little during a game. The Game itself runs in the Host's browser, on the laptop plugged into the TV. Phones never run any Game code at all.</p>
+  <p>There is one server and it does very little during a game. The Game itself runs in the Host's browser, on the laptop that is the Screen. Phones never run any Game code at all.</p>
   <figure>
     <div class="scroll">
     <svg viewBox="0 0 760 372" role="img" aria-label="System map: phones and the Host's browser each hold a WebSocket to the one server, which relays between them. The Game runs inside a walled frame in the Host's browser. The server also holds the database, starts the walled Playtest runner, and calls Purdue's GenAI Studio.">
@@ -185,13 +187,15 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--rule);
     <thead><tr><th>Package</th><th>What it holds</th><th>Runs where</th></tr></thead>
     <tbody>
       <tr><td><code>sdk</code></td><td>The shape of a Game, the Kit of Parts, the Engine, the checkers, the simulator</td><td>Browser, server, tests</td></tr>
-      <tr><td><code>protocol</code></td><td>Every message between Screen, server and phones, each with a Zod schema</td><td>Browser and server</td></tr>
-      <tr><td><code>server</code></td><td>Rooms, the site's HTTP, sign-in, the database, the AI pipeline</td><td>Server</td></tr>
+      <tr><td><code>protocol</code></td><td>Every message between Screen, server and phones, each with a Zod schema; and the list of an Avatar's choices</td><td>Browser and server</td></tr>
+      <tr><td><code>server</code></td><td>Rooms, the site's HTTP, sign-in, the database, the Library, the AI pipeline</td><td>Server</td></tr>
       <tr><td><code>client</code></td><td>The pages, the code that draws Views, the Screen's Match driver, the Game frame</td><td>Browser</td></tr>
       <tr><td><code>games</code></td><td>The three Official games</td><td>Built into bundles</td></tr>
       <tr><td><code>playtest</code></td><td>The check every Game must pass, and its walled runner</td><td>Server</td></tr>
     </tbody>
   </table></div>
+  <div class="why"><b>Why not something bigger</b>One repository, one server process, one database file. No microservices, no queue product, no container platform. The site is for club nights of a few Rooms, and every extra service is one more thing to run, pay for and explain. Each section below says what would have to change if that stopped being true.</div>
+  <p class="where"><b>In the code:</b> the six folders above, plus <code>e2e/</code> (browser tests) and <code>deploy/</code> (the server's setup). The decisions are in <code>docs/SPEC.md</code> and <code>docs/adr/</code>.</p>
 </section>
 
 <section id="game">
@@ -217,9 +221,9 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--rule);
     <li><b>A View is data, not drawing.</b> A Game returns a list of Parts from the Kit: text, a timer, a scoreboard, a player list, a button, a text box, a drawing pad, a Picture of shapes. The site's own code draws them. So a Game can never put a fake sign-in box of its own design on your phone, because it never draws anything.</li>
     <li><b>A button carries its Action.</b> Each button holds the exact Action it will send, and <code>onAction</code> is typed to receive the same union. If a View offers something the logic doesn't handle, the Game fails to compile.</li>
   </ul>
-  <p>The platform owns time, randomness and the player list. A Match has one timer, randomness comes from a seeded generator in <code>ctx.rng</code>, and every function is handed who is in the Match right now. Given the same seed and the same Actions, a Match plays out the same way, which is what makes Games testable by simulation.</p>
+  <p>The platform owns time, randomness and the Player list. A Match has one timer, randomness comes from a seeded generator in <code>ctx.rng</code>, and every function is handed who is in the Match right now. Given the same seed and the same Actions, a Match plays out the same way, which is what makes Games testable by simulation.</p>
   <div class="why"><b>Why this way</b>The first BoilerGames let a game be a free web page. The AI often got those wrong, and a web page in a frame can leak what it sees in ways no browser setting closes. Typed pure functions let the compiler and a simulator catch the crashes and stuck games that used to need an AI reviewer. The cost: a Game can only show what the Kit can draw, and there is no real-time play in this version.</div>
-  <p class="where"><b>In the code:</b> <code>sdk/src/v1/game.ts</code> (the contract, 132 lines), <code>sdk/src/v1/kit.ts</code> (every Part), <code>games/src/*/index.ts</code> (three whole Games, about 200 lines each). ADRs 0003 and 0006.</p>
+  <p class="where"><b>In the code:</b> <code>sdk/src/v1/game.ts</code> (the contract, 129 lines), <code>sdk/src/v1/kit.ts</code> (every Part), <code>games/src/sum-it-up/index.ts</code>, <code>games/src/allotments/index.ts</code> and <code>games/src/scribble-pick/index.ts</code> (three whole Games, about 200 lines each). ADRs 0003 and 0006.</p>
 </section>
 
 <section id="tap">
@@ -264,16 +268,16 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--rule);
   </figure>
   <ol class="steps">
     <li><span>The phone sends the Action that the button was carrying. It is whatever the Game put there, for example <code>{ type: "lock" }</code>.</span></li>
-    <li><span>The server knows which Seat this socket belongs to and forwards the Action to the Room's Screen. To the server the Action is <code>unknown</code>.</span></li>
+    <li><span>The server knows which Seat this socket belongs to and forwards the Action to the Room's Screen. To the server the Action is <code>unknown</code>; it only refuses one over 64 KB.</span></li>
     <li><span>The Screen page passes it into the Game frame.</span></li>
     <li><span>Inside the frame, the Engine first checks that this Player's current View really offered that Action. A phone can't send a move it was never shown. Then it calls the Game's <code>onAction</code>, gets a Step back, checks it, and calls <code>screen</code> and <code>controller</code> to build fresh Views.</span></li>
     <li><span>The frame replies with the new state, every View and the timer.</span></li>
     <li><span>The Screen checks that whole reply again itself, then saves the Match in the browser's storage. This is what survives a reload.</span></li>
-    <li><span>The Screen draws its own View on the TV and sends each phone's View to the server, only the ones that changed.</span></li>
+    <li><span>The Screen draws its own View and sends the phones' Views to the server: only the ones that changed, or every one again when the timer changed.</span></li>
     <li><span>The server keeps each Seat's latest View and passes it on. A phone that wakes from sleep gets that kept View at once.</span></li>
   </ol>
   <div class="why"><b>Why check twice (steps 4 and 6)</b>The Game and the Engine share one worker, so a hostile Game could tamper with the Engine or forge a reply that looks like the Engine's. The Screen page is outside the wall and can't be reached by the Game, so its check is the one that can be trusted. Phones check a View a third time before drawing it, because it arrived by way of someone else's browser.</div>
-  <div class="why"><b>Why messages are whole snapshots</b>The server always sends the whole Room, and the Screen always sends a phone's whole View, never "what changed". A lost message is repaired by the next one, and a phone that reconnects needs no special handling. With 16 Players the snapshots are small.</div>
+  <div class="why"><b>Why messages are whole snapshots</b>The server always sends the whole Room, and the Screen always sends a phone's whole View, never "what changed". A lost message is repaired by the next one, and a phone that reconnects needs no special handling. With 16 Players the snapshots are small. The obvious "why didn't you just send diffs?" has this answer: diffs save bytes nobody is short of, and cost a whole class of out-of-step bugs.</div>
   <p class="where"><b>In the code:</b> <code>protocol/src/messages.ts</code> (every message), <code>client/src/screen/screen-room.ts</code> (the Screen's driver), <code>client/src/screen/game-frame.ts</code>, <code>sdk/src/v1/engine.ts</code>, <code>sdk/src/v1/offers.ts</code> (the "was it offered?" check), <code>client/src/play/phone-seat.ts</code>.</p>
 </section>
 
@@ -301,62 +305,153 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--rule);
     <li><b>Nothing to show.</b> The frame is hidden. A Game returns data and the site draws it.</li>
   </ul>
   <p>These walls are tested by attacking them in real browsers: Chromium, Firefox and WebKit, each with a fresh profile and a saved one. The tests count requests on the servers instead of trusting the browser's error messages, because a browser sometimes reports a request as failed that actually arrived.</p>
-  <p class="where"><b>In the code:</b> <code>server/src/frame-origin.ts</code> (the frame's page and its policy), <code>client/src/frame/frame.ts</code> and <code>worker.ts</code>, <code>sdk/src/v1/frame-messages.ts</code> (<code>readFrameReply</code>), <code>e2e/walls.spec.ts</code>. ADR 0004.</p>
+  <p class="where"><b>In the code:</b> <code>server/src/frame-origin.ts</code> (the frame's page and its policy), <code>client/src/frame/frame.ts</code> and <code>client/src/frame/worker.ts</code>, <code>sdk/src/v1/frame-messages.ts</code> (<code>readFrameReply</code>), <code>e2e/walls.spec.ts</code>. ADR 0004.</p>
 </section>
 
 <section id="rooms">
   <h2><span class="n">05</span>Rooms on the server</h2>
-  <p>A Room is a Room Code, a list of Seats, and each Seat's latest View. It lives in the server's memory and nowhere else. The server's job is to know who is in which Room and pass messages between them.</p>
+  <p>A Room is a Room Code, a list of Seats, each Seat's latest View, and the title of the Game the Host has chosen. It lives in the server's memory and nowhere else. The server's job is to know who is in which Room and pass messages between them.</p>
   <ul>
-    <li><b>Tokens, not accounts.</b> Opening a Room gives the Host's browser a secret host token; joining gives a phone a Seat token. A reload or a dropped connection comes back with its token and takes its place again. Nobody signs in to play.</li>
+    <li><b>Tokens, not accounts.</b> Opening a Room gives the Host's browser a secret host token; joining gives a phone a seat token. A reload or a dropped connection comes back with its token and takes its place again. Nobody signs in to play.</li>
     <li><b>The newest wins.</b> If a second tab or phone turns up with the same token, it replaces the first, and the old one is told not to reconnect. Otherwise the two would trade the place forever.</li>
-    <li><b>Rooms clean themselves up.</b> A Room closes 5 minutes after its Screen goes away, or after 60 seconds if nobody was seated.</li>
-    <li><b>Limits are constants with reasons.</b> How many messages a second, how many wrong Room Codes a minute from one address, how many Rooms at once, how big a View may be. Each is a named number in the code with a comment saying why.</li>
+    <li><b>Rooms clean themselves up.</b> A Room closes 5 minutes after its Screen goes away, or after 60 seconds if nobody was seated. A phone that drops keeps its Seat for 90 seconds.</li>
   </ul>
+
+  <h3>A number and a colour for each Seat</h3>
+  <p>When a Player joins, the server gives their Seat a number: the lowest of 1 to 16 that no Seat in the Room holds. The Seat keeps it for as long as it exists, and the number travels with the Room in every snapshot. The site has one colour for each of the 16 numbers, so a Player's name wears the same colour on the Screen's Lobby, on the Screen's result and at the top of their own phone, and no two Players in a Room share one. That is how you find yourself on the Screen from across the room.</p>
+  <div class="why"><b>Why the server picks the number</b>The obvious shortcut is to let each page work a colour out from the Seat's id. But a Seat's id is never used twice in a Room (so a removed Player can't be confused with a new one), which means ids climb past 16 and two would land on the same colour. Only the server knows every Seat, so only it can hand out "the lowest one free". And a Game is never told the number or the colour: inside a Match every colour is the Game's own Look.</div>
+
+  <h3>The chosen Game reaches the phones</h3>
+  <p>When the Host picks a Game in the Lobby, the Screen sends the server a <code>chooseGame</code> message with the Game's title. The server keeps it on the Room (<code>chosen</code>) and sends it to every phone with the rest of the Room, so each phone's Lobby can say what is about to be played. Three small rules keep it honest: only the Screen's side of the protocol has this message at all; it is taken only in the Lobby, so one sent during a Match changes nothing; and a Screen that reloads reads the choice back from the Room instead of telling the phones there is none.</p>
+  <p>Adding a field to the Room changed the shape of a message, so the protocol's version went from 1 to 2. Every first message carries the version. A phone still showing a page from before the change is refused with <code>oldPage</code> and told to reload, instead of failing in some confusing way.</p>
+  <div class="why"><b>Why not let phones look the Game up themselves</b>A phone could fetch the Library and guess. But the Host may be trying out a private Version that isn't in the Library, and the Room snapshot already reaches every phone and already repairs itself. One more field on it was the smallest thing that works. The server still doesn't read Games: the title is just text the Screen said, checked for length, exactly like a Match's title.</div>
+
+  <h3>The limits</h3>
+  <p>Every limit is a named constant in the code with a comment saying why it has that value. The ones a mentor is likely to ask about:</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Limit</th><th>Value</th><th>What it stops</th></tr></thead>
+    <tbody>
+      <tr><td>Wrong guesses</td><td>30 a minute from one address</td><td>Guessing Room Codes and tokens. Only failures count: a Room's 16 phones share one Wi-Fi address.</td></tr>
+      <tr><td>Rooms</td><td>5 opened a minute and 10 open, from one address</td><td>One visitor using up every Room</td></tr>
+      <tr><td>Rooms in all</td><td>30 unless set; the server's settings file says 90</td><td>Running out of memory: about 8 MB a Room at the very worst</td></tr>
+      <tr><td>Messages</td><td>20 a second from a phone, 100 from the Screen</td><td>A loop flooding a Room</td></tr>
+      <tr><td>Sizes</td><td>An Action 64 KB, a View 128 KB, any message 256 KB</td><td>One Player pushing megabytes at the Screen</td></tr>
+      <tr><td>Sockets</td><td>200 from one address</td><td>Holding connections open</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>"One address" means one address block.</b> An IPv4 address is counted as itself. An IPv6 address is counted by its /64 block, the first four of its eight groups. An internet provider gives one home or phone a whole /64, and a device can pick a new address inside it whenever it likes. Counted one by one, every per-address limit would be no limit at all for anyone on IPv6.</p>
+  <div class="why"><b>Why not a rate-limit library or Redis</b>The limits are one small class, <code>WindowLimit</code>: a Map from a key to the times something happened. There is one server process, so its memory is the only place they need to live. A restart forgets them, which lets someone who knew the moment send one more burst. That is fine for limits whose job is to stop a flood.</div>
+
   <p>The code is split so the rules can be tested without a network. <code>rooms.ts</code> holds every rule and is handed three things: a way to send, a way to close, and a clock. It never touches a socket. <code>transport.ts</code> owns the real WebSockets and checks each incoming message against its schema before <code>rooms.ts</code> sees it. In tests, the "send" is a list and the clock is fake, so "5 minutes later" takes no time.</p>
   <div class="why"><b>Why the Screen is the referee, not the server</b>If Games ran on the server, strangers' code would run on the one machine everything depends on, during game nights. Running the Game in the Host's browser means a Match costs the server almost nothing and a broken Game can only break its own Room. The cost: a Host could cheat by tampering with their own browser, which is accepted for party games in one room, and a Match can't move to a different browser.</div>
-  <p class="where"><b>In the code:</b> <code>server/src/rooms.ts</code>, <code>server/src/transport.ts</code>, <code>server/src/limits.ts</code>. ADR 0005.</p>
+  <p class="where"><b>In the code:</b> <code>server/src/rooms.ts</code> (the rules, Seat numbers, <code>chooseGame</code>), <code>server/src/transport.ts</code>, <code>server/src/limits.ts</code> (<code>WindowLimit</code>, <code>addressBlock</code>), <code>protocol/src/messages.ts</code> (<code>PROTOCOL_VERSION</code>), <code>client/src/pages/seat-colour.ts</code>, <code>client/src/pages/PlayPage.tsx</code> (the phone's Lobby). ADR 0005.</p>
+</section>
+
+<section id="design">
+  <h2><span class="n">06</span>How it looks: two styles that never mix</h2>
+  <p>There are two separate styles on the site, and the line between them is deliberate.</p>
+  <ul>
+    <li><b>The site's own style</b> is for the site's own pages: the home page, the Lobby, the Library, sign-in. The owner picked a direction called "Spike Tape": a near-black stage floor, chalk-coloured words, and one yellow, like the tape that marks a stage, for the single thing a page most needs you to do. Yellow striped with black marks anything that stopped or failed.</li>
+    <li><b>A Game's Look</b> is that Game's own colours, typeface and corner style, declared once in its <code>about</code>. During a Match the Look takes over the whole window on the Screen and on every phone. The site's style frames it and stays out of it.</li>
+  </ul>
+  <p>Both are built the same way: as CSS variables. Every colour, typeface and repeated size of the site's style has one name at the top of <code>pages.css</code> (<code>--site-ground</code>, <code>--site-accent</code>, the sixteen <code>--site-seat-</code> colours), and every page sits in one shell component that lays out the top bar, the back link and the foot. A Game's Look becomes a second set of variables (<code>--kit-background</code>, <code>--kit-accent</code>…) set on a View's root, and the Kit's styles read only those. So nothing in the site's style can leak into a Match, and a restyle of the site changes one block of one file.</p>
+  <p>A Look is checked before anyone sees it. The site fills in whatever a Game left out from a light or a dark default, then measures contrast: text on its background at least 4.5 to 1, the accent at least 3 to 1. A Look that can't be read is refused by the Playtest. The same function fills the Look for the checker and for the page that draws it, so a View is drawn with exactly the colours it was checked with.</p>
+  <h3>Typefaces: system fonts for now</h3>
+  <p>A Game's Look picks one of six typefaces, and the site serves those six files itself, from its own address. A browser downloads only the one a page's text actually uses.</p>
+  <p>The site's own pages are different, and this is unfinished on purpose. The design names three typefaces that would normally be loaded from Google. The site makes no request to any outside service for a font, so today each of those names is followed by a list of fonts a device already has, and that is what you see. If the owner decides the site should serve those three files itself, adding them switches them on with no other change.</p>
+  <div class="why"><b>Why not just load Google Fonts, or a CSS framework</b>A font loaded from someone else's server tells that server about every visit, and makes every page depend on a service the site doesn't run. So the rule is that the site asks no outside service for a font. A CSS framework would be a new dependency to do what a block of variables already does. And "why not let a Game ship its own CSS?" is the same answer as section 2: a Game draws nothing. A Look is a handful of choices the site can check; a stylesheet is a program it can&#39;t.</div>
+  <p class="where"><b>In the code:</b> <code>client/src/pages/pages.css</code> (the site's style, every variable at the top), <code>client/src/pages/PageShell.tsx</code> (the one shell), <code>client/src/kit/kit.css</code> and <code>client/src/kit/look-style.ts</code> (a Look as CSS variables), <code>sdk/src/v1/look.ts</code> (the defaults and the contrast check), <code>client/src/kit/fonts.css</code> and <code>client/public/fonts/</code> (the six typefaces).</p>
 </section>
 
 <section id="accounts">
-  <h2><span class="n">06</span>Accounts and the database</h2>
-  <p>You need an account only to make Games. Playing and hosting need none.</p>
+  <h2><span class="n">07</span>Accounts and the database</h2>
+  <p>You need an account to make Games and to Vote. Playing and hosting need none.</p>
   <h3>Signing in</h3>
   <ol class="steps">
-    <li><span>You enter a <code>@purdue.edu</code> address. The server emails a link through Amazon SES.</span></li>
+    <li><span>You enter a <code>@purdue.edu</code> address. The server emails a link through Amazon SES. The link works for 15 minutes.</span></li>
     <li><span>The link opens a page with a button. Only pressing the button signs you in. Mail scanners open every link in an email, and would otherwise use the link up before you saw it.</span></li>
-    <li><span>The server sets a session cookie. You stay signed in on that device until you sign out.</span></li>
+    <li><span>The server sets a session cookie that the page's scripts can't read. You stay signed in on that device until you sign out, or until 90 days pass without a visit.</span></li>
   </ol>
-  <p>There are no passwords to store or leak. The database keeps a sign-in link and a session only as a hash, so someone holding a copy of the database still can't sign in as anyone. Only Purdue addresses can sign in, which keeps unreviewed Games tied to people the university can identify.</p>
+  <p>There are no passwords to store or leak. The database keeps a sign-in link and a session only as a hash, so someone holding a copy of the database still can't sign in as anyone. Only Purdue addresses can sign in (and not <code>name+tag@</code> ones, which would let one person make many accounts). That keeps unreviewed Games tied to people the university can identify, and it is what makes "one Vote per account" mean one Vote per person.</p>
+  <p><b>Sign-in emails are limited three ways</b>, because sending email is the one thing the site does that reaches outside it: 3 to one email address in 15 minutes; 50 an hour and 60 a day asked for from one address block; and 300 a day from the whole site. The middle one is the one that matters. Without a daily cap per visitor, one person could use up the site's 300 in a few hours and nobody else could sign in until tomorrow. 60 still lets two club meetings of 30 people on one shared campus address all sign in.</p>
+  <p>Every request that changes something must come from one of the site's own pages (the browser's <code>Origin</code> header) and carry JSON. That check runs before any route, so a route added later can't forget it, and another website can't make your browser act as you.</p>
+
   <h3>The database</h3>
   <p>One SQLite file on the server, reached through the SQLite that ships with Node, with SQL written by hand.</p>
   <ul>
-    <li><b>Migrations.</b> Tables are made by numbered <code>.sql</code> files applied in order at start-up. Once a file has shipped it is never edited; a change is a new file. A test pins each shipped file's hash, so an accidental edit fails before it can stop the live site. That rule exists because it happened once.</li>
+    <li><b>Migrations.</b> Tables are made by numbered <code>.sql</code> files (eleven so far, one per feature) applied in order at start-up, each in one transaction. Once a file has shipped it is never edited; a change is a new file. A test pins each shipped file's hash, so an accidental edit fails before it can stop the live site. That rule exists because it happened once. The server copies the database file before applying any migration and keeps the last three copies.</li>
     <li><b>One module per subject</b> is the only code that contains SQL. Each query is a named function that takes and returns plain typed objects.</li>
     <li><b>Rows are checked.</b> Every row read is parsed with a Zod schema, so the TypeScript type is a fact about the data.</li>
     <li><b>Tests use a real database</b> in memory, built from the same migration files.</li>
   </ul>
-  <div class="why"><b>Why not an ORM, or Postgres</b>An ORM for SQLite needed a compiled package that must match the machine, and releases are built on one kind of processor and run on another. And "the server runs these SQL statements" is plainer to explain than a library's spelling of them. SQLite suits a club-sized site: a backup is a file copy. If the site ever needed more than one server, both choices would be revisited together.</div>
-  <p class="where"><b>In the code:</b> <code>server/src/sign-in.ts</code>, <code>server/src/mail.ts</code>, <code>server/migrations/</code>, <code>server/src/db/</code>. ADR 0007.</p>
+  <div class="why"><b>Why not an ORM, or Postgres</b>An ORM for SQLite needed a compiled package that must match the machine, and releases are built on one kind of processor and run on another. An ORM would also generate a file per change just the same, and "the server runs these SQL statements" is plainer to explain than a library's spelling of them. SQLite suits a club-sized site with about ten tables: a backup is a file copy. If the site ever needed more than one server, both choices would be revisited together.</div>
+
+  <h3>Deleting an account</h3>
+  <p>The account page has a "Delete my account" button. It asks you to type your own email address, and the server checks that too, so a request made by mistake deletes nothing. Then, in this order:</p>
+  <ol class="steps">
+    <li><span>Any Generation of yours that is running is cancelled, so a call to the model under way is given up at once.</span></li>
+    <li><span>Everything the database holds about you is removed in one transaction: your Generations, your Games and every Version's code, their counts of plays, the Votes you gave and the Votes your Games were given, your sessions, your GenAI Studio key, your sign-in links, and the account row itself (which is also your Profile and your Avatar). All of it goes or none of it does.</span></li>
+    <li><span>The same is done in each copy the server made before a migration, which would otherwise still hold you.</span></li>
+    <li><span>The browser is signed out.</span></li>
+  </ol>
+  <p>The button and the owner's command-line tool run the same function, so there is one definition of "everything". The nightly backups still hold the account for up to 60 days, and the privacy page says so.</p>
+  <div class="why"><b>Why secure delete is on, all the time</b>By default SQLite only marks a deleted row's space as free. The bytes stay in the file until something else happens to be written there. So the site turns on SQLite's <code>secure_delete</code>, which overwrites freed space with zeros. It was first turned on only while an account was being deleted. That was too late: when a row is <em>rewritten</em> earlier (a new Profile description, say), the old copy of the row, email address and all, is left in free space that the later deletion never touches. So it is on for every connection from the moment the database opens. Afterwards the write-ahead log is emptied too, because old pages wait there. The cost is slightly slower writes, which a site this size never notices.</div>
+  <div class="why"><b>Why not just mark the account "deleted"</b>A hidden flag is easier and lets you undo. But the promise on the button is "everything tied to it is gone", and a mentor (or a student) can check a promise like that. A test reads the database file's raw bytes after a deletion and looks for the email and the code.</div>
+  <p class="where"><b>In the code:</b> <code>server/src/sign-in.ts</code> (sign-in, its limits, <code>DELETE /api/me</code>), <code>server/src/mail.ts</code>, <code>server/src/site.ts</code> (the only-from-the-site check), <code>server/migrations/</code>, <code>server/src/db/database.ts</code> (migrations, <code>secure_delete</code>), <code>server/src/db/remove-account.ts</code>, <code>server/src/remove-account.ts</code> (the owner's command), <code>client/src/pages/AccountPage.tsx</code>. ADR 0007.</p>
+</section>
+
+<section id="library">
+  <h2><span class="n">08</span>The Library and its people</h2>
+  <p>The Library is the shared collection of published Games. A Game is private to its Creator until they publish it; publishing needs nobody's approval, but refuses a name or description with a blocked word. The three Official games are in the Library like any other Game.</p>
+
+  <h3>One list, one order</h3>
+  <p>The server sends the Library as one list, already sorted: most Votes first, ties broken by most Counted plays, then by title. Three places show that same list. The Library page shows all of it and lets you search, filter by how many people you have, or pick another order (A–Z, newest, most played). The Screen's Lobby shows it as it comes. And the home page shows the first four, each with who made it, and a link to the rest.</p>
+  <div class="why"><b>Why the browser does the searching</b>The list is capped at 500 published Games, sorted first and cut second so the cap drops the end of the order, not a popular old Game. A few hundred entries is one small response, so the browser holds it all and searching needs no code on the server. If the Library ever nears the cap, search moves to the server. "Why not a search engine?" Because there is nothing yet for one to do.</div>
+
+  <h3>Votes</h3>
+  <p>A Vote is one row in one table: this account is for this Game. Giving a Vote adds the row; taking it back deletes it. The table's key is the pair, so the database itself makes a second Vote for the same Game impossible. You can't Vote for your own Game. A Game's total is a count of rows, so it can never go below zero.</p>
+  <div class="why"><b>Why there is no vote against a Game</b>With only "for", nobody can bury a Game they dislike or a rival's, and there is no score to argue about. A bad Game is handled by "Report a problem" and an Admin's takedown, not by a crowd. And why not a cleverer "trending" formula? Because "most Votes, then most plays" is an order anyone can check by looking.</div>
+  <p>A <b>Counted play</b> is the tie-breaker: a Match of a published Game that lasted at least 30 seconds and ended with at least the Game's fewest Players. The Host's browser is what reports a Match's end, so the number can be nudged, which is why a Game's page says "about N plays".</p>
+
+  <h3>A Game's page, in its own Look</h3>
+  <p>Each Game has a page: its title, description, Player count, who made it and how ("AI-made", "Uploaded" or "Official"), its Votes with the button, its plays, and "Host this Game". Between the site's top bar and its foot, the page is drawn in that Game's Look, filled in by the same function a Match uses. It uses only the colour pairs the Playtest already checked can be read, so a page can't be unreadable if the Game passed.</p>
+
+  <h3>Profiles</h3>
+  <p>A Profile is a Creator's public page: display name, Avatar, a description of up to 300 characters, and their published Games. Its address ends in the display name, which is unique and already public beside every Game they published. So no account's id is ever told to anyone, and the query behind the page never reads the email column at all. The description is checked against the blocked words when it is saved and is shown as plain text: no links, no pictures.</p>
+
+  <h3>Avatars</h3>
+  <p>An Avatar is a face put together from the site's own shapes: one of 6 heads, 6 pairs of eyes, 6 mouths, 4 brows, 4 noses, 8 face colours and 8 background colours. That is seven small numbers, and 221,184 possible faces. A new account gets a random one, so no page ever has a blank.</p>
+  <ul>
+    <li><b>Stored as one text column.</b> The seven numbers are joined with dashes, like <code>2-1-0-3-1-5-2</code>, in one column of the account's row.</li>
+    <li><b>Drawn by one component.</b> One React component holds every shape and draws an Avatar at any size as a few SVG shapes written straight into the page: 24 pixels beside a name, 160 on a Profile. Nothing is uploaded and no picture is fetched.</li>
+    <li><b>The counts live in <code>protocol</code>.</b> "How many heads are there?" is one list. The server checks each choice against it on the way in, and a test holds the client's shapes to the same list. It sits in <code>protocol</code> because that is the one package the server and the browser already share.</li>
+  </ul>
+  <div class="why"><b>Why not uploaded pictures, and why one column</b>An uploaded picture has to be stored, resized and looked at by a person, and a site with no review step and uploaded pictures is a moderation job. Seven numbers can only ever draw one of the site's own faces. As for the column: an Avatar is always read whole and written whole, and nothing ever asks the database "who has head 3?". The first build used seven columns and needed five helper functions to carry them around; one column needs two. "Why not JSON?" It would work, but seven numbers in a fixed order don't need a format.</div>
+
+  <h3>Reporting a problem</h3>
+  <p>Every page's foot, and every Game's page, has "Report a problem". It is a <code>mailto:</code> link: it opens an email to the owner in your own mail program, with the Game's title in the subject and its id in the first line. The site sends nothing and stores nothing. An Admin (an account the owner marked, from the server) can then take the Game down so it can't be published again until an Admin lifts that.</p>
+  <div class="why"><b>Why not a report form</b>A form means a table of reports, a limit against spam, and a page for Admins to read them, which means building an admin area. Email already has an inbox, a spam filter and a reply button. At club size, one inbox is the right tool. It is written down as out of scope, not forgotten.</div>
+  <p class="where"><b>In the code:</b> <code>server/src/library.ts</code> (the list and its order), <code>client/src/library/shown.ts</code> (search and the other orders), <code>client/src/pages/HomePage.tsx</code>, <code>server/src/votes.ts</code> and <code>server/migrations/0009-votes.sql</code>, <code>server/src/plays.ts</code>, <code>client/src/pages/LibraryGamePage.tsx</code>, <code>server/src/profiles.ts</code>, <code>server/src/blocked-words.ts</code>, <code>protocol/src/avatars.ts</code>, <code>server/src/avatars.ts</code>, <code>client/src/avatar/Avatar.tsx</code>, <code>client/src/pages/AvatarPage.tsx</code> (the editor), <code>client/src/pages/site-parts.tsx</code> (<code>reportAddress</code>).</p>
 </section>
 
 <section id="playtest">
-  <h2><span class="n">07</span>The Playtest</h2>
+  <h2><span class="n">09</span>The Playtest</h2>
   <p>Every Version of every Game passes the same check before it can be played, whether a person uploaded it or the AI wrote it. There is no human review and no AI review. The Playtest is the only judge.</p>
   <ol class="steps">
     <li><span><b>Type check.</b> Strict <code>tsc</code> against the SDK. This catches most mistakes, including a button whose Action the logic doesn't handle.</span></li>
-    <li><span><b>Bundle.</b> The Game is packed so that it can import the SDK and nothing else.</span></li>
-    <li><span><b>Play.</b> Simulated Players play whole Matches to the end, tapping at random: with the fewest Players, the most, the most with some dropping out, and the fewest with some arriving late. Every View and every Step is checked by the same Engine the browser uses.</span></li>
+    <li><span><b>Bundle.</b> The Game is packed so that it can import the SDK and nothing else, and its Look is checked for readable contrast.</span></li>
+    <li><span><b>Play.</b> Simulated Players play whole Matches to the end, tapping at random: with the fewest Players, the most, the most with some dropping out, and the fewest with some arriving late, each three times with different seeds. Every View and every Step is checked by the same Engine the browser uses.</span></li>
   </ol>
   <p>It reports every problem it finds, in words a person or a model can act on, not just the first.</p>
-  <p>This is the one place Game code runs on the server, so it has its own wall: a separate child process started by systemd, with no network, a memory cap, a time limit, and a view of the disk that hides the site's secrets. The site distrusts what comes back and limits its size. The wall has been attacked 32 different ways on a throwaway server, and held each time.</p>
-  <div class="why"><b>Why one Engine</b>The Engine that runs a Match in the browser is the same code that runs it in the Playtest and in unit tests. So "what a valid Game does" has one definition, and a Game that passes the Playtest behaves the same way on a TV.</div>
-  <p class="where"><b>In the code:</b> <code>playtest/src/playtest.ts</code> (the three stages), <code>playtest/src/play.ts</code>, <code>playtest/src/client.ts</code> (the site's side), <code>sdk/src/v1/simulate.ts</code>, <code>deploy/</code> (the service unit that is the wall).</p>
+  <p>This is the one place Game code runs on the server, so it has its own wall: a separate process started by systemd for each run, as a brand-new user, with no network, 256 MB of memory, 60 seconds, and a view of the disk in which the database, the settings and the key secret simply aren't there. The site distrusts what comes back and limits its size. A script of 32 attacks has been run against this wall on a throwaway server, and it held each time.</p>
+  <div class="why"><b>Why one Engine</b>The Engine that runs a Match in the browser is the same code that runs it in the Playtest and in unit tests. So "what a valid Game does" has one definition, and a Game that passes the Playtest behaves the same way on the Screen.</div>
+  <div class="why"><b>Why not Docker, or a cloud function</b>systemd is already on the server and can do everything this wall needs: its own user, no network, a hidden disk, hard caps. A container system would be another thing to install, update and explain, to build the same wall.</div>
+  <p class="where"><b>In the code:</b> <code>playtest/src/playtest.ts</code> (the three stages), <code>playtest/src/play.ts</code>, <code>playtest/src/client.ts</code> (the site's side), <code>sdk/src/v1/simulate.ts</code>, <code>deploy/boilergames-playtest@.service</code> (the service file that is the wall), <code>deploy/attack-playtest.mjs</code> (the attacks).</p>
 </section>
 
 <section id="ai">
-  <h2><span class="n">08</span>The AI maker <span class="todo">built, switched off</span></h2>
-  <p>A Creator describes an idea and the site turns it into a Game. All of this is deployed but turned off until it has been run against the real model.</p>
+  <h2><span class="n">10</span>The AI maker <span class="todo">built, switched off</span></h2>
+  <p>A Creator describes an idea and the site turns it into a Game. <b>This is built, tested and deployed, but it is switched off on the live site.</b> It has only ever run against a scripted fake model. It turns on when the server is given three settings (which model to ask, where, and a secret to encrypt keys with); the server's settings file has none of them, so the maker's pages say it isn't available yet and its routes refuse. Every number below is a starting point until it has been run against the real model.</p>
   <figure>
     <div class="scroll">
     <svg viewBox="0 0 760 190" role="img" aria-label="A Generation's states: concept, then review by the Creator, then build, then playtest, then ready. Review can send it back to concept for a redraft. A failed playtest sends it back to build with every problem found.">
@@ -390,54 +485,90 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--rule);
     </div>
     <figcaption>A Generation. The Creator sees and approves a Concept before any code is written. Failures loop back to Build automatically, within a budget.</figcaption>
   </figure>
+  <p>The four stages, as the code runs them:</p>
+  <ol class="steps">
+    <li><span><b>Concept.</b> The AI drafts a written design: a title, a pitch, a Player count, the Game's phases in order, whether it has scoring, its length and its Look. It is structured data, not an essay.</span></li>
+    <li><span><b>Review.</b> The Generation stops and waits for its Creator, for as long as it takes. They can approve the Concept, edit it, or send it back with a note for a new draft. No code is written for a Game nobody wanted.</span></li>
+    <li><span><b>Build.</b> The AI writes the Game's one file, starting from a typed skeleton and the SDK's reference. Type errors get their own quick loop of fixes.</span></li>
+    <li><span><b>Playtest.</b> The same check as section 9, plus a check against the Concept: every phase reached, every Player offered something to do, scores moving if there is scoring. If it fails, every problem found goes back to Build.</span></li>
+  </ol>
+  <p>A Creator follows all of this on the Generation's Track, which says whether it is waiting on the AI, on them, or failed and why. A Revision (a change asked for in plain words) is the same without a new Concept: it starts at Build.</p>
   <ul>
-    <li><b>The Concept is structured.</b> It lists the Game's phases and whether it has scoring. The Playtest then checks the built Game against it: every phase reached, every Player offered something to do, scores moving if there is scoring.</li>
-    <li><b>It runs inside the site's own process.</b> A model call is minutes of waiting, not of work. Every step is written to the database before and after, so a restart carries each Generation on from where it was. No second service and no queue product.</li>
+    <li><b>One budget of asks.</b> A Generation may ask the model 16 times in all: a Concept, a file, a type fix each count as one. Each ask is counted and written down before the call is made, so even a restart can't spend a Creator's key past the budget. If GenAI Studio is busy, the call is tried again inside the same ask after 30, 60, 120 and 240 seconds, then the Generation fails. Inside the budget there are at most 4 Builds, 4 type fixes per Build and 3 unusable Concepts per draft.</li>
+    <li><b>Daily limits.</b> An account may start 8 Generations and 10 Revisions a day, with one running at a time. The whole site runs 2 at once with 20 waiting. Every one started counts, whatever stops it.</li>
+    <li><b>The Creator's own key.</b> Creators save their own Purdue GenAI Studio key, so the site pays for nothing. The key is encrypted (AES-256-GCM, tied to the account's id) with a secret kept in a file on the server, outside the database and its backups. A stolen backup can't reveal a key. The site only ever shows a key's last 4 characters.</li>
+    <li><b>It runs inside the site's own process.</b> A model call is minutes of waiting, not of work. Every stage is written to the database before and after, so a restart carries each Generation on from where it was.</li>
     <li><b>The model only ever exchanges text.</b> What it writes is treated exactly like an Upload from a stranger: it runs in the Playtest's wall and in the Game frame, and nowhere else.</li>
-    <li><b>Creators bring their own key</b> for Purdue's GenAI Studio, so the site pays for nothing. The key is encrypted with a secret kept in a file on the server, outside the database, so a stolen backup can't reveal a key.</li>
-    <li><b>No example Game is ever shown to the model.</b> It gets a typed skeleton and the SDK's reference. Results are improved by changing rules and wording.</li>
-    <li><b>One budget.</b> A Generation gets 16 asks of the model, and every Generation started counts toward the Creator's day. <span class="todo">being simplified to this</span></li>
+    <li><b>No example Game is ever shown to the model.</b> Results are improved by changing rules and wording, so Games don't all come out as copies of one example.</li>
   </ul>
-  <p>An eval set makes a fixed list of Games end to end and reports how many passed and how many Builds they took. That is how a change to the wording is judged.</p>
-  <p class="where"><b>In the code:</b> <code>server/src/generations/pipeline.ts</code> (every state change), <code>concept.ts</code>, <code>build.ts</code>, <code>model.ts</code>, <code>numbers.ts</code> (every limit, with its reason), <code>key-secret.ts</code>. ADR 0008.</p>
+  <div class="why"><b>Why one budget, and why every start counts</b>The first build had four overlapping limits, and failures caused by a busy model didn't count against the Creator's day. A review found that this let someone with a throttled key hold one of the site's two running places again and again for free. One number per Generation and "every start counts" is easier to explain and can't be gamed. The cost: an outage can cost a Creator one of their eight.</div>
+  <div class="why"><b>Why not a job queue or a separate worker service</b>The queue is a short list in memory and the rows themselves. Two Generations at a time, each mostly waiting on someone else's computer, doesn't slow the site. A queue product would be a second service to run for a club-sized load.</div>
+  <p>An eval set makes a fixed list of 12 ideas into Games end to end and reports how many passed and how many Builds they took. That is how a change to the wording is judged. It has run on the fake model only.</p>
+  <p class="where"><b>In the code:</b> <code>server/src/generations/pipeline.ts</code> (every state change, the queue, the budget), <code>server/src/generations/concept.ts</code>, <code>server/src/generations/build.ts</code>, <code>server/src/generations/model.ts</code>, <code>server/src/generations/numbers.ts</code> (every limit, with its reason), <code>server/src/generations/key-secret.ts</code>, <code>playtest/src/expect.ts</code> (the check against a Concept), <code>server/src/config.ts</code> and <code>deploy/boilergames.env</code> (the switch), <code>client/src/pages/GenerationPage.tsx</code> (the Track). ADR 0008, still marked proposed.</p>
 </section>
 
 <section id="deploy">
-  <h2><span class="n">09</span>Running it</h2>
+  <h2><span class="n">11</span>Running it</h2>
   <ul>
-    <li><b>One small server</b> in AWS. Caddy handles HTTPS and passes requests to one Node process, which systemd keeps running as its own user with only the access it needs.</li>
-    <li><b>A push is a deploy.</b> Pushing to the <code>rewrite</code> branch runs the tests in CI and builds a release. The server looks for a new release, checks it starts, switches to it, and rolls back if it doesn't.</li>
-    <li><b>Releases will wait for an empty site.</b> Today an install restarts the server within a minute and closes every Room. It is being changed to wait until no Room is open. <span class="todo">to build</span></li>
-    <li><b>Backups.</b> The database file is copied to S3 every night and kept for up to 60 days.</li>
-    <li><b>The tests</b> are about 950 unit tests and a set of browser tests that play real Matches and attack the walls.</li>
+    <li><b>One small server</b> in AWS. Caddy handles HTTPS for both domains and passes requests to one Node process, which systemd keeps running as its own user with only the access it needs. That user can read the site's code but not change it.</li>
+    <li><b>A push is a deploy.</b> Pushing to the <code>rewrite</code> branch runs the type check, the build, the unit tests and the browser tests in CI. If all pass, CI publishes the build as a release named after the commit. Nothing logs in to the server: the server fetches.</li>
+    <li><b>Backups.</b> The database file is copied to S3 every night and kept for up to 60 days. The server can add files there but not read or delete them, so a break-in on the server can't reach the backups. Nothing warns anyone if a night's copy fails.</li>
+    <li><b>The tests</b> are about 1,200 unit tests and 15 files of browser tests that play real Matches and attack the walls.</li>
   </ul>
-  <p class="where"><b>In the code:</b> <code>deploy/</code> (setup, service files, release and backup scripts), <code>.github/</code> (CI), the README's "How the site is deployed".</p>
+  <h3>A release waits for an empty site, and rolls back</h3>
+  <p>Installing a release restarts the server, and Rooms live only in its memory, so a restart would end every game being played. So a release waits:</p>
+  <ol class="steps">
+    <li><span>Once a minute the server asks GitHub whether the newest release is the one it is running.</span></li>
+    <li><span>If it isn't, the installer asks the site how many Rooms are open. That question is answered only to a program on the server itself: the site refuses it if it came through Caddy, and Caddy refuses the address too. A visitor gets a plain 404, so nobody outside can watch how busy the site is.</span></li>
+    <li><span>If any Room is open, it waits and asks again next minute. The wait ends at 10:00 UTC (early morning at Purdue) whatever is open, because a Screen left open in a tab overnight would otherwise hold updates back for ever.</span></li>
+    <li><span>Then it downloads the release, checks it against its checksum, switches to it and restarts.</span></li>
+    <li><span>It checks the new release is healthy: the site answers, the game domain serves the frame's page with its policy header, and one real Playtest of a small Game passes. If not, it switches back to the release that was running and remembers not to try the bad one again.</span></li>
+  </ol>
+  <p>The owner can install any release at once by hand, which is also how to go back to an earlier one. Rolling a release back does not roll the database back, which is why a migration only ever adds: the release before it must still be able to run.</p>
+  <div class="why"><b>Why not keep Rooms alive through a restart, or run two servers</b>Either would work and both are bigger. Waiting for an empty site is a few lines of shell and one small address. If waiting ever becomes a nuisance, the next step is already known: write the Rooms to a file on shutdown and read them back, since phones and the Screen reconnect by themselves and the Match lives in the Host's browser.</div>
+  <p class="where"><b>In the code:</b> <code>deploy/check-release.sh</code> (the wait), <code>deploy/install-release.sh</code> (install, health check, roll back), <code>server/src/open-rooms.ts</code> (the question only the server can ask), <code>deploy/Caddyfile</code>, <code>deploy/boilergames.service</code>, <code>deploy/backup-database.sh</code>, <code>.github/workflows/test.yml</code> (CI), and the README's "How the site is deployed".</p>
 </section>
 
 <section id="mentor">
-  <h2><span class="n">10</span>Questions worth being ready for</h2>
+  <h2><span class="n">12</span>Questions worth being ready for</h2>
   <dl class="qa">
     <dt>Why not run the Games on the server? Wouldn't that stop cheating?</dt>
     <dd>It would, and it would also mean running strangers' code on the one machine the whole site depends on. Cheating by the Host is harmless at a party; a hostile Game on the server is not. See section 5.</dd>
     <dt>What stops a Game from stealing my session or my data?</dt>
     <dd>It runs on a different domain, in a sandboxed frame, with no network and no storage, and it never draws anything on any device. Even if it learned something, it has no way to send it anywhere. See section 4.</dd>
     <dt>What happens if the Host refreshes the page mid-game?</dt>
-    <dd>The Screen saved the Match after every Step and kept its host token, so it takes the Room back and resumes. Phones reconnect by themselves with their Seat tokens.</dd>
+    <dd>The Screen saved the Match after every Step and kept its host token, so it takes the Room back and resumes. Phones reconnect by themselves with their seat tokens.</dd>
     <dt>What happens if the server restarts?</dt>
-    <dd>Open Rooms are lost, because Rooms live in memory. Accounts and Games are in the database and are untouched. Because the Match itself lives in the Host's browser, letting Rooms survive a restart is a known, modest next step: write the Rooms to a file on shutdown and read them back.</dd>
+    <dd>Open Rooms are lost, because Rooms live in memory. That is why a release waits for an empty site (section 11). Accounts and Games are in the database and are untouched.</dd>
     <dt>Could this handle a thousand Rooms?</dt>
     <dd>Not as built, and it isn't meant to. Rooms are capped to fit one small server. Scaling out would mean moving Rooms out of the process's memory, which is a deliberate non-goal for a club site.</dd>
     <dt>Why SQLite and not a "real" database?</dt>
-    <dd>For one server and a handful of tables, SQLite is a real database. It needs no second service, and a backup is a file copy. See section 6.</dd>
+    <dd>For one server and about ten tables, SQLite is a real database. It needs no second service, and a backup is a file copy. See section 7.</dd>
+    <dt>Can't someone stuff the Votes?</dt>
+    <dd>One account, one Vote per Game, enforced by the table's key, and an account needs a Purdue address without a <code>+tag</code>. Nobody can Vote for their own Game. If sign-in ever opens to other addresses, Votes need another guard; the code says so where the rule lives.</dd>
+    <dt>If I delete my account, is it really gone?</dt>
+    <dd>From the database and its local copies, yes, and overwritten, not just unlinked. From the nightly backups, within 60 days. The privacy page says both. See section 7.</dd>
     <dt>How do you know the AI's Games work?</dt>
-    <dd>The same way as anyone's: they are type-checked, bundled and played to the end by simulated Players, and additionally checked against the Concept the Creator approved. Nothing unchecked is ever playable.</dd>
+    <dd>The same way as anyone's: they are type-checked, bundled and played to the end by simulated Players, and additionally checked against the Concept the Creator approved. Nothing unchecked is ever playable. But be plain about it: the AI maker has not yet run against the real model.</dd>
     <dt>What did you have to give up?</dt>
-    <dd>Real-time games and free-form graphics, moving a Match between browsers, and any review of Games before they go public. Each is written down as out of scope with the reason.</dd>
+    <dd>Real-time games and free-form graphics, moving a Match between browsers, votes against a Game, uploaded pictures, reports kept on the site, and any review of Games before they go public. Each is written down as out of scope with the reason.</dd>
   </dl>
 </section>
 
+<section id="notdone">
+  <h2><span class="n">13</span>What is not done yet</h2>
+  <p>Honestly, in the order it has to happen. Each of the first four needs the owner present.</p>
+  <ul>
+    <li><b>One more attack test, and the live eval.</b> The Playtest's wall has one attack still to try (the local sockets a run can see). Then the eval set has to run against the real GenAI Studio model for the first time. Both happen on a throwaway server, never the live one.</li>
+    <li><b>Turning the AI maker on.</b> It waits on those numbers. Until then every limit in section 10 is a guess, and ADR 0008 stays "proposed".</li>
+    <li><b>Squashing the migrations into one file.</b> The eleven files become one baseline before the play-test night, and the live database starts again from it, so every account and Game made during development goes.</li>
+    <li><b>The play-test night.</b> No real group has played yet. Timers, difficulty and Player counts have only been tuned on simulated Players. From that night, SDK v1 is frozen.</li>
+  </ul>
+  <p>Smaller things that are also true today: the site's own pages use system fonts until the owner decides on the three typefaces (section 6); the owner has not yet looked at every restyled page on their own phone; the home page still carries an "Under reconstruction" notice; and a restart still closes open Rooms.</p>
+</section>
+
 <footer>
-  This is a draft of the parts that are live. Votes, Profiles, Avatars and the site's visual design are still to be built and are not described here. The source of this page is <code>docs/architecture-tour.html</code>; the decisions behind it are in <code>docs/SPEC.md</code> and <code>docs/adr/</code>.
+  This page describes branch <code>rewrite</code> as of 2 December 2026, checked against the code. Where it and a document disagree, trust the code, then fix whichever is wrong. The source of this page is <code>docs/architecture-tour.html</code>; the decisions behind it are in <code>docs/SPEC.md</code> and <code>docs/adr/</code>, and what is left to build is in <code>docs/BUILD-PLAN.md</code>.
 </footer>
 </main>
 </div>

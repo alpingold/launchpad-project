@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { createAccount, createSession, createSignInLink, setDisplayName } from "./accounts.js";
-import { IN_MEMORY, MIGRATIONS, openDatabase, type Database } from "./database.js";
+import { IN_MEMORY, openDatabase, type Database } from "./database.js";
 import { createGame, createVersion, finishCheck, publish } from "./games.js";
 import { saveKey } from "./genai-keys.js";
 import { beginStep, createGeneration, endStep } from "./generations.js";
@@ -105,12 +105,12 @@ test("an address with no account removes nothing", () => {
   expect(rowsOf("ada", "ada@purdue.edu").accounts).toBe(1);
 });
 
-test("works on an older copy of the database, made before the tables for Games and plays existed", () => {
-  // As the copy made before 0002-games.sql was applied: accounts, sessions and sign-in links only.
+test("works on an older copy of the database, made before a migration added tables it removes from", () => {
+  // A copy made before a migration lacks whatever that migration added. Here the real tables for
+  // accounts, sessions and sign-in links, and none of the others, stand for such a copy.
   const old = new DatabaseSync(":memory:", { enableForeignKeyConstraints: true });
-  old.exec(readFileSync(join(MIGRATIONS, "0001-accounts.sql"), "utf8"));
-  // Written as that copy's own table has it: createAccount writes columns later migrations added.
-  old.prepare("INSERT INTO accounts (id, email, created_at) VALUES ('ada', 'ada@purdue.edu', 1)").run();
+  for (const table of ["accounts", "sessions", "sign_in_links"]) old.exec(String(db.prepare("SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = ?").get(table)?.["sql"]));
+  createAccount(old, { id: "ada", email: "ada@purdue.edu", createdAt: 1 });
   createSession(old, { tokenHash: "s", accountId: "ada", createdAt: 1, expiresAt: 9e9 });
   createSignInLink(old, { tokenHash: "l", email: "ada@purdue.edu", createdAt: 1, expiresAt: 9e9 });
   expect(removeAccount(old, "ada@purdue.edu")).toEqual({ generationSteps: 0, generations: 0, games: 0, versions: 0, plays: 0, votes: 0, sessions: 1, genaiKeys: 0, signInLinks: 1, accounts: 1 });
@@ -188,7 +188,7 @@ describe("what is removed is overwritten, not only marked as free", () => {
 
   test("the same in a copy made before a migration, which isn't in WAL mode", () => {
     const { file, db } = fileWithAda();
-    const copy = `${file}.backup-1800000000-before-0004-plays`;
+    const copy = `${file}.backup-1800000000-before-0002-next`;
     db.prepare("VACUUM INTO ?").run(copy);
     db.close();
     expect(onDisk(copy, SECRET)).toBe(true);

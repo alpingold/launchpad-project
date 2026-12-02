@@ -31,7 +31,8 @@ that built the live site (the old steps 0 to 36) are finished and are in this fi
   the restart closes every open Room. So never push: say what is ready, and the owner decides.
   After a push, read `/opt/boilergames/current/RELEASE` and the `boilergames-release` journal on the
   server: a green CI only means the release was built.
-- **One migration per feature**, not per column, until Step 14 squashes them all into one.
+- **One migration per feature**, not per column. (Step 14 squashed the first eleven into
+  `0001-baseline.sql`.)
 - **A migration has shipped once it has been pushed.** From then on it is never edited: a change is
   a new file, and its hash is added to `SHIPPED` in `server/src/db/database.test.ts`.
 - **Done means checked.** A step is finished when `npm run typecheck`, `npm run build` and
@@ -75,7 +76,8 @@ the owner:
   there once it is pushed.
 - Step 6 (one more attack and the live eval) and Step 7 (turning the AI maker on).
 - Step 9's last line: looking at each page on their own phone.
-- Step 14: squashing the migrations and the play-test night.
+- Step 14: starting the live database again from the baseline (the baseline itself is written),
+  and the play-test night.
 
 Left for an agent: Step 15, the tour and the last tidying.
 
@@ -329,13 +331,18 @@ AI-made Game. Before it: check last night's backup is in the bucket, and that no
 to deploy. Write down what broke, what was confusing, and which timers and Player counts felt
 wrong; fix what can be fixed. From this night SDK v1 is frozen.
 
-**One migration file, before the night.** Replace every file in `server/migrations/` with one
-`0001-baseline.sql` that creates the tables as they finally are, and empty `SHIPPED` in
-`server/src/db/database.test.ts` down to that one file's hash. The live database is wiped, with the
-owner present: it starts fresh from the baseline, so every account, uploaded Game and count of
-plays so far is gone, and the owner signs in again and is made an Admin again. The local copies
-the server kept before earlier migrations go too. From then on the rule is the old one: a shipped
-file is never edited, and a change is a new file.
+**One migration file, before the night.** Done in the code: `server/migrations/` holds one
+`0001-baseline.sql` that creates the tables as they finally are (the same tables the eleven files
+before it made: the two schemas were compared), and `SHIPPED` in
+`server/src/db/database.test.ts` pins that one file's hash. A release with the baseline refuses to
+start on the old database and changes nothing in it.
+
+Still to do, with the owner present: the live database is wiped. It starts fresh from the
+baseline, so every account, uploaded Game and count of plays so far is gone, and the owner signs in
+again and is made an Admin again. The local copies the server kept before earlier migrations go
+too. The steps, in order, are in the README, "Starting again from an empty database": the old
+database goes before the release is installed, not after. From then on the rule is the old one: a
+shipped file is never edited, and a change is a new file.
 
 ## Step 15: the tour, and the last tidying
 

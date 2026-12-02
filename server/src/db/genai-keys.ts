@@ -1,5 +1,5 @@
 /**
- * The queries about Creators' GenAI Studio keys (0005-genai-keys.sql). With database.ts, the only file
+ * The queries about Creators' GenAI Studio keys (the table `genai_keys`). With database.ts, the only file
  * with SQL about them. Only the encrypted key goes in or comes out here; key-secret.ts encrypts it.
  */
 import { z } from "zod";
