@@ -513,7 +513,7 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--rule);
     <li><b>One small server</b> in AWS. Caddy handles HTTPS for both domains and passes requests to one Node process, which systemd keeps running as its own user with only the access it needs. That user can read the site's code but not change it.</li>
     <li><b>A push is a deploy.</b> Pushing to the <code>rewrite</code> branch runs the type check, the build, the unit tests and the browser tests in CI. If all pass, CI publishes the build as a release named after the commit. Nothing logs in to the server: the server fetches.</li>
     <li><b>Backups.</b> The database file is copied to S3 every night and kept for up to 60 days. The server can add files there but not read or delete them, so a break-in on the server can't reach the backups. Nothing warns anyone if a night's copy fails.</li>
-    <li><b>The tests</b> are nearly 900 unit tests and 15 files of browser tests that play real Matches and attack the walls.</li>
+    <li><b>The tests</b> are about 1,200 unit tests and 15 files of browser tests that play real Matches and attack the walls.</li>
   </ul>
   <h3>A release waits for an empty site, and rolls back</h3>
   <p>Installing a release restarts the server, and Rooms live only in its memory, so a restart would end every game being played. So a release waits:</p>
