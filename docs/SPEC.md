@@ -241,6 +241,9 @@ for the ones they like.
 - A Generation has one budget: 16 asks of the model. An ask that fails quickly (GenAI Studio busy
   or briefly down) is tried again inside the same ask, after a wait, a few times. Within the
   budget: at most 4 Builds, 4 type fixes per Build, 3 invalid Concepts per draft.
+- A model call streams its answer. It is given up when nothing has arrived for 2 minutes, or after
+  20 minutes in all; a long answer that keeps coming is not a failure. A failed call is logged with
+  why (status, time, which limit), never with the key or the answer.
 - Every Generation started counts toward its Creator's day, whatever stops it: 8 Generations and
   10 Revisions a day, one running per account, 2 at once on the site, 20 waiting. Counting only
   some failures let one Creator with a throttled key hold a running slot again and again.

@@ -502,6 +502,7 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--rule);
     <li><b>Daily limits.</b> An account may start 8 Generations and 10 Revisions a day, with one running at a time. The whole site runs 2 at once with 20 waiting. Every one started counts, whatever stops it.</li>
     <li><b>The Creator's own key.</b> Creators save their own Purdue GenAI Studio key, so the site pays for nothing. The key is encrypted (AES-256-GCM, tied to the account's id) with a secret kept in a file on the server, outside the database and its backups. A stolen backup can't reveal a key. The site only ever shows a key's last 4 characters.</li>
     <li><b>It runs inside the site's own process.</b> A model call is minutes of waiting, not of work. Every stage is written to the database before and after, so a restart carries each Generation on from where it was.</li>
+    <li><b>The answer is streamed.</b> It arrives a few characters at a time as the model writes it, so a call is judged by its silence: one that keeps sending is waited for (up to 20 minutes in all), and one that sends nothing for 2 minutes is stuck. Asked for all at once, a long healthy answer looked the same as a stuck one. A failed call is logged with why: its status, its time, which limit fired.</li>
     <li><b>The model only ever exchanges text.</b> What it writes is treated exactly like an Upload from a stranger: it runs in the Playtest's wall and in the Game frame, and nowhere else.</li>
     <li><b>No example Game is ever shown to the model.</b> Results are improved by changing rules and wording, so Games don't all come out as copies of one example.</li>
   </ul>
@@ -563,7 +564,7 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--rule);
   <h2><span class="n">13</span>What is not done yet</h2>
   <p>Honestly, in the order it has to happen. Each of the first three needs the owner present.</p>
   <ul>
-    <li><b>The live eval.</b> Two runs on a throwaway server on 2 December 2026 stopped early (after 2 ideas, then 1), each when a call to the model failed after about five minutes while GenAI Studio itself was up. The site doesn't yet record why a call failed. It has to run in full before any number in section 10 means anything.</li>
+    <li><b>The live eval.</b> Two runs on a throwaway server on 2 December 2026 stopped early (after 2 ideas, then 1), each when a call to the model failed after about five minutes while GenAI Studio itself was up. The site asked for each answer all at once then; it now streams it, and records why a call failed. It has to run in full before any number in section 10 means anything.</li>
     <li><b>Turning the AI maker on.</b> It waits on those numbers. Until then every limit in section 10 is a guess, and ADR 0008 stays "proposed".</li>
     <li><b>The play-test night.</b> No real group has played yet. Timers, difficulty and Player counts have only been tuned on simulated Players. From that night, SDK v1 is frozen.</li>
   </ul>

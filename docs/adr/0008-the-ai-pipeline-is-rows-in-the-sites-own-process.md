@@ -58,3 +58,18 @@ running slots again and again, uncounted. So:
 - **A Concept waits for its Creator without expiring.** It holds no running slot, and a Creator's
   list is capped.
 - **There is no written plan before a Revision.** It was never built, and it is now out of scope.
+
+## Amended 2026-12-02: the model's answer is streamed
+
+The site asked GenAI Studio for each answer all at once, so nothing arrived until the whole answer
+was written, and a call could only be judged by its total time (15 minutes). Both live eval runs on
+2026-12-02 lost a call after about 5 minutes while GenAI Studio itself was up, most likely a gateway
+giving up on an answer it hadn't seen a byte of; and the site recorded only "failed". So:
+
+- **A call streams its answer** and is judged by its silence: one that keeps sending (the answer, or
+  the model's thinking) is waited for, up to 20 minutes in all; one that sends nothing for 2 minutes
+  is stuck and given up, instead of after 15. A long healthy answer is no longer a failure.
+- **A failed call says why**, in one log line and in the eval's report: the HTTP status (or none),
+  the time, which limit fired, the answer's content-type and how much of the answer had arrived.
+  Never the key, the prompt, or any of the answer.
+- The retry rules are unchanged: only a call that failed within a minute is made again.

@@ -76,8 +76,8 @@ the owner:
 
 - Step 6's second half: the live eval in full. Two runs on 2026-12-02 stopped early (2 ideas,
   then 1) when a call to GenAI Studio failed after about 5 minutes while the service itself was
-  up. The site doesn't yet record why a call failed; the old site streamed its answers for this
-  reason. Then Step 7 (turning the AI maker on).
+  up. The site now streams the answer (as the old site did, for this reason) and records why a
+  call failed; the next run will show whether that was the cause. Then Step 7 (turning the AI maker on).
 - Step 9's last line: looking at each page on their own phone.
 - Step 14: the play-test night (the database was started again from the baseline on
   2026-12-02, and the owner is an Admin again).

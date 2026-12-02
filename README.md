@@ -123,7 +123,9 @@ maker's instructions: `npm run build && npm run eval -w @boilergames/server` run
 writes `eval-report.txt` and `eval-report.json`. Against the real GenAI Studio it needs `--live`
 and the owner's key in `GENAI_KEY` (type it with `read -rs GENAI_KEY && export GENAI_KEY`, so it stays
 out of the shell's history), spends that key on 12 Games, and is the owner's decision each time. It
-sends the key only to a `purdue.edu` https address, and stops at a rejected key or an outage.
+sends the key only to a `purdue.edu` https address, and stops at a rejected key or an outage. Each
+failed call in the report says why: its HTTP status, how long it took, whether the 2-minute idle
+limit or the 20-minute overall limit fired, and how much of the answer had arrived.
 
 The server also serves the Game frame on the next port up (http://localhost:3001/v1/), from
 `client/dist-frame`, which `npm run build` makes. It is built outside `client/dist` on purpose:
