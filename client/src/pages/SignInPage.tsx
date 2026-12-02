@@ -44,7 +44,7 @@ export function SignInPage() {
       {sent === null ? (
         <form className="page-form" onSubmit={ask}>
           <p className="page-lead">
-            Enter your Purdue email address. We'll email you a link that signs you in: there is no password. You only need this to make Games: playing needs no account.
+            Enter your Purdue email address. We'll email you a link that signs you in: there is no password. You only need this to make Games and to Vote: playing needs no account.
           </p>
           <label>
             Purdue email
