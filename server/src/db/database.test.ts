@@ -5,6 +5,7 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
+import { accountByEmail } from "./accounts.js";
 import { IN_MEMORY, KEPT_COPIES, MIGRATIONS, openDatabase, transaction, type Database } from "./database.js";
 import { countAsk, countStartedSince, generationById, moveGeneration } from "./generations.js";
 
@@ -251,28 +252,25 @@ test("a transaction keeps all of its writes or none", () => {
   db.close();
 });
 
-test("accounts made before Avatars get one when the migration runs: each choice within its range, not all the same, and the database refuses a choice outside its range", () => {
+test("accounts made before Avatars get one when the migration runs: seven choices in one column, each within its range, and not all the same", () => {
   const file = join(folder, "site.db");
   const old = openDatabase({ file, migrations: migrations("0010-profiles.sql"), log: quiet });
   for (let n = 0; n < 200; n++) old.prepare("INSERT INTO accounts (id, email, created_at) VALUES (?, ?, ?)").run(`a${n}`, `a${n}@purdue.edu`, 1);
   old.close();
 
   const db = openDatabase({ file, log: quiet });
-  // How many choices each part has (docs/SPEC.md: 6 heads, eyes and mouths, 4 brows and noses, 8 of each colour).
-  const options = { avatar_head: 6, avatar_eyes: 6, avatar_mouth: 6, avatar_brows: 4, avatar_nose: 4, avatar_face: 8, avatar_background: 8 };
-  const rows = db.prepare(`SELECT ${Object.keys(options).join(", ")} FROM accounts`).all();
-  expect(rows).toHaveLength(200);
-  for (const [column, count] of Object.entries(options)) {
-    const values = rows.map((row) => Number(row[column]));
-    for (const value of values) {
-      expect(Number.isInteger(value)).toBe(true);
-      expect(value).toBeGreaterThanOrEqual(0);
-      expect(value).toBeLessThan(count);
-    }
+  // How many choices each part has, in the column's order (docs/SPEC.md: 6 heads, eyes and mouths, 4 brows and noses, 8 of each colour).
+  const options = [6, 6, 6, 4, 4, 8, 8];
+  const kept = db.prepare("SELECT avatar FROM accounts ORDER BY rowid").all().map((row) => String(row["avatar"]));
+  expect(kept).toHaveLength(200);
+  for (const text of kept) expect(text).toMatch(/^\d(-\d){6}$/);
+  for (const [part, count] of options.entries()) {
+    const values = kept.map((text) => Number(text.split("-")[part]));
+    for (const value of values) expect(value).toBeLessThan(count);
     // Random per account and per part: 200 accounts reach every choice (the chance one is missed is under one in a billion).
-    expect(new Set(values).size, column).toBe(count);
-    expect(() => db.prepare(`UPDATE accounts SET ${column} = ? WHERE id = 'a0'`).run(count), column).toThrow(/CHECK/);
-    expect(() => db.prepare(`UPDATE accounts SET ${column} = -1 WHERE id = 'a0'`).run(), column).toThrow(/CHECK/);
+    expect(new Set(values).size, `part ${part}`).toBe(count);
   }
+  // And the server reads each as an Avatar.
+  expect(accountByEmail(db, "a0@purdue.edu")?.avatar).toEqual(Object.fromEntries(["head", "eyes", "mouth", "brows", "nose", "face", "background"].map((part, index) => [part, Number(kept[0]?.split("-")[index])])));
   db.close();
 });
