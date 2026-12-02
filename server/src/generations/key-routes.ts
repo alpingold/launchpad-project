@@ -42,14 +42,10 @@ const REFUSED = {
   unavailable: { status: 503, error: "GenAI Studio can't be reached just now, so the key couldn't be checked. Try again later." },
 } as const;
 
-export function keyRoutes(options: KeyRoutesOptions): { readonly router: Router; readonly stop: () => void } {
+export function keyRoutes(options: KeyRoutesOptions): Router {
   const { database, clock } = options;
   const router = Router();
   const saves = new WindowLimit(KEY_SAVES, KEY_SAVES_WINDOW_MS, clock);
-  let cancel = clock.setTimeout(function again() {
-    saves.sweep();
-    cancel = clock.setTimeout(again, KEY_SAVES_WINDOW_MS);
-  }, KEY_SAVES_WINDOW_MS);
 
   function creator(request: Request, response: Response): Account | undefined {
     const account = options.signedIn(request, response);
@@ -103,5 +99,5 @@ export function keyRoutes(options: KeyRoutesOptions): { readonly router: Router;
     response.json(status(account.id));
   });
 
-  return { router, stop: () => cancel() };
+  return router;
 }

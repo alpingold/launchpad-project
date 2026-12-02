@@ -147,7 +147,7 @@ export function createSite(options: SiteOptions & SiteParts): Site {
       : null;
   const aiMaker = pipeline !== null;
   const keys = keyRoutes({ database: options.database, clock: options.clock, model: aiMaker ? options.model : null, keySecret: options.keySecret, signedIn: signIn.signedIn });
-  app.use(keys.router);
+  app.use(keys);
   app.use(generationRoutes({ database: options.database, pipeline, signedIn: signIn.signedIn }));
 
   // What the pages need to know about this deployment: where the Game frame is served, and the
@@ -172,7 +172,6 @@ export function createSite(options: SiteOptions & SiteParts): Site {
     stop: () => {
       signIn.stop();
       games.stop();
-      keys.stop();
       pipeline?.stop();
     },
   };
