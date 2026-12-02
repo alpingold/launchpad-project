@@ -4,6 +4,7 @@
  *
  * Times here are whole seconds since 1970, as the tables keep them.
  */
+import { SDK_VERSION_NAME } from "@boilergames/sdk/v1/engine";
 import { z } from "zod";
 import type { Database } from "./database.js";
 import { all, one } from "./rows.js";
@@ -89,7 +90,7 @@ const versionRow = z
     problems: problemsJson.nullable(),
     about: aboutJson.nullable(),
     made_by: z.enum(["upload", "generation", "revision"]),
-    sdk_version: z.literal("v1"),
+    sdk_version: z.literal(SDK_VERSION_NAME),
     created_at: z.number().int(),
     checked_at: z.number().int().nullable(),
     revised_from: z.string().nullable(),
@@ -119,11 +120,12 @@ export function createGame(db: Database, game: { readonly id: string; readonly o
 export function createVersion(db: Database, version: { readonly id: string; readonly gameId: string; readonly source: string; readonly createdAt: number }): Version {
   const last = one(z.object({ last: z.number().int().nullable() }), db.prepare("SELECT max(number) AS last FROM versions WHERE game_id = ?").get(version.gameId));
   const number = (last?.last ?? 0) + 1;
-  db.prepare("INSERT INTO versions (id, game_id, number, made_by, source, state, sdk_version, created_at) VALUES (?, ?, ?, 'upload', ?, 'checking', 'v1', ?)").run(
+  db.prepare("INSERT INTO versions (id, game_id, number, made_by, source, state, sdk_version, created_at) VALUES (?, ?, ?, 'upload', ?, 'checking', ?, ?)").run(
     version.id,
     version.gameId,
     number,
     version.source,
+    SDK_VERSION_NAME,
     version.createdAt,
   );
   return { id: version.id, number, state: "checking", problems: null, about: null, createdAt: version.createdAt, checkedAt: null, madeBy: "upload", revisedFrom: null };

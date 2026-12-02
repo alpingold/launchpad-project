@@ -12,13 +12,16 @@
  * Match. It cannot stop a Game that loops forever: its Driver does (the Game frame's two-second rule,
  * or the Playtest's time limit).
  */
-import type { About, Context, MatchEnd, Player, Rng } from "./game.js";
+import { SDK_VERSION, type About, type Context, type MatchEnd, type Player, type Rng } from "./game.js";
 import type { ControllerView, ScreenView } from "./kit.js";
 import { offers } from "./offers.js";
 import { createRng, isRngState, restoreRng, type RngState, type SeededRng } from "./rng.js";
-import { checkControllerView, checkScreenView, isRecord } from "./validate.js";
+import { checkControllerView, checkScreenView, isRecord, kindOf, plainDataProblems } from "./validate.js";
 
-/** The most Players a Match may hold, whatever the Game allows: a Room holds at most 16 Seats. */
+/**
+ * The most Players a Match may hold, whatever the Game allows: a Room holds at most 16 Seats
+ * (`MAX_SEATS` in protocol, whose tests fail if the two numbers ever differ).
+ */
 export const MAX_PLAYERS = 16;
 /** The longest the timer may be set for: 24 hours, in milliseconds. */
 export const MAX_TIMER_MS = 24 * 60 * 60 * 1000;
@@ -41,6 +44,8 @@ export const MAX_VIEW_BYTES = 128 * 1024;
  * Players' drawings at once can need 500 KB.
  */
 export const MAX_SCREEN_VIEW_BYTES = MAX_STATE_BYTES;
+/** How the site records the SDK a Version was written against: "v1", like the folder a Game imports from. */
+export const SDK_VERSION_NAME = `v${SDK_VERSION}` as const;
 /** The version of the snapshot's own shape, so an old saved Match can be told apart later. */
 export const SNAPSHOT_VERSION = 1;
 
@@ -204,14 +209,6 @@ class EngineMatch implements Match {
     const nextById = new Map(next.map((p) => [p.id, p]));
     let changed = false;
     let timer: number | null | undefined;
-
-    // A renamed Player is not an event: the new name is simply used from now on.
-    this.#players = this.#players.map((p) => {
-      const renamed = nextById.get(p.id);
-      if (renamed === undefined || renamed.name === p.name) return p;
-      changed = true;
-      return { id: p.id, name: renamed.name };
-    });
 
     // Each Player gone, in order: remove them, tell the Game, and end the Match if too few are left.
     for (const gone of this.#players.filter((p) => !nextById.has(p.id))) {
@@ -457,83 +454,32 @@ export function checkPlayers(value: unknown): Player[] | string {
  * not the original, means a live Match and one resumed from a save run on exactly the same data.
  */
 function plainCopy(value: unknown, what: string): { value: unknown } | string {
-  let json: string;
   try {
-    json = JSON.stringify(value);
-  } catch (error) {
-    // JSON.stringify throws a TypeError on a bigint or a cycle, and a RangeError when nesting
-    // overflows the stack. Look for something nameable first (the walk itself overflows on a cycle).
-    try {
-      const problem = jsonProblem(value, "state");
-      if (problem !== null) return `${what} must be plain data that JSON keeps whole, but ${problem}`;
-    } catch {
-      // A cycle or deep nesting: said below.
-    }
-    if (error instanceof TypeError) return `${what} refers to itself (an object inside it contains it), which JSON can't save`;
-    if (error instanceof RangeError) return `${what} is nested too deeply to save as JSON`;
-    return `${what} could not be saved as JSON: ${describeError(error)}`;
-  }
-  try {
-    const problem = jsonProblem(value, "state");
-    if (problem !== null) return `${what} must be plain data that JSON keeps whole, but ${problem}`;
+    const [problem] = plainDataProblems(value, "state", { firstOnly: true });
+    if (problem !== undefined) return `${what} must be plain data that JSON keeps whole, but ${problem.at} is ${problem.found}`;
+    const json = JSON.stringify(value);
     const bytes = utf8Length(json);
     if (bytes > MAX_STATE_BYTES) {
       return `${what} is ${Math.ceil(bytes / 1024)} KB as JSON; the most is ${MAX_STATE_BYTES / 1024} KB. Keep less in the state`;
     }
     return { value: deepFreeze(JSON.parse(json)) };
   } catch (error) {
-    // The walk above recursing too deep for the stack, or a getter that throws on a second read.
+    // The walk ran out of stack: the state contains itself, or is nested thousands deep.
+    if (error instanceof RangeError) {
+      return containsItself(value) ? `${what} refers to itself (an object inside it contains it), which JSON can't save` : `${what} is nested too deeply to save as JSON`;
+    }
+    // A getter that throws, or one that reads differently the second time.
     return `${what} could not be saved as JSON: ${describeError(error)}`;
   }
 }
 
-/** Where `value` holds something JSON would drop or change, or null if nowhere. */
-function jsonProblem(value: unknown, path: string): string | null {
-  switch (typeof value) {
-    case "string":
-    case "boolean":
-      return null;
-    case "number":
-      return Number.isFinite(value) ? null : `${path} is ${String(value)}, which JSON turns into null`;
-    case "undefined":
-      // An object's field set to undefined never reaches here (see below). This is the state
-      // itself, or an item in a list, which JSON would turn into null.
-      return `${path} is undefined; use null instead`;
-    case "function":
-      return `${path} is a function`;
-    case "bigint":
-    case "symbol":
-      return `${path} is a ${typeof value}`;
-  }
-  if (value === null) return null;
-  if (Array.isArray(value)) {
-    for (let i = 0; i < value.length; i++) {
-      if (!(i in value)) return `${path}[${i}] is an empty slot, which JSON turns into null`;
-      const problem = jsonProblem(value[i], `${path}[${i}]`);
-      if (problem !== null) return problem;
-    }
-    return null;
-  }
-  // Every primitive returned above; TypeScript can't follow the switch on typeof, hence the cast.
-  if (!isRecord(value)) return `${path} is a ${kindOf(value as object)}, not a plain object`;
-  for (const key of Object.keys(value)) {
-    // `{ ...state, winner: undefined }` is ordinary TypeScript. JSON drops the field, and the Engine
-    // keeps only its JSON copy, so a live Match and a resumed one both see it gone: nothing to refuse.
-    if (value[key] === undefined) continue;
-    const problem = jsonProblem(value[key], `${path}.${key}`);
-    if (problem !== null) return problem;
-  }
-  return null;
-}
-
-/** "Set", "Map", "Date", or a class's own name: what kind of object something is, for a problem message. */
-function kindOf(value: object): string {
+/** JSON.stringify's own answer: a TypeError for data that contains itself, a RangeError for nesting too deep for it. */
+function containsItself(value: unknown): boolean {
   try {
-    const name: unknown = (Object.getPrototypeOf(value) as { constructor?: { name?: unknown } } | null)?.constructor?.name;
-    if (typeof name === "string" && name !== "" && name !== "Object") return name;
-    return Object.prototype.toString.call(value).slice(8, -1);
-  } catch {
-    return "special object";
+    JSON.stringify(value);
+    return false;
+  } catch (error) {
+    return error instanceof TypeError;
   }
 }
 

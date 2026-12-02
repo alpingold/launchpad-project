@@ -36,7 +36,7 @@ npm ci             # install every package's dependencies (npm install to add or
 npm run build      # tsc compiles sdk, protocol and server to dist/; Vite builds the client and the games
 npm run typecheck  # type-check every package, tests included
 npm test           # run every package's tests (Vitest)
-npm run test:e2e   # the browser tests (Playwright): Chromium, Firefox and WebKit, fresh and saved profiles
+npm run test:e2e   # the browser tests (Playwright): Chromium, Firefox and WebKit, fresh and saved profiles (see below)
 npm run dev        # recompile on every change and restart the server (http://localhost:3000)
 npm run dev -- --lan  # the same, reachable from phones on the same Wi-Fi (see "Playing a Room with real phones")
 ```
@@ -49,6 +49,16 @@ The browser tests need the browsers once: `npx playwright install chromium firef
 Linux their system libraries: `sudo npx playwright install-deps`. They build most of what they need
 themselves, into `e2e/.build/`, but not the Playtest's runner, which their uploads run: run
 `npm run build` first.
+
+Not every browser test runs everywhere (`e2e/playwright.config.ts` decides): about 170 runs, where
+running everything six times took about 330.
+
+- The attacks on the walls around a Game (`walls`) run in all three browsers, each in a fresh
+  profile and a saved one: browsers differ in what they let a frame reach, and in what they keep.
+- The saved profiles also run the Game frame's tests and the accounts tests (`frame`, `accounts`),
+  where what a browser has stored matters. Nothing else runs in them.
+- Plain form pages (`creator`, `generation`, `key`, `library`, `make`, `privacy`) run in Chromium
+  only: they check the server's answers and the client's code, which are the same in every browser.
 
 ### Signing in and uploading a Game, on your own computer
 

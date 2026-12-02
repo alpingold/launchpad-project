@@ -28,6 +28,7 @@ import { spawn } from "node:child_process";
 import { connect } from "node:net";
 import { fileURLToPath } from "node:url";
 import { checkLook } from "@boilergames/sdk/v1/check";
+import { SDK_VERSION_NAME } from "@boilergames/sdk/v1/engine";
 import { z } from "zod";
 import type { Expect } from "./expect.js";
 import { MAX_BUNDLE_BYTES, MAX_PROBLEM_CHARS, MAX_PROBLEMS } from "./limits.js";
@@ -87,7 +88,7 @@ const result = z.union([
       players: z.strictObject({ min: z.number().int().min(1).max(16), max: z.number().int().min(1) }).refine((p) => p.min <= p.max, "min is above max"),
       look: z.unknown().optional(),
     }),
-    sdkVersion: z.literal("v1"),
+    sdkVersion: z.literal(SDK_VERSION_NAME),
   }),
   z.strictObject({ ok: z.literal(false), problems: z.array(problem).min(1).max(MAX_PROBLEMS) }),
 ]);

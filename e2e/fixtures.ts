@@ -1,7 +1,7 @@
 /**
- * The browser tests' own `test`: Playwright's, with the browser profile as a project option. Every
- * test runs twice per browser: in a fresh profile, as Playwright's tests normally do, and in a saved
- * profile, as a real visitor's browser is. The fresh profile once hid a store that WebKit keeps for a
+ * The browser tests' own `test`: Playwright's, with the browser profile as a project option. A
+ * browser runs in a fresh profile, as Playwright's tests normally do, and in a saved profile, as a
+ * real visitor's browser is; playwright.config.ts says which tests run in which. The fresh profile once hid a store that WebKit keeps for a
  * sandboxed worker in a saved profile only.
  */
 import { test as base, type BrowserContext, type BrowserContextOptions } from "@playwright/test";
