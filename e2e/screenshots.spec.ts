@@ -18,12 +18,12 @@ async function shoot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: `${OUT}${name}.png` });
 }
 
-/** The Screen, optionally with every Game's Look taken out of /api/games, so the site's default is used. */
+/** The Screen, optionally with every Game's Look taken out of /api/library, so the site's default is used. */
 async function openScreen(another: (name: string, options?: object) => Promise<BrowserContext>, look: "own" | "default"): Promise<{ screen: Page; code: string }> {
   const context = await another(`screen-${look}`, SCREEN);
   const screen = context.pages()[0] ?? (await context.newPage());
   if (look === "default") {
-    await screen.route("**/api/games", async (route) => {
+    await screen.route("**/api/library", async (route) => {
       const listing = (await (await route.fetch()).json()) as { look?: unknown }[];
       await route.fulfill({ json: listing.map(({ look: _look, ...rest }) => rest) });
     });

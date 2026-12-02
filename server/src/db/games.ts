@@ -281,18 +281,6 @@ export function playableVersion(db: Database, versionId: string): Playable | und
   );
 }
 
-/** The newest `most` published Games, as the Lobby lists them: the published Version's id and `about`, and its Creator's name. Newest first. */
-export function publishedGames(db: Database, most: number): { readonly versionId: string; readonly about: About; readonly creator: string }[] {
-  return all(
-    z.object({ id: z.string(), about: aboutJson, display_name: z.string() }),
-    db
-      .prepare(
-        "SELECT versions.id, versions.about, accounts.display_name FROM games JOIN versions ON versions.id = games.published_version_id JOIN accounts ON accounts.id = games.owner_id WHERE versions.state = 'ready' ORDER BY versions.created_at DESC, versions.id LIMIT ?",
-      )
-      .all(most),
-  ).map((row) => ({ versionId: row.id, about: row.about, creator: row.display_name }));
-}
-
 /** A published Game as the Library shows it. Never its source, its bundle, or anything about its owner but their display name. */
 export interface LibraryRow {
   readonly gameId: string;

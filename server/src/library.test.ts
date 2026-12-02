@@ -112,13 +112,11 @@ test("the Library's pages are the site's page", async () => {
   for (const path of ["/library", "/library/older"]) expect(await (await fetch(`${base}${path}`)).text(), path).toContain("BoilerGames");
 });
 
-test("the Lobby's list is unchanged: no descriptions, no plays, the published Version's id", async () => {
-  expect(await (await fetch(`${base}/api/games`)).json()).toEqual([
-    OFFICIAL,
-    { id: "newer-v2", title: "New One", players: { min: 2, max: 5 }, creator: "Ada", uploaded: true },
-    { id: "older-v1", title: "Old One", players: { min: 2, max: 5 }, creator: "Ada", uploaded: true },
-  ]);
+test("there is one list of Games, the Library's: the older list is gone, and one Game's own listing is as it was", async () => {
+  const older = await fetch(`${base}/api/games`);
+  expect(older.status).toBe(404);
   expect(await (await fetch(`${base}/api/games/demo`)).json()).toEqual(OFFICIAL);
+  expect(await (await fetch(`${base}/api/games/newer-v2`)).json()).toEqual({ id: "newer-v2", title: "New One", players: { min: 2, max: 5 }, creator: "Ada", uploaded: true });
 });
 
 test(`the Library lists at most ${MAX_LIBRARY_GAMES} published Games, the newest`, async () => {

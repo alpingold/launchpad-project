@@ -9,11 +9,12 @@ import { serverToScreen, type Room, type ServerToScreen } from "@boilergames/pro
 import type { Look, Player, ScreenView } from "@boilergames/sdk/v1";
 import { Connection } from "../net/connection.js";
 import { packViews } from "../net/pack-views.js";
+import type { LibraryEntry } from "../library/library-api.js";
 import { forget, load, save } from "../net/saved.js";
 import { GameFrame, type FrameResult } from "./game-frame.js";
 
 /**
- * One line of /api/games: an Official game by its name, or an uploaded Game by its Version's id. A
+ * A Game the Lobby offers: an Official game by its name, or an uploaded Game by its Version's id. A
  * Match is of one Version, so it keeps the code it started with, even after a reload.
  */
 export interface GameListing {
@@ -25,6 +26,12 @@ export interface GameListing {
   readonly creator?: string;
   /** Uploaded by a Creator, not one of the site's own: the Lobby says so. */
   readonly uploaded?: true;
+}
+
+/** A Game in the Library's list, as the Lobby offers it: named by what a Match of it is started with. */
+function listingOf(entry: LibraryEntry): GameListing {
+  const { playId, title, players, look, creator } = entry;
+  return { id: playId, title, players, ...(look === undefined ? {} : { look }), ...(creator === null ? {} : { creator, uploaded: true as const }) };
 }
 
 interface Saved {
@@ -107,7 +114,7 @@ export class ScreenRoom {
   async begin(): Promise<void> {
     this.#set({ cantOpen: null });
     try {
-      const [config, games] = await Promise.all([fromSite("/api/config"), fromSite("/api/games")]);
+      const [config, games] = await Promise.all([fromSite("/api/config"), fromSite("/api/library")]);
       let trying: GameListing | null = null;
       let notice: string | null = null;
       if (this.#play !== null) {
@@ -117,7 +124,7 @@ export class ScreenRoom {
       }
       if (this.#done) return;
       this.#frameUrl = (config as { frameUrl: string }).frameUrl;
-      this.#set({ games: games as GameListing[], trying, notice });
+      this.#set({ games: (games as LibraryEntry[]).map(listingOf), trying, notice });
     } catch (error) {
       if (!this.#done) this.#set({ cantOpen: error instanceof SiteError ? SITE_ERROR : SITE_SILENT });
       return;

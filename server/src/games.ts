@@ -1,13 +1,13 @@
 /**
- * Games and their Versions (BUILD-PLAN Step 14): a Creator's own Games under /api/my/, the list of
- * Games every Lobby shows, and each Game's code.
+ * Games and their Versions (BUILD-PLAN Step 14): a Creator's own Games under /api/my/, and each
+ * Game's listing and code. (The list of Games every Lobby shows is the Library's: library.ts.)
  *
  * Every /api/my/ route is for a signed-in account with a display name, and only ever about that
  * account's own Games: another account's Game answers exactly as a Game that doesn't exist, so
  * nobody learns which ids are real.
  *
- * What a Room plays: an Official game by its name, or an uploaded Game by its **Version's** id. The
- * list names a published Game by its published Version's id, so a Match keeps the code it started
+ * What a Room plays: an Official game by its name, or an uploaded Game by its **Version's** id (the
+ * Library's `playId` for a published Game), so a Match keeps the code it started
  * with, even after a reload, even if the Creator publishes a newer Version meanwhile.
  *
  * Who may fetch a Version (its listing and its bundle): its Game's owner, always; anyone, while its
@@ -30,7 +30,6 @@ import {
   gamesOwnedBy,
   playableVersion,
   publish,
-  publishedGames,
   liftTakedown,
   setDescription,
   takeDown,
@@ -66,11 +65,6 @@ export const DESCRIPTION_MAX = 300;
  * below, with the same message.
  */
 export const MAX_UPLOAD_BODY_BYTES = MAX_SOURCE_BYTES + 64 * 1024;
-/**
- * The most published Games /api/games lists, newest first: the list can't grow without bound before
- * the Library (milestone 2b) gives Games pages of their own.
- */
-export const MAX_LISTED_GAMES = 200;
 /** What a Creator is told, on publishing and on the Game's page, while an admin's takedown stands. */
 export const TAKEN_DOWN = "An admin took this Game down. Write to the site's owner if you think that was a mistake.";
 /**
@@ -93,7 +87,7 @@ export const UPLOAD_PATHS = ["/api/my/games", "/api/my/games/:id/versions"];
 
 const TOO_LARGE = `A Game's code may be at most ${MAX_SOURCE_BYTES / 1024} KB.`;
 
-/** One line of /api/games: what a Lobby needs before it loads a Game's code. */
+/** A Game as /api/games/<id> gives it: what a Screen needs before it loads the Game's code. */
 export interface Listing {
   readonly id: string;
   readonly title: string;
@@ -107,7 +101,7 @@ export interface Listing {
 
 /** The Official games, as games/dist holds them. */
 export interface OfficialGames {
-  /** As the Lobby lists them: games.json without the descriptions, which only the Library shows. */
+  /** games.json without the descriptions, which the Library adds (`descriptions`, below). */
   readonly listing: readonly Listing[];
   readonly bundles: ReadonlyMap<string, Buffer>;
   /** Each one's description, by id, for the Library. */
@@ -358,13 +352,6 @@ export function gameRoutes(options: GameRoutesOptions): GameRoutes {
     response.json({ liftedTakedown: found.game.id });
   });
 
-  // The Lobby's list: the Official games, then every published Game, newest first. It changes when a
-  // Game is published or taken down, so a browser asks again every time.
-  router.get("/api/games", (_request, response) => {
-    response.setHeader("Cache-Control", "no-cache");
-    response.json([...official.listing, ...publishedGames(database, MAX_LISTED_GAMES).map(listingOf)]);
-  });
-
   /**
    * A Version the request may fetch: its owner's, always; anyone's while its Game is published.
    * Otherwise undefined, whether it doesn't exist, isn't ready or isn't theirs.
@@ -389,7 +376,7 @@ export function gameRoutes(options: GameRoutesOptions): GameRoutes {
     response.status(404).json({ error: "There's no such Game." });
   };
 
-  // One Game's listing: for a Screen that plays a Version the list doesn't show (the Creator's own
+  // One Game's listing: for a Screen that plays a Version the Library's list doesn't show (the Creator's own
   // unpublished one), or no longer shows (after a reload, when a newer one has been published).
   router.get("/api/games/:id", (request, response) => {
     const officialOne = official.listing.find((listing) => listing.id === request.params["id"]);

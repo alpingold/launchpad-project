@@ -309,7 +309,7 @@ on the server, as the site's user, with the account's email address:
     sudo -u boilergames /usr/local/bin/node -e 'const db = new (require("node:sqlite").DatabaseSync)("/var/lib/boilergames/boilergames.db"); console.log(db.prepare("UPDATE accounts SET admin = 1 WHERE email = ?").run(process.argv[1]).changes, "account(s) made an admin")' someone@purdue.edu
 
 (`admin = 0` undoes it.) Then, signed in on the site as that account, in the browser's console on
-any of the site's pages, with the `id` that `/api/games` lists for the Game (or the Game's own id),
+any of the site's pages, with the `playId` that `/api/library` lists for the Game (or the Game's own `id`),
 to take it down:
 
     fetch("/api/admin/games/<id>/take-down", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).then((r) => r.json()).then(console.log)
