@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } fr
 import { View } from "../kit/View.js";
 import { PhoneSeat } from "../play/phone-seat.js";
 import { SiteFoot } from "./PrivacyPage.js";
+import { Notice } from "./Notice.js";
 
 export function PlayPage() {
   const seat = useMemo(() => new PhoneSeat(), []);
@@ -17,7 +18,7 @@ export function PlayPage() {
   if (state.phase === "form" || state.phase === "gone") {
     return (
       <main className="page">
-        {state.notice === null ? null : <p className="page-notice">{state.notice}</p>}
+        <Notice>{state.notice}</Notice>
         {state.phase === "gone" ? null : <JoinForm onJoin={(code, name) => seat.join(code, name)} />}
         <SiteFoot />
       </main>
@@ -26,9 +27,9 @@ export function PlayPage() {
   const room = state.room;
   if (state.phase === "joining" || room === null) return <main className="page">Joining…</main>;
   const me = room.seats.find((s) => s.id === state.seatId);
-  const away = room.screenConnected ? null : <p className="page-notice">Waiting for the Screen…</p>;
-  const offline = state.online ? null : <p className="page-notice">Reconnecting…</p>;
-  const notice = state.notice === null ? null : <p className="page-notice">{state.notice}</p>;
+  const away = room.screenConnected ? null : <Notice>Waiting for the Screen…</Notice>;
+  const offline = state.online ? null : <Notice>Reconnecting…</Notice>;
+  const notice = <Notice>{state.notice}</Notice>;
 
   if (room.match !== null && state.view !== null) {
     return (

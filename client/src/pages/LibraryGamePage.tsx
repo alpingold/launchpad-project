@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { lookStyle } from "../kit/look-style.js";
 import { aboutPlays, hostAddress, libraryEntry, madeBy, playerCount, type LibraryEntry } from "../library/library-api.js";
+import { Notice } from "./Notice.js";
 
 export function LibraryGamePage({ id }: { id: string }) {
   const [game, setGame] = useState<LibraryEntry | null>(null);
@@ -19,11 +20,7 @@ export function LibraryGamePage({ id }: { id: string }) {
       <p>
         <a href="/library">Library</a>
       </p>
-      {error === null ? null : (
-        <p className="page-notice" role="alert">
-          {error}
-        </p>
-      )}
+      <Notice role="alert">{error}</Notice>
       {game === null ? null : (
         <>
           <header className="library-game-head" style={lookStyle(game.look)}>

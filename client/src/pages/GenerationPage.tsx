@@ -2,6 +2,7 @@
 // Creator, or failed and why, and each step with the problems it found. While the AI works, the page
 // asks again every few seconds; otherwise not. In review, the Concept to read, change, send back for
 // a new draft with a note, or approve.
+import { MAX_SEATS } from "@boilergames/protocol";
 import { useEffect, useState, type FormEvent } from "react";
 import { needsACreator } from "../creator/needs-a-creator.js";
 import {
@@ -9,13 +10,14 @@ import {
   cancelGeneration,
   editConcept,
   generation as fetchGeneration,
-  MAX_NOTE_CHARS,
   redraft,
   working,
   type Concept,
   type Generation,
   type Step,
 } from "../maker/maker-api.js";
+import { useSiteConfig } from "../site-config.js";
+import { Notice } from "./Notice.js";
 
 /** How often the page asks again while the AI works. */
 const POLL_MS = 3_000;
@@ -129,18 +131,14 @@ export function GenerationPage({ id }: { id: string }) {
         {whereItIs(shown)}
       </p>
       {/* In review, why a new draft the Creator asked for didn't come. */}
-      {shown.state === "review" && shown.reason !== null ? <p className="page-notice">{shown.reason}</p> : null}
+      {shown.state === "review" ? <Notice>{shown.reason}</Notice> : null}
       {shown.state === "ready" && shown.gameId !== null ? (
         <p>
           <a href={`/my/games/${encodeURIComponent(shown.gameId)}`}>Go to the Game</a>
           {shown.kind === "revision" ? ": its new Version isn't published. Play it, and publish it when you like." : ": play it, and publish it when you like."}
         </p>
       ) : null}
-      {error === null ? null : (
-        <p className="page-notice" role="alert">
-          {error}
-        </p>
-      )}
+      <Notice role="alert">{error}</Notice>
       {said === null || said.state !== shown.state ? null : <p className="page-quiet">{said.text}</p>}
       <section>
         <h2>{shown.kind === "revision" ? "What you asked for" : "Your idea"}</h2>
@@ -211,6 +209,7 @@ function ConceptReview(props: {
 }) {
   const [concept, setConcept] = useState<Concept>(props.concept);
   const [note, setNote] = useState("");
+  const noteMax = useSiteConfig()?.lengths.noteMax;
   const set = (change: Partial<Concept>) => setConcept({ ...concept, ...change });
   const setPhase = (at: number, change: Partial<Concept["phases"][number]>) => set({ phases: concept.phases.map((phase, n) => (n === at ? { ...phase, ...change } : phase)) });
   const number = (text: string) => (text.trim() === "" ? Number.NaN : Number(text));
@@ -235,11 +234,11 @@ function ConceptReview(props: {
         <div className="generation-players">
           <label>
             Fewest Players
-            <input type="number" min={1} max={16} value={Number.isNaN(concept.players.min) ? "" : concept.players.min} onChange={(event) => set({ players: { ...concept.players, min: number(event.target.value) } })} />
+            <input type="number" min={1} max={MAX_SEATS} value={Number.isNaN(concept.players.min) ? "" : concept.players.min} onChange={(event) => set({ players: { ...concept.players, min: number(event.target.value) } })} />
           </label>
           <label>
             Most Players
-            <input type="number" min={1} max={16} value={Number.isNaN(concept.players.max) ? "" : concept.players.max} onChange={(event) => set({ players: { ...concept.players, max: number(event.target.value) } })} />
+            <input type="number" min={1} max={MAX_SEATS} value={Number.isNaN(concept.players.max) ? "" : concept.players.max} onChange={(event) => set({ players: { ...concept.players, max: number(event.target.value) } })} />
           </label>
         </div>
         {concept.phases.map((phase, at) => (
@@ -295,7 +294,7 @@ function ConceptReview(props: {
         <form className="page-form" onSubmit={sendBack}>
           <label>
             Or ask the AI for a new draft (with your changes so far): what should change?
-            <textarea rows={3} maxLength={MAX_NOTE_CHARS} value={note} onChange={(event) => setNote(event.target.value)} />
+            <textarea rows={3} maxLength={noteMax} value={note} onChange={(event) => setNote(event.target.value)} />
           </label>
           <p className="page-quiet">
             The AI may be asked {props.asksLeft} more times for this Game. A new draft can take up to 3, and writing the Game needs the rest.

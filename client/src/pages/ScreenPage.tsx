@@ -7,6 +7,7 @@ import { View } from "../kit/View.js";
 import { ScreenStage } from "../screen/ScreenStage.js";
 import { ScreenRoom, type GameListing } from "../screen/screen-room.js";
 import { SiteFoot } from "./PrivacyPage.js";
+import { Notice } from "./Notice.js";
 
 export function ScreenPage() {
   const frames = useRef<HTMLDivElement>(null);
@@ -39,7 +40,7 @@ function ScreenContent({ screen }: { screen: ScreenRoom }) {
   if (state.phase === "gone") {
     return (
       <main className="page">
-        <p className="page-notice">{state.gone}</p>
+        <Notice>{state.gone}</Notice>
         <button className="page-button" type="button" onClick={() => screen.openNewRoom()}>
           Open a new Room
         </button>
@@ -49,7 +50,7 @@ function ScreenContent({ screen }: { screen: ScreenRoom }) {
   if (state.cantOpen !== null) {
     return (
       <main className="page">
-        <p className="page-notice">{state.cantOpen}</p>
+        <Notice>{state.cantOpen}</Notice>
         <button className="page-button" type="button" onClick={() => void screen.begin()}>
           Try again
         </button>
@@ -60,7 +61,7 @@ function ScreenContent({ screen }: { screen: ScreenRoom }) {
     return (
       <main className="page">
         <p>Opening a Room…</p>
-        {state.notice === null ? null : <p className="page-notice">{state.notice}</p>}
+        <Notice>{state.notice}</Notice>
       </main>
     );
   }
@@ -119,9 +120,9 @@ function Lobby({
         <p className="screen-code-letters" aria-label="Room Code">
           {room.code}
         </p>
-        {online ? null : <p className="page-notice">Reconnecting…</p>}
+        {online ? null : <Notice>Reconnecting…</Notice>}
       </header>
-      {notice === null ? null : <p className="page-notice">{notice}</p>}
+      <Notice>{notice}</Notice>
       {room.lastMatch === null ? null : <LastMatch result={room.lastMatch} names={names} />}
       <section>
         <h2>Players ({count})</h2>

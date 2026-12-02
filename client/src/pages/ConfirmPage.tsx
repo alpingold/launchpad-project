@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { post, type Me } from "../account/account-api.js";
 import { takeWhereTo } from "../account/after-sign-in.js";
+import { Notice } from "./Notice.js";
 
 export function ConfirmPage({ hash = typeof location === "undefined" ? "" : location.hash }: { hash?: string }) {
   const token = hash.replace(/^#/, "");
@@ -45,9 +46,9 @@ export function ConfirmPage({ hash = typeof location === "undefined" ? "" : loca
         </button>
       ) : (
         <>
-          <p className="page-notice" role="alert">
+          <Notice role="alert">
             {error}
-          </p>
+          </Notice>
           <p>
             <a href="/sign-in">Ask for a new sign-in link</a>
           </p>

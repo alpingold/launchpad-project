@@ -67,7 +67,7 @@ export interface Generation {
   readonly waiting: { readonly why: "rateLimited" | "unavailable"; readonly until: number } | null;
   readonly place: number | null;
   readonly builds: number;
-  /** How many times the AI has been asked for it, of the 16 a Generation may use. */
+  /** How many times the AI has been asked for it, of the asks a Generation may use. */
   readonly asks: number;
   /** How many more times the AI may be asked for it: a new draft of the Concept uses some. */
   readonly asksLeft: number;
@@ -78,11 +78,6 @@ export interface Generation {
   readonly updatedAt: number;
   readonly steps?: readonly Step[];
 }
-
-/** The most an idea may be, in characters (the server's MAX_IDEA_CHARS). */
-export const MAX_IDEA_CHARS = 2_000;
-/** The most a note asking for a new draft may be (the server's MAX_REQUEST_CHARS). */
-export const MAX_NOTE_CHARS = 1_000;
 
 const GENERATIONS_PATH = "/api/my/generations";
 const one = (id: string) => `${GENERATIONS_PATH}/${encodeURIComponent(id)}`;

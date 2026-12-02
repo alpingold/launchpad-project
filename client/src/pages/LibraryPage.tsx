@@ -1,13 +1,12 @@
 // /library: every Official game and every published Game, as cards, with a search box, a "how many
 // of you are there?" filter and three sort orders. The whole list comes in one response and is
 // searched here (library/shown.ts).
+import { MAX_SEATS } from "@boilergames/protocol";
 import { useEffect, useMemo, useState } from "react";
 import { lookStyle } from "../kit/look-style.js";
 import { aboutPlays, library, playerCount, type LibraryEntry } from "../library/library-api.js";
 import { shown, type LibrarySort } from "../library/shown.js";
-
-/** The site's own cap on a Room's Seats: nobody can be more people than this. */
-const MOST_PEOPLE = 16;
+import { Notice } from "./Notice.js";
 
 const SORTS: readonly { readonly value: LibrarySort; readonly label: string }[] = [
   { value: "az", label: "A–Z" },
@@ -33,11 +32,7 @@ export function LibraryPage() {
       </p>
       <h1>Library</h1>
       <p>Every Game you can host: the site's own, and the ones Creators have published.</p>
-      {error === null ? null : (
-        <p className="page-notice" role="alert">
-          {error}
-        </p>
-      )}
+      <Notice role="alert">{error}</Notice>
       <div className="library-controls">
         <label>
           Search
@@ -47,7 +42,8 @@ export function LibraryPage() {
           How many of you are there?
           <select value={people ?? ""} onChange={(e) => setPeople(e.target.value === "" ? null : Number(e.target.value))}>
             <option value="">Any number</option>
-            {Array.from({ length: MOST_PEOPLE }, (_, index) => index + 1).map((n) => (
+            {/* Up to the most Seats a Room holds: nobody can be more people than that. */}
+            {Array.from({ length: MAX_SEATS }, (_, index) => index + 1).map((n) => (
               <option key={n} value={n}>
                 {n}
               </option>

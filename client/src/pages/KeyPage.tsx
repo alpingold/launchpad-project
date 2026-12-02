@@ -3,11 +3,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { needsACreator } from "../creator/needs-a-creator.js";
 import { deleteKey, keyStatus, saveKey, type KeyStatus } from "../maker/maker-api.js";
-import { siteConfig } from "../site-config.js";
+import { useAiMaker } from "../site-config.js";
+import { Notice } from "./Notice.js";
 
 export function KeyPage() {
   const [status, setStatus] = useState<KeyStatus | null>(null);
-  const [aiMaker, setAiMaker] = useState<boolean | null>(null);
+  const aiMaker = useAiMaker();
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -18,10 +19,6 @@ export function KeyPage() {
       if (reply.ok) setStatus(reply.value);
       else setError(reply.error);
     });
-    siteConfig().then(
-      (config) => setAiMaker(config.aiMaker),
-      () => setAiMaker(false),
-    );
   }, []);
 
   async function save(event: FormEvent): Promise<void> {
@@ -59,24 +56,20 @@ export function KeyPage() {
       </p>
       <p>The site keeps your key encrypted, and never shows it again once saved: only its last 4 characters. You can delete it here at any time.</p>
       {aiMaker === false ? (
-        <p className="page-notice" role="status">
+        <Notice role="status">
           The site's AI maker isn't available yet, so a key can't be saved for now.
-        </p>
+        </Notice>
       ) : null}
-      {error === null ? null : (
-        <p className="page-notice" role="alert">
-          {error}
-        </p>
-      )}
+      <Notice role="alert">{error}</Notice>
       {said === null ? null : <p role="status">{said}</p>}
       {status === null ? null : status.saved ? (
         <section>
           <h2>Saved</h2>
           <p>Your key ending in {status.last4} is saved.</p>
           {status.usable === false ? (
-            <p className="page-notice" role="status">
+            <Notice role="status">
               The site can't use it any more (its server was rebuilt since). Save your key again.
-            </p>
+            </Notice>
           ) : null}
           <button type="button" className="page-button page-button-quiet" disabled={busy} onClick={() => void remove()}>
             Delete my key

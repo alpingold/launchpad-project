@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { post } from "../account/account-api.js";
 import { rememberWhereTo } from "../account/after-sign-in.js";
+import { Notice } from "./Notice.js";
 
 export function SignInPage() {
   const [email, setEmail] = useState("");
@@ -34,11 +35,7 @@ export function SignInPage() {
             Purdue email
             <input type="email" autoComplete="email" inputMode="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
           </label>
-          {error === null ? null : (
-            <p className="page-notice" role="alert">
-              {error}
-            </p>
-          )}
+          <Notice role="alert">{error}</Notice>
           <button className="page-button" type="submit" disabled={busy}>
             Email me a link
           </button>

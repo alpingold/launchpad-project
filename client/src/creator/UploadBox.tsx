@@ -1,24 +1,22 @@
 // The upload box: choose a .ts file or paste the code, and send it. The site checks it (the
 // Playtest) after it arrives; this only sends it.
 import { useState, type FormEvent } from "react";
-import { siteConfig } from "../site-config.js";
+import { useSiteConfig } from "../site-config.js";
 import type { Answer } from "./creator-api.js";
+import { Notice } from "../pages/Notice.js";
 
 export function UploadBox({ label, send, onSent }: { label: string; send: (source: string) => Promise<Answer<unknown>>; onSent: (answer: unknown) => void }) {
   const [source, setSource] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The largest source the site takes: the Playtest's own limit, from the site. If the site hasn't
+  // said, the file is read, and the site refuses it when it is sent if it is too large.
+  const maxBytes = useSiteConfig()?.limits.maxSourceBytes;
 
   async function chooseFile(file: File | undefined): Promise<void> {
     if (file === undefined) return;
-    // The largest source the site takes: the Playtest's own limit, from the site. If the site can't
-    // say, the file is read, and the site refuses it when it is sent if it is too large.
-    const maxBytes = await siteConfig().then(
-      (config) => config.limits.maxSourceBytes,
-      () => null,
-    );
-    if (maxBytes !== null && file.size > maxBytes) return setError(`That file is ${Math.ceil(file.size / 1024)} KB; a Game's code may be at most ${maxBytes / 1024} KB.`);
+    if (maxBytes !== undefined && file.size > maxBytes) return setError(`That file is ${Math.ceil(file.size / 1024)} KB; a Game's code may be at most ${maxBytes / 1024} KB.`);
     setSource(await file.text());
     setFileName(file.name);
     setError(null);
@@ -56,11 +54,7 @@ export function UploadBox({ label, send, onSent }: { label: string; send: (sourc
         />
       </label>
       {fileName === null ? null : <p>Ready to send {fileName}.</p>}
-      {error === null ? null : (
-        <p className="page-notice" role="alert">
-          {error}
-        </p>
-      )}
+      <Notice role="alert">{error}</Notice>
       <button className="page-button" type="submit" disabled={busy}>
         {label}
       </button>

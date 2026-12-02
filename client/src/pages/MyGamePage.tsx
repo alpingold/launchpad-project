@@ -1,10 +1,10 @@
 // /my/games/<id>: one of the Creator's Games. Its description, and every Version, newest first, with
 // its state: a Version being checked updates by itself; a failed one lists its problems; a ready one
 // can be played (Play it opens a Screen on it) and published. Each Version's code can be downloaded,
-// and each after the first compared with the one before it (See what changed). Upload a new Version here.
+// and each after the first compared with the one before it (See what changed, creator/Changes.tsx).
+// Upload a new Version here.
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
-  DESCRIPTION_MAX,
   myGame,
   publishVersion,
   saveDescription,
@@ -14,16 +14,16 @@ import {
   titleOf,
   unpublishGame,
   uploadVersion,
-  versionSource,
   type Answer,
   type Game,
   type Version,
 } from "../creator/creator-api.js";
-import { compareVersions, type ComparedLine, type Comparison } from "../creator/compare.js";
+import { Changes } from "../creator/Changes.js";
 import { needsACreator } from "../creator/needs-a-creator.js";
 import { UploadBox } from "../creator/UploadBox.js";
-import { MAX_NOTE_CHARS, reviseVersion } from "../maker/maker-api.js";
-import { siteConfig } from "../site-config.js";
+import { reviseVersion } from "../maker/maker-api.js";
+import { useSiteConfig } from "../site-config.js";
+import { Notice } from "./Notice.js";
 
 /** How often a Version being checked is asked about. */
 export const CHECKING_POLL_MS = 2_000;
@@ -31,13 +31,7 @@ export const CHECKING_POLL_MS = 2_000;
 export function MyGamePage({ id }: { id: string }) {
   const [game, setGame] = useState<Game | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [aiMaker, setAiMaker] = useState(false);
-  useEffect(() => {
-    siteConfig().then(
-      (config) => setAiMaker(config.aiMaker),
-      () => undefined,
-    );
-  }, []);
+  const aiMaker = useSiteConfig()?.aiMaker ?? false;
 
   const load = useCallback(async () => {
     const reply = await myGame(id);
@@ -76,11 +70,7 @@ export function MyGamePage({ id }: { id: string }) {
         <p>
           <a href="/my/games">My Games</a>
         </p>
-        {error === null ? null : (
-          <p className="page-notice" role="alert">
-            {error}
-          </p>
-        )}
+        <Notice role="alert">{error}</Notice>
       </main>
     );
   }
@@ -96,15 +86,11 @@ export function MyGamePage({ id }: { id: string }) {
         </p>
       )}
       {game.takenDownAt === null ? null : (
-        <p className="page-notice" role="status">
+        <Notice role="status">
           {TAKEN_DOWN} You can still upload Versions and play them yourself.
-        </p>
+        </Notice>
       )}
-      {error === null ? null : (
-        <p className="page-notice" role="alert">
-          {error}
-        </p>
-      )}
+      <Notice role="alert">{error}</Notice>
       <Description game={game} save={(description) => change(saveDescription(game.id, description))} />
       <section>
         <h2>Versions</h2>
@@ -140,6 +126,7 @@ export function MyGamePage({ id }: { id: string }) {
 function Description({ game, save }: { game: Game; save: (description: string) => Promise<void> }) {
   const [text, setText] = useState(game.description);
   const [busy, setBusy] = useState(false);
+  const descriptionMax = useSiteConfig()?.lengths.descriptionMax;
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
     setBusy(true);
@@ -150,7 +137,7 @@ function Description({ game, save }: { game: Game; save: (description: string) =
     <form className="page-form" onSubmit={(event) => void submit(event)}>
       <label>
         Description
-        <textarea rows={3} maxLength={DESCRIPTION_MAX} value={text} onChange={(event) => setText(event.target.value)} />
+        <textarea rows={3} maxLength={descriptionMax} value={text} onChange={(event) => setText(event.target.value)} />
       </label>
       <button className="page-button page-button-small page-button-quiet" type="submit" disabled={busy || text === game.description}>
         Save the description
@@ -245,6 +232,7 @@ function AskForAChange({ gameId, versionId }: { gameId: string; versionId: strin
   const [request, setRequest] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const noteMax = useSiteConfig()?.lengths.noteMax;
   async function ask(event: FormEvent): Promise<void> {
     event.preventDefault();
     setBusy(true);
@@ -257,98 +245,12 @@ function AskForAChange({ gameId, versionId }: { gameId: string; versionId: strin
     <form className="page-form my-ask" onSubmit={(event) => void ask(event)}>
       <label>
         What should change?
-        <textarea className="prose" rows={3} maxLength={MAX_NOTE_CHARS} value={request} onChange={(event) => setRequest(event.target.value)} />
+        <textarea className="prose" rows={3} maxLength={noteMax} value={request} onChange={(event) => setRequest(event.target.value)} />
       </label>
-      {error === null ? null : (
-        <p className="page-notice" role="alert">
-          {error}
-        </p>
-      )}
+      <Notice role="alert">{error}</Notice>
       <button type="submit" className="page-button page-button-small" disabled={busy || request.trim() === ""}>
         {busy ? "Asking…" : "Ask for the change"}
       </button>
     </form>
-  );
-}
-
-const SIGNS = { added: "+", removed: "−", same: " " } as const;
-const WORDS = { added: "Added", removed: "Removed", same: "" } as const;
-
-/**
- * What changed from one Version to the next, line by line, worked out here in the browser. Each
- * added or removed line is marked three ways: a sign, a word and a colour.
- */
-function Changes({ gameId, older, newer }: { gameId: string; older: Version; newer: Version }) {
-  const [comparison, setComparison] = useState<Comparison | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    let current = true;
-    Promise.all([versionSource(gameId, older.id), versionSource(gameId, newer.id)])
-      .then(([before, after]) => compareVersions(before, after))
-      .then(
-        (result) => current && setComparison(result),
-        (failed: unknown) => current && setError((failed as Error).message),
-      );
-    return () => {
-      current = false;
-    };
-  }, [gameId, older.id, newer.id]);
-
-  const label = `What changed from Version ${older.number} to Version ${newer.number}`;
-  return (
-    <section className="my-changes" aria-label={label}>
-      {error === null ? null : (
-        <p className="page-notice" role="alert">
-          {error}
-        </p>
-      )}
-      {comparison === null && error === null ? <p>Comparing…</p> : null}
-      {comparison?.kind === "tooLong" ? (
-        <p>
-          Comparing these two Versions took too long. Download both and compare them yourself:{" "}
-          <a href={sourcePath(gameId, older.id)} download={`version-${older.number}.ts`}>
-            Version {older.number}
-          </a>{" "}
-          and{" "}
-          <a href={sourcePath(gameId, newer.id)} download={`version-${newer.number}.ts`}>
-            Version {newer.number}
-          </a>
-          .
-        </p>
-      ) : null}
-      {comparison?.kind === "compared" ? (
-        <>
-          <p>
-            {comparison.added === 0 && comparison.removed === 0
-              ? `No lines changed from Version ${older.number}.`
-              : `From Version ${older.number}: ${comparison.added} ${comparison.added === 1 ? "line" : "lines"} added, ${comparison.removed} removed.`}
-          </p>
-          {comparison.added === 0 && comparison.removed === 0 ? null : (
-            <div className="my-diff">
-              {comparison.lines.map((line, at) => (
-                <DiffLine key={at} line={line} />
-              ))}
-            </div>
-          )}
-        </>
-      ) : null}
-    </section>
-  );
-}
-
-function DiffLine({ line }: { line: ComparedLine }) {
-  if (line.kind === "unchanged") {
-    return <div className="my-diff-line" data-kind="unchanged">{`… ${line.count} unchanged ${line.count === 1 ? "line" : "lines"}`}</div>;
-  }
-  const number = line.kind === "removed" ? line.oldNumber : line.newNumber;
-  return (
-    <div className="my-diff-line" data-kind={line.kind}>
-      <span className="my-diff-sign" aria-hidden="true">
-        {SIGNS[line.kind]}
-      </span>
-      <span className="my-diff-word">{WORDS[line.kind]}</span>
-      <span className="my-diff-number">{number}</span>
-      <code>{line.text}</code>
-    </div>
   );
 }

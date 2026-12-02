@@ -3,20 +3,18 @@
 // follows it from there. With the AI maker off, or no key saved, the page says so.
 import { useEffect, useState, type FormEvent } from "react";
 import { needsACreator } from "../creator/needs-a-creator.js";
-import { keyStatus, MAX_IDEA_CHARS, startGeneration } from "../maker/maker-api.js";
-import { siteConfig } from "../site-config.js";
+import { keyStatus, startGeneration } from "../maker/maker-api.js";
+import { useAiMaker, useSiteConfig } from "../site-config.js";
+import { Notice } from "./Notice.js";
 
 export function AiMakePage() {
-  const [aiMaker, setAiMaker] = useState<boolean | null>(null);
+  const aiMaker = useAiMaker();
+  const ideaMax = useSiteConfig()?.lengths.ideaMax;
   const [hasKey, setHasKey] = useState<boolean | null>(null);
   const [idea, setIdea] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    siteConfig().then(
-      (config) => setAiMaker(config.aiMaker),
-      () => setAiMaker(false),
-    );
     void keyStatus().then((reply) => {
       if (needsACreator(reply.status)) return;
       setHasKey(reply.ok && reply.value.saved && reply.value.usable !== false);
@@ -43,28 +41,24 @@ export function AiMakePage() {
         site plays it through to check it works. It takes a few minutes, and uses your GenAI Studio key.
       </p>
       {aiMaker === false ? (
-        <p className="page-notice" role="status">
+        <Notice role="status">
           The site's AI maker isn't available yet.
-        </p>
+        </Notice>
       ) : null}
       {aiMaker === true && hasKey === false ? (
-        <p className="page-notice" role="status">
+        <Notice role="status">
           The AI uses your own GenAI Studio key: <a href="/my/genai-key">save your key</a> first.
-        </p>
+        </Notice>
       ) : null}
-      {error === null ? null : (
-        <p className="page-notice" role="alert">
-          {error}
-        </p>
-      )}
+      <Notice role="alert">{error}</Notice>
       {aiMaker === true && hasKey === true ? (
         <form className="page-form" onSubmit={(event) => void start(event)}>
           <label>
             Your idea
-            <textarea className="prose" rows={6} maxLength={MAX_IDEA_CHARS} value={idea} onChange={(event) => setIdea(event.target.value)} />
+            <textarea className="prose" rows={6} maxLength={ideaMax} value={idea} onChange={(event) => setIdea(event.target.value)} />
           </label>
           <p className="page-quiet">
-            {idea.length} of {MAX_IDEA_CHARS} characters
+            {idea.length} of {ideaMax} characters
           </p>
           <button className="page-button" type="submit" disabled={busy || idea.trim() === ""}>
             {busy ? "Starting…" : "Make it"}

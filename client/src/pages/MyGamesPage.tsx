@@ -5,7 +5,8 @@ import { myGames, uploadGame, type Game, type GameLine } from "../creator/creato
 import { needsACreator } from "../creator/needs-a-creator.js";
 import { UploadBox } from "../creator/UploadBox.js";
 import { myGenerations, type Generation } from "../maker/maker-api.js";
-import { siteConfig } from "../site-config.js";
+import { useSiteConfig } from "../site-config.js";
+import { Notice } from "./Notice.js";
 
 /** A Generation's state, in a word or two, on My Games. */
 const MADE: Readonly<Record<Generation["state"], string>> = {
@@ -24,16 +25,12 @@ export function MyGamesPage() {
   const [games, setGames] = useState<readonly GameLine[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [generations, setGenerations] = useState<readonly Generation[] | null>(null);
+  // The AI maker's part of the page, only when it is on.
+  const aiMaker = useSiteConfig()?.aiMaker ?? false;
   useEffect(() => {
-    // The AI maker's part of the page, only when it is on.
-    void siteConfig().then(
-      async (config) => {
-        if (!config.aiMaker) return;
-        const reply = await myGenerations();
-        setGenerations(reply.ok ? reply.value : []);
-      },
-      () => undefined,
-    );
+    if (aiMaker) void myGenerations().then((reply) => setGenerations(reply.ok ? reply.value : []));
+  }, [aiMaker]);
+  useEffect(() => {
     void myGames().then((reply) => {
       if (needsACreator(reply.status)) return;
       if (reply.ok) setGames(reply.value.games);
@@ -47,11 +44,7 @@ export function MyGamesPage() {
         <a href="/">BoilerGames</a>
       </p>
       <h1>My Games</h1>
-      {error === null ? null : (
-        <p className="page-notice" role="alert">
-          {error}
-        </p>
-      )}
+      <Notice role="alert">{error}</Notice>
       {games === null ? null : games.length === 0 ? (
         <p>You haven't uploaded a Game yet.</p>
       ) : (

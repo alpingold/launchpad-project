@@ -1,21 +1,17 @@
 // /make: how to write a Game for the site with any AI, or by hand (story 36). The rules the
 // Playtest enforces, what it does with a file, a ready-made prompt to copy, and the SDK's types,
 // from the SDK's reference text, which the site's own AI reads too (@boilergames/sdk/v1/reference).
-import { useEffect, useMemo, useState } from "react";
-import { fileRules, playtestSteps, promptText, SDK_TYPES as sdkTypes, type GameLimits } from "../make/rules.js";
-import { siteConfig } from "../site-config.js";
+import { useMemo, useState } from "react";
+import { fileRules, playtestSteps, promptText, SDK_TYPES as sdkTypes } from "../make/rules.js";
+import { useSiteConfig } from "../site-config.js";
+import { Notice } from "./Notice.js";
 
 export function MakePage() {
-  const [limits, setLimits] = useState<GameLimits | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // The limits are the site's own (/api/config), so the page quotes what the Playtest enforces.
+  const config = useSiteConfig();
+  const limits = config?.limits ?? null;
+  const error = config === null ? "The site's limits couldn't be loaded. Reload the page to try again." : null;
   const [copied, setCopied] = useState<string | null>(null);
-  useEffect(() => {
-    // The limits are the site's own (/api/config), so the page quotes what the Playtest enforces.
-    siteConfig().then(
-      (config) => setLimits(config.limits),
-      () => setError("The site's limits couldn't be loaded. Reload the page to try again."),
-    );
-  }, []);
   const prompt = useMemo(() => (limits === null ? "" : promptText(limits, sdkTypes)), [limits]);
 
   async function copy(): Promise<void> {
@@ -37,11 +33,7 @@ export function MakePage() {
         A Game is one TypeScript file, written against the site's SDK. Ask any AI chat to write it with the prompt below, or write it yourself, then upload it on My Games. The
         Playtest checks every Version and tells you each problem it finds.
       </p>
-      {error === null ? null : (
-        <p className="page-notice" role="alert">
-          {error}
-        </p>
-      )}
+      <Notice role="alert">{error}</Notice>
       {limits === null ? null : (
         <>
           <section>

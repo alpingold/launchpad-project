@@ -41,9 +41,6 @@ export interface GameLine {
   readonly latest: { readonly number: number; readonly state: Version["state"] } | null;
 }
 
-/** The longest description, in characters. */
-export const DESCRIPTION_MAX = 300;
-
 /** What the Creator's page says while an admin's takedown stands (the server's own words for it). */
 export const TAKEN_DOWN = "An admin took this Game down. Write to the site's owner if you think that was a mistake.";
 

@@ -3,12 +3,16 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { post, whoIsSignedIn, type Me } from "../account/account-api.js";
 import { takeWhereTo } from "../account/after-sign-in.js";
+import { useSiteConfig } from "../site-config.js";
+import { Notice } from "./Notice.js";
 
 export function NamePage() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // How long a display name may be: the site's own numbers, which it checks again when the name is saved.
+  const lengths = useSiteConfig()?.lengths;
   useEffect(() => {
     void whoIsSignedIn().then((found) => {
       setMe(found);
@@ -43,13 +47,9 @@ export function NamePage() {
         <p>This is the name other people see on the Games you make. Your email address is never shown to anyone.</p>
         <label>
           Display name
-          <input autoComplete="nickname" required minLength={2} maxLength={30} value={name} onChange={(event) => setName(event.target.value)} />
+          <input autoComplete="nickname" required minLength={lengths?.displayNameMin} maxLength={lengths?.displayNameMax} value={name} onChange={(event) => setName(event.target.value)} />
         </label>
-        {error === null ? null : (
-          <p className="page-notice" role="alert">
-            {error}
-          </p>
-        )}
+        <Notice role="alert">{error}</Notice>
         <button className="page-button" type="submit" disabled={busy}>
           Save
         </button>
