@@ -28,4 +28,14 @@ read -r -p "Type THROWAWAY to confirm this is not the live server: " answer
 [ "$answer" = "THROWAWAY" ] || { echo "Not confirmed; nothing done."; exit 1; }
 
 # The site's user is the only one the socket lets in.
-exec sudo -u boilergames PLAYTEST_SOCKET="$socket" RELEASE_DIR="$release" /usr/local/bin/node "$here/attack-playtest.mjs"
+started=$(date +%s)
+status=0
+sudo -u boilergames PLAYTEST_SOCKET="$socket" RELEASE_DIR="$release" /usr/local/bin/node "$here/attack-playtest.mjs" || status=$?
+
+# The attacks on journald's sockets mark the lines they try to write (JOURNAL_MARK in the .mjs). The
+# site's user can't read the system journal, so root looks here: a marked line means the Game's
+# words reached the journal under a name the Game chose.
+echo
+echo "Marked lines in the system journal since the run began (none, if journald's sockets were out of reach):"
+journalctl --since "@$started" --no-pager --output=short-iso --grep="BOILERGAMES-ATTACK-MARK" 2>&1 | tail -n 12 || true
+exit "$status"
