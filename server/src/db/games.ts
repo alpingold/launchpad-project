@@ -295,6 +295,8 @@ export interface LibraryRow {
   readonly publishedAt: number;
   /** Its counted plays (plays.ts). */
   readonly plays: number;
+  /** How many accounts have given it their Vote (votes.ts). */
+  readonly votes: number;
   /** Whether the site's AI (a Generation or a Revision) made any of its Versions. */
   readonly aiMade: boolean;
 }
@@ -308,6 +310,7 @@ const libraryRow = z
     display_name: z.string(),
     published_at: z.number().int(),
     plays: z.number().int(),
+    votes: z.number().int(),
     ai_made: z.number().int(),
   })
   .transform(
@@ -319,6 +322,7 @@ const libraryRow = z
       creator: row.display_name,
       publishedAt: row.published_at,
       plays: row.plays,
+      votes: row.votes,
       aiMade: row.ai_made === 1,
     }),
   );
@@ -326,6 +330,7 @@ const libraryRow = z
 /** Published Games only: a taken-down Game is unpublished, so it isn't here either. */
 const LIBRARY_SELECT = `SELECT games.id AS game_id, versions.id AS version_id, versions.about, games.description, accounts.display_name,
   versions.created_at AS published_at, coalesce(plays.count, 0) AS plays,
+  (SELECT count(*) FROM votes WHERE votes.subject = games.id) AS votes,
   EXISTS (SELECT 1 FROM versions AS made WHERE made.game_id = games.id AND made.made_by <> 'upload') AS ai_made
   FROM games JOIN versions ON versions.id = games.published_version_id JOIN accounts ON accounts.id = games.owner_id
   LEFT JOIN plays ON plays.subject = games.id

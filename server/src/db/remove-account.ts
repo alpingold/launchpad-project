@@ -10,7 +10,8 @@
  * 1. Its Games are unpublished: a Game points at its published Version, and that Version at its
  *    Game, so one of the two links has to go first.
  * 2. Its Games' Versions, with their code.
- * 3. Its Games' counts of plays (only numbers, but they name the Game).
+ * 3. Its Games' counts of plays (only numbers, but they name the Game), the Votes its Games were
+ *    given, and the Votes it gave (which say what it liked).
  * 4. Its Games.
  * 5. Its sessions (which would go with the account anyway: their key says ON DELETE CASCADE).
  * 6. Its GenAI Studio key, encrypted (the same).
@@ -38,6 +39,8 @@ export interface Removed {
   readonly games: number;
   readonly versions: number;
   readonly plays: number;
+  /** The Votes it gave, and the Votes its Games were given. */
+  readonly votes: number;
   readonly sessions: number;
   readonly genaiKeys: number;
   readonly signInLinks: number;
@@ -64,12 +67,13 @@ export function removeAccount(db: Database, email: string): Removed | undefined 
     run("games", "UPDATE games SET published_version_id = NULL WHERE owner_id = ?", account.id);
     const versions = run("versions", `DELETE FROM versions WHERE game_id IN (${theirGames})`, account.id);
     const plays = run("plays", `DELETE FROM plays WHERE subject IN (${theirGames})`, account.id);
+    const votes = run("votes", `DELETE FROM votes WHERE account_id = ? OR subject IN (${theirGames})`, account.id, account.id);
     const games = run("games", "DELETE FROM games WHERE owner_id = ?", account.id);
     const sessions = run("sessions", "DELETE FROM sessions WHERE account_id = ?", account.id);
     const genaiKeys = run("genai_keys", "DELETE FROM genai_keys WHERE account_id = ?", account.id);
     const signInLinks = run("sign_in_links", "DELETE FROM sign_in_links WHERE email = ?", address);
     const accounts = run("accounts", "DELETE FROM accounts WHERE id = ?", account.id);
-    return { generationSteps, generations, games, versions, plays, sessions, genaiKeys, signInLinks, accounts };
+    return { generationSteps, generations, games, versions, plays, votes, sessions, genaiKeys, signInLinks, accounts };
   });
 }
 

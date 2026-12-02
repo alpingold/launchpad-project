@@ -8,9 +8,9 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { IN_MEMORY, KEPT_COPIES, MIGRATIONS, openDatabase, transaction, type Database } from "./database.js";
 import { countAsk, countStartedSince, generationById, moveGeneration } from "./generations.js";
 
-const TABLES = ["accounts", "games", "genai_keys", "generation_steps", "generations", "migrations", "plays", "sessions", "sign_in_links", "versions"];
+const TABLES = ["accounts", "games", "genai_keys", "generation_steps", "generations", "migrations", "plays", "sessions", "sign_in_links", "versions", "votes"];
 /** Every migration in server/migrations, in order. A test's own extra ones are numbered 0099 and up, after them all. */
-const ALL_MIGRATIONS = ["0001-accounts.sql", "0002-games.sql", "0003-takedowns.sql", "0004-plays.sql", "0005-genai-keys.sql", "0006-generations.sql", "0007-busy-retries.sql", "0008-generations-counted.sql"];
+const ALL_MIGRATIONS = ["0001-accounts.sql", "0002-games.sql", "0003-takedowns.sql", "0004-plays.sql", "0005-genai-keys.sql", "0006-generations.sql", "0007-busy-retries.sql", "0008-generations-counted.sql", "0009-votes.sql"];
 const quiet = () => undefined;
 
 let folder: string;
@@ -79,7 +79,7 @@ test("a database one migration behind gets only the missing one, and a copy of t
 
   const lines: string[] = [];
   const db = openDatabase({ file, now: () => 1_800_000_000_000, log: (line) => lines.push(line) });
-  expect(lines.filter((line) => line.startsWith("Database: applied"))).toEqual(["Database: applied 0002-games.sql", "Database: applied 0003-takedowns.sql", "Database: applied 0004-plays.sql", "Database: applied 0005-genai-keys.sql", "Database: applied 0006-generations.sql", "Database: applied 0007-busy-retries.sql", "Database: applied 0008-generations-counted.sql"]);
+  expect(lines.filter((line) => line.startsWith("Database: applied"))).toEqual(["Database: applied 0002-games.sql", "Database: applied 0003-takedowns.sql", "Database: applied 0004-plays.sql", "Database: applied 0005-genai-keys.sql", "Database: applied 0006-generations.sql", "Database: applied 0007-busy-retries.sql", "Database: applied 0008-generations-counted.sql", "Database: applied 0009-votes.sql"]);
   expect(Object.keys(tables(db))).toEqual(TABLES);
   expect(db.prepare("SELECT email FROM accounts").all()).toEqual([expect.objectContaining({ email: "ada@purdue.edu" })]);
   db.close();
@@ -176,7 +176,7 @@ test("a database made by the release with 0001 to 0006, holding a Generation, op
 
   const lines: string[] = [];
   const db = openDatabase({ file, log: (line) => lines.push(line) });
-  expect(lines.filter((line) => line.startsWith("Database: applied"))).toEqual(["Database: applied 0007-busy-retries.sql", "Database: applied 0008-generations-counted.sql"]);
+  expect(lines.filter((line) => line.startsWith("Database: applied"))).toEqual(["Database: applied 0007-busy-retries.sql", "Database: applied 0008-generations-counted.sql", "Database: applied 0009-votes.sql"]);
   expect(applied(db)).toEqual(ALL_MIGRATIONS);
   // What the old release counted as a model call is an ask now, in the same column.
   expect(generationById(db, "g1")).toMatchObject({ state: "concept", asks: 1 });

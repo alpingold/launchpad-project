@@ -68,13 +68,13 @@ afterAll(async () => {
   await rm(root, { recursive: true });
 });
 
-test("the Library: the Official games, then every published Game, newest first, each with what its page needs", async () => {
+test("the Library: every Official game and every published Game, the most played first while none has a Vote, each with what its page needs", async () => {
   const response = await fetch(`${base}/api/library`);
   expect(response.headers.get("cache-control")).toBe("no-cache");
   expect(await response.json()).toEqual([
-    { id: "demo", playId: "demo", title: "Demo", players: { min: 1, max: 4 }, look: { font: "rounded" }, description: "Tap things. The most taps wins.", creator: null, madeBy: "Official", publishedAt: null, plays: 1 },
-    { id: "newer", playId: "newer-v2", title: "New One", players: { min: 2, max: 5 }, description: "A newer Game.", creator: "Ada", madeBy: "Uploaded", publishedAt: 201, plays: 0 },
-    { id: "older", playId: "older-v1", title: "Old One", players: { min: 2, max: 5 }, description: "An old Game.", creator: "Ada", madeBy: "Uploaded", publishedAt: 100, plays: 2 },
+    { id: "older", playId: "older-v1", title: "Old One", players: { min: 2, max: 5 }, description: "An old Game.", creator: "Ada", madeBy: "Uploaded", publishedAt: 100, votes: 0, plays: 2 },
+    { id: "demo", playId: "demo", title: "Demo", players: { min: 1, max: 4 }, look: { font: "rounded" }, description: "Tap things. The most taps wins.", creator: null, madeBy: "Official", publishedAt: null, votes: 0, plays: 1 },
+    { id: "newer", playId: "newer-v2", title: "New One", players: { min: 2, max: 5 }, description: "A newer Game.", creator: "Ada", madeBy: "Uploaded", publishedAt: 201, votes: 0, plays: 0 },
   ]);
 });
 
@@ -88,7 +88,7 @@ test("one Game by its Game id, or an Official game by its name: the same entry a
 });
 
 test("no listing carries an email address, an account's id, the source or the bundle: each entry has exactly its own keys", async () => {
-  const keys = ["creator", "description", "id", "madeBy", "playId", "players", "plays", "publishedAt", "title"];
+  const keys = ["creator", "description", "id", "madeBy", "playId", "players", "plays", "publishedAt", "title", "votes"];
   const list = (await (await fetch(`${base}/api/library`)).json()) as Record<string, unknown>[];
   for (const entry of list) expect(Object.keys(entry).filter((key) => key !== "look").sort()).toEqual(keys);
   for (const path of ["/api/library", "/api/library/older", "/api/library/demo"]) {

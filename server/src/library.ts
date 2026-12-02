@@ -1,6 +1,12 @@
 /**
- * The Library: every Official game, then every published Game, each with its
- * description, its Creator's display name and its counted plays. Read-only and public.
+ * The Library: every Official game and every published Game, each with its description, its
+ * Creator's display name, its Votes and its counted plays. Read-only and public. (Giving a Vote is
+ * votes.ts.)
+ *
+ * The list comes in the Library's own order: most Votes first, ties broken by most Counted plays.
+ * Official games are ranked like any other Game. Games still level after that stay as they were
+ * before there were Votes: the Official games, then the newest first. The Screen's Lobby shows
+ * this list as it comes, so it has the same order.
  *
  * A Game here is named by its **Game id** (an Official game by its name), which lasts: a Match is
  * started with an uploaded Game's published Version's id, which changes with every publish, and a
@@ -14,6 +20,7 @@ import { Router, type Response } from "express";
 import type { Database } from "./db/database.js";
 import { libraryGame, libraryGames, type LibraryRow } from "./db/games.js";
 import { playsOf } from "./db/plays.js";
+import { votesOf } from "./db/votes.js";
 import type { Listing, OfficialGames } from "./games.js";
 
 /**
@@ -42,6 +49,8 @@ export interface LibraryEntry {
    * has no Versions. "Newest" sorts these last: they came with the site.
    */
   readonly publishedAt: number | null;
+  /** How many accounts have given it their Vote. Never below zero: there is no vote against a Game. */
+  readonly votes: number;
   /** Counted plays: approximate, since a Host's browser reports a Match's end. */
   readonly plays: number;
 }
@@ -62,6 +71,7 @@ function officialEntry(database: Database, official: OfficialGames, listing: Lis
     creator: null,
     madeBy: "Official",
     publishedAt: null,
+    votes: votesOf(database, { official: listing.id }),
     plays: playsOf(database, { official: listing.id }),
   };
 }
@@ -78,8 +88,17 @@ function uploadedEntry(row: LibraryRow): LibraryEntry {
     creator: row.creator,
     madeBy: row.aiMade ? "AI-made" : "Uploaded",
     publishedAt: row.publishedAt,
+    votes: row.votes,
     plays: row.plays,
   };
+}
+
+/** What every route about a Game in the Library says when there is none with that id. */
+export const NO_SUCH_GAME = "There's no such Game in the Library.";
+
+/** The Library's own order. Games that are level keep their places: the sort is stable. */
+function inLibraryOrder(entries: LibraryEntry[]): LibraryEntry[] {
+  return entries.sort((a, b) => b.votes - a.votes || b.plays - a.plays);
 }
 
 export function libraryRoutes(options: LibraryOptions): Router {
@@ -89,12 +108,12 @@ export function libraryRoutes(options: LibraryOptions): Router {
   // Asked again every time: a Game can be published, unpublished or taken down at any moment.
   router.get("/api/library", (_request, response) => {
     response.setHeader("Cache-Control", "no-cache");
-    response.json([...official.listing.map((listing) => officialEntry(database, official, listing)), ...libraryGames(database, MAX_LIBRARY_GAMES).map(uploadedEntry)]);
+    response.json(inLibraryOrder([...official.listing.map((listing) => officialEntry(database, official, listing)), ...libraryGames(database, MAX_LIBRARY_GAMES).map(uploadedEntry)]));
   });
 
   const notFound = (response: Response) => {
     response.setHeader("Cache-Control", "no-store");
-    response.status(404).json({ error: "There's no such Game in the Library." });
+    response.status(404).json({ error: NO_SUCH_GAME });
   };
 
   router.get("/api/library/:id", (request, response) => {

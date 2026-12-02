@@ -17,6 +17,7 @@ import type { KeySecret } from "./generations/key-secret.js";
 import type { Model } from "./generations/model.js";
 import { Pipeline } from "./generations/pipeline.js";
 import { libraryRoutes } from "./library.js";
+import { voteRoutes } from "./votes.js";
 import type { Mail } from "./mail.js";
 import { playCounter } from "./plays.js";
 import type { Clock, EndedMatch } from "./rooms.js";
@@ -137,6 +138,7 @@ export function createSite(options: SiteOptions & SiteParts): Site {
   const games = gameRoutes({ database: options.database, clock: options.clock, playtest: options.playtest, official, signedIn: signIn.signedIn });
   app.use(games.router);
   app.use(libraryRoutes({ database: options.database, official }));
+  app.use(voteRoutes({ database: options.database, official, signedIn: signIn.signedIn }));
   const plays = playCounter({ database: options.database, clock: options.clock, official });
   // The AI maker is on only with a model, a key secret and the Playtest (shared with Uploads):
   // without any of them, a release runs as before, the maker's pages say it isn't available, and its
