@@ -78,7 +78,9 @@ test("published, a stranger Hosts it; a newer Version published mid-Match doesn'
   await versionLine(page, 1).getByRole("button", { name: "Publish" }).click();
   await expect(versionLine(page, 1)).toContainText("Published");
 
-  // A Host in another browser, signed out, sees it after the Official games, with its Creator's name.
+  // A Host in another browser, signed out, sees it in the list with its Creator's name. The list is in
+  // the Library's order (Votes, then plays, then title), where an Official game is ranked like any
+  // other, so this Game is not kept below them: only the three Official games never say "Uploaded".
   const hosts = await another("host");
   await hosts.clearCookies();
   const { screen, code } = await screenAt(hosts, "/screen");
@@ -87,7 +89,9 @@ test("published, a stranger Hosts it; a newer Version published mid-Match doesn'
   await expect(theirs).toContainText("Best Word");
   await expect(theirs).toContainText("Uploaded");
   await expect(games.nth(0)).toContainText("Allotments");
-  for (const at of [0, 1, 2]) await expect(games.nth(at)).not.toContainText("Uploaded");
+  const official = games.filter({ hasText: "made by BoilerGames" });
+  await expect(official).toHaveCount(3);
+  await expect(official.filter({ hasText: "Uploaded" })).toHaveCount(0);
   const phones = await threePhones(another, code);
   await startGame(screen, "Best Word");
   await expect(screen.getByText("Write your best word", { exact: true })).toBeVisible();
