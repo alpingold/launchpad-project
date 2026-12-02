@@ -1,102 +1,353 @@
-/* The site's own pages: bare on purpose. The site's design comes later; only a Game's View is styled, by its Look. */
-/* Every colour of the site's own pages, and every size used in more than one rule, has its name
-   here: a restyle changes these, and the rules below follow. A Game's View is not styled from here:
-   it has its Game's own Look (kit.css and its --kit- variables). */
-:root {
-  --site-ground: #f4f4f1; /* behind every page */
-  --site-ink: #000;
-  --site-quiet-ink: #4d4d4d;
-  --site-surface: #fff; /* cards, boxes to type in, the quiet button */
-  --site-accent: #1d3f91; /* buttons, links drawn as buttons, the edge of a box to type in */
-  --site-on-accent: var(--site-surface);
-  --site-notice: #fff3cd;
-  --site-danger: #b3261e;
-  --site-line: #ccc;
-  --site-foot-line: #d0d0cb;
-  --site-card-edge: rgba(0, 0, 0, 0.15);
-  /* The Host's bar under a Match. */
-  --site-bar: var(--site-ink);
-  --site-on-bar: var(--site-surface);
-  /* What changed between two Versions. */
-  --site-added: #dff3e4;
-  --site-on-added: #0b4d1e;
-  --site-removed: #fbe3e1;
-  --site-on-removed: #7a1610;
-  --site-diff-quiet: #555;
+/* The site's own pages, in the direction the owner picked, "Spike Tape": a near-black stage floor,
+   chalk for words, and one yellow tape for the single thing a page most needs you to see. Hazard
+   tape (the yellow striped with ink) marks anything that stopped or failed.
 
-  /* Spaces: gaps, padding and margins all come from these six. */
+   Every colour of the site's own pages, every typeface, and every size used in more than one rule,
+   has its name here: a restyle changes these, and the rules below follow. A Game's View is not
+   styled from here: it has its Game's own Look (kit.css and its --kit- variables). */
+:root {
+  --site-ground: #0f0e0c; /* the stage: behind every page */
+  --site-ink: #f3eee2; /* chalk: words */
+  --site-quiet-ink: #a39c8d; /* dust: quiet words */
+  --site-surface: #1b1916; /* the board: cards, rows, a notice */
+  --site-accent: #ffd21f; /* spike tape: the one thing to do */
+  --site-on-accent: #14120f; /* ink: words on tape, and on any Seat's colour */
+  --site-line: #34302a; /* a seam: lines, and the edge of a box to type in */
+  --site-faint: #7d766a; /* a thing that can't be pressed yet */
+  --site-faint-line: #57514a;
+  --site-band-ink: #8f887a; /* the small words in the band at the top of a phone */
+  --site-chosen: #2a2720; /* the row of the Game the Host picked */
+  --site-away: #4a463f; /* the strip of a Player who is away */
+  --site-on-away: #c9c2b3;
+  --site-strip-shade: rgba(20, 18, 15, 0.16); /* the round button on a strip */
+  --site-floor-line: rgba(255, 255, 255, 0.028); /* the floorboards' joins */
+  --site-notice: var(--site-surface);
+  --site-danger: var(--site-accent);
+  --site-foot-line: var(--site-line);
+  --site-card-edge: rgba(255, 255, 255, 0.15);
+  /* The site's band over a Match. */
+  --site-bar: var(--site-ground);
+  --site-on-bar: var(--site-quiet-ink);
+  /* What changed between two Versions. */
+  --site-added: #2f2a14;
+  --site-on-added: var(--site-accent);
+  --site-removed: #2a2420;
+  --site-on-removed: var(--site-quiet-ink);
+  --site-diff-quiet: var(--site-faint);
+
+  /* A colour for each Seat, by its number (seat-colour.ts). Shown only where the site itself shows
+     a Player; a Game never sees them. All sixteen carry the same dark ink. */
+  --site-seat-1: var(--site-accent);
+  --site-seat-2: #ff5d93;
+  --site-seat-3: #49e08c;
+  --site-seat-4: #5cb6ff;
+  --site-seat-5: #ff8a2b;
+  --site-seat-6: var(--site-ink);
+  --site-seat-7: #b89cff;
+  --site-seat-8: #2fd6cf;
+  --site-seat-9: #ff6a55;
+  --site-seat-10: #c3e63c;
+  --site-seat-11: #a8dcff;
+  --site-seat-12: #e884f0;
+  --site-seat-13: #ffb88a;
+  --site-seat-14: #a5f0c5;
+  --site-seat-15: #d9a441;
+  --site-seat-16: #ffb3c7;
+
+  /* The three typefaces. The mockups name Big Shoulders Display, Instrument Sans and Permanent
+     Marker, loaded from Google. The site calls no outside service for a font, and of its own six
+     (kit/fonts.css) a page loads only the one its Game's Look uses (SPEC), so the site's own pages
+     can't borrow those either. Until the owner decides whether the site should serve these three
+     itself, each name is followed by fonts a device already has: adding the three files and their
+     @font-face rules would switch them on with no other change. */
+  --site-display: "Big Shoulders Display", Impact, Haettenschweiler, "Arial Narrow Bold", "Arial Narrow", "Roboto Condensed", "Liberation Sans Narrow", sans-serif; /* read from across the room */
+  --site-body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --site-hand: "Permanent Marker", "Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Sans MS", cursive; /* only ever a Player's name */
+
+  /* Shapes. */
+  --site-torn: polygon(0 0, 100% 0, calc(100% - 4px) 22%, 100% 48%, calc(100% - 5px) 76%, 100% 100%, 0 100%, 4px 78%, 0 52%, 5px 24%); /* a strip of tape, torn at both ends */
+  --site-hazard: repeating-linear-gradient(-45deg, var(--site-accent) 0 12px, var(--site-on-accent) 12px 24px);
+  --site-floor: repeating-linear-gradient(90deg, transparent 0 174px, var(--site-floor-line) 174px 175px);
+  --site-hazard-band: 10px;
+
+  /* Spaces: gaps, padding and margins come from these. */
   --site-space-1: 4px;
   --site-space-2: 6px;
   --site-space-3: 8px;
   --site-space-4: 12px;
   --site-space-5: 16px;
   --site-space-6: 24px;
+  --site-space-7: 32px;
+  --site-space-8: 44px;
   --site-page: 720px; /* a page's width */
+  --site-page-wide: 1184px; /* the home page's */
   --site-page-pad: var(--site-space-5);
   --site-page-gap: var(--site-space-4);
+  --site-narrow: 700px; /* written out again in the @media lines below: CSS can't read a variable there */
 
-  --site-radius-small: 6px;
-  --site-radius: 8px;
-  --site-radius-card: 10px;
+  --site-radius-small: 2px;
+  --site-radius: 3px;
+  --site-radius-card: 3px;
+  --site-radius-area: 6px; /* the Game's area on a phone */
   --site-hairline: 1px;
+  --site-thin: 1.5px;
+  --site-thick: 2px;
   --site-mark: 6px; /* the stripe down the side of a Version that failed */
-  --site-edge: 2px solid var(--site-accent); /* round the quiet button and every box to type in */
+  --site-edge: var(--site-thick) solid var(--site-line); /* round every box to type in */
   --site-field-pad: 10px;
+  --site-press: 56px; /* the least height of anything to press */
 
+  --site-corner: 5px; /* the spike marks at a door's corners */
+  --site-door-pad: 26px;
+  --site-area-side: 20px;
+  --site-narrow-pad: 18px;
+  --site-band-edge: 7px;
+  --site-code-cell: 84px; /* one square of the Room Code's box */
+
+  /* Sizes of type. */
+  --site-wordmark: 30px;
+  --site-pitch: clamp(30px, 5.4vw, 64px);
+  --site-heading-4: 26px;
+  --site-heading-phone: 46px;
+  --site-code-letter: 60px;
+  --site-letters-1: 0.02em; /* how far apart capitals are set, tightest first */
+  --site-letters-2: 0.03em;
+  --site-letters-3: 0.04em;
+  --site-letters-4: 0.06em;
+  --site-letters-5: 0.08em;
+  --site-letters-label: 0.14em;
+  --site-heading-1: clamp(40px, 9vw, 60px);
+  --site-heading-2: 34px;
+  --site-heading-3: 24px;
+  --site-button-text: 22px;
+  --site-button-text-small: 17px;
+  --site-button-text-big: 28px;
+  --site-label-text: 13px;
   --site-small: 0.9em;
+  --site-small-text: 14.5px;
+  --site-text: 16px;
   --site-field-text: 1.2em;
   --site-code-font: 0.85em ui-monospace, monospace;
-  --site-code-letters: clamp(64px, 14vw, 180px); /* the Room Code on the Screen */
+
+  /* The Screen's Lobby is drawn for a display seen from across a room, so its sizes are not in
+     pixels but in this unit: one pixel of the mockup (1136 wide), grown or shrunk so the whole Lobby
+     fits the window's width and height. On a 1080p display everything is about 1.6 times the mockup. */
+  --site-u: clamp(0.5px, min(100vw / 1136, 100vh / 664), 3px);
 }
 
 html, body, #root { height: 100%; margin: 0; }
-body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--site-ground); color: var(--site-ink); }
+body { font-family: var(--site-body); background: var(--site-ground) var(--site-floor); color: var(--site-ink); }
+/* The site's own words, wherever they are. Not set on the body, so nothing here reaches into a
+   Game's View: its line height and its bold are its Look's business (kit.css).
+   font-synthesis: a typeface with one weight (Impact, most hand fonts) must not be given a faked bold. */
+.page, .play-top, .play-area, .screen-match-bar { line-height: 1.45; font-synthesis: none; }
+a { color: inherit; text-underline-offset: 3px; }
 
 .page { max-width: var(--site-page); margin: 0 auto; padding: var(--site-page-pad); display: flex; flex-direction: column; gap: var(--site-page-gap); }
-.page h1 { margin: 0; }
-.page h2 { margin: 0 0 var(--site-space-2); font-size: 1.1em; }
-.page-notice { background: var(--site-notice); border-radius: var(--site-radius); padding: var(--site-space-3) var(--site-space-4); margin: 0; }
+.page h1 { margin: 0; font: 900 var(--site-heading-1) / 0.94 var(--site-display); text-transform: uppercase; letter-spacing: 0.005em; overflow-wrap: anywhere; }
+.page h2 { margin: 0 0 var(--site-space-2); font: 800 var(--site-heading-3) / 1 var(--site-display); text-transform: uppercase; letter-spacing: var(--site-letters-2); }
+/* A small label over something: "Room Code", "Players". */
+.page .site-label, .site-label { margin: 0; font: 600 var(--site-label-text) / 1 var(--site-body); letter-spacing: var(--site-letters-label); text-transform: uppercase; color: var(--site-quiet-ink); }
+/* A notice: a board with hazard tape along its top. One that only reports (role="status") has a plain seam. */
+.page-notice { background: var(--site-notice); border-radius: var(--site-radius); padding: calc(var(--site-space-4) + var(--site-hazard-band)) var(--site-space-5) var(--site-space-4); margin: 0; position: relative; overflow: hidden; }
+.page-notice::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: var(--site-hazard-band); background: var(--site-hazard); }
+.page-notice[role="status"]::before { background: var(--site-line); }
+/* Buttons: on tape, the one thing to do; quiet, another thing; dashed, not yet. */
 .page-button {
-  font: inherit; font-weight: 700; text-decoration: none; text-align: center;
-  color: var(--site-on-accent); background: var(--site-accent); border: none; border-radius: var(--site-radius);
-  padding: var(--site-space-4) var(--site-space-5); min-height: 48px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  font: 800 var(--site-button-text) / 1 var(--site-display); letter-spacing: var(--site-letters-4); text-transform: uppercase; text-decoration: none; text-align: center;
+  color: var(--site-on-accent); background: var(--site-accent); border: var(--site-thick) solid var(--site-accent); border-radius: var(--site-radius);
+  padding: var(--site-space-4) var(--site-space-6); min-height: var(--site-press); cursor: pointer;
 }
-.page-button:disabled { opacity: 0.45; cursor: default; }
-.page-button-quiet { background: var(--site-surface); color: var(--site-accent); border: var(--site-edge); }
-.page-button-small { min-height: 32px; padding: var(--site-space-1) var(--site-space-4); }
+.page-button-quiet { background: transparent; color: var(--site-ink); border-color: var(--site-ink); }
+.page-button:disabled { background: transparent; color: var(--site-faint); border: var(--site-thick) dashed var(--site-faint-line); cursor: default; }
+.page-button-small { font-size: var(--site-button-text-small); min-height: 32px; padding: var(--site-space-1) var(--site-space-4); }
+.page-button-big { font-size: var(--site-button-text-big); padding: var(--site-space-5) var(--site-space-6); }
 .page-quiet { margin: 0; color: var(--site-quiet-ink); font-size: var(--site-small); }
-.page-link { font: inherit; background: none; border: none; color: var(--site-accent); text-decoration: underline; cursor: pointer; }
+.page-link { font: inherit; background: none; border: none; color: var(--site-ink); text-decoration: underline; text-underline-offset: inherit; cursor: pointer; }
+.page-actions { display: flex; flex-wrap: wrap; gap: var(--site-space-6); align-items: center; }
 
-.home-choices { display: flex; flex-direction: column; gap: var(--site-space-4); }
+/* Two wordings of one thing, for a wide window and a narrow one (a phone): the page holds both. */
+.site-narrow-only { display: none; }
+/* (The narrow window's rules are all in the one @media block at the end of this file.) */
 
-.account-line { margin: 0; min-height: 1.5em; text-align: right; }
+/* The top of a page (site-parts.tsx): the site's name, the Library, who is signed in. */
+.site-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--site-space-3) var(--site-space-5); }
+.site-wordmark { font: 900 var(--site-wordmark) / 1 var(--site-display); text-transform: uppercase; letter-spacing: var(--site-letters-1); text-decoration: none; }
+.site-wordmark b { font-weight: inherit; color: var(--site-accent); }
+.site-nav-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--site-space-1) var(--site-space-3); }
+.site-nav-links a, .site-nav-links .page-link { font-size: var(--site-text); line-height: 1; text-decoration: none; padding: var(--site-space-4) var(--site-space-3); border-radius: var(--site-radius); display: inline-block; }
+.site-nav-library::before { content: ""; display: inline-block; width: 9px; aspect-ratio: 1; margin-right: var(--site-space-3); background: var(--site-accent); transform: rotate(45deg); }
+.site-nav-links .site-nav-box { border: var(--site-thin) solid var(--site-line); padding-inline: var(--site-space-5); }
+.account-line { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--site-space-1) var(--site-space-3); }
+
+/* A Player's name, on a strip of tape in their Seat's colour (site-parts.tsx, NameStrip). */
+.seat-strip { display: inline-block; box-sizing: border-box; max-width: 100%; font-family: var(--site-hand); font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--site-on-accent); background: var(--seat, var(--site-accent)); clip-path: var(--site-torn); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+
+/* How a Game was made: filled for the site's own, outlined for an AI's, dashed for an upload. */
+.site-by { display: inline-block; box-sizing: border-box; font: 600 var(--site-label-text) / 1 var(--site-body); letter-spacing: var(--site-letters-4); text-transform: uppercase; white-space: nowrap; text-align: center; padding: var(--site-space-2) var(--site-space-3) 5px; border-radius: var(--site-radius-small); border: var(--site-thick) solid var(--site-ink); color: var(--site-ink); }
+.site-by[data-made-by="Official"] { background: var(--site-ink); color: var(--site-on-accent); }
+.site-by[data-made-by="Uploaded"] { border-style: dashed; border-color: var(--site-quiet-ink); }
+.site-madeby { font-size: var(--site-small-text); color: var(--site-quiet-ink); }
+.site-madeby b { font-weight: 400; color: var(--site-ink); }
+
+/* The Room Code's box (site-parts.tsx, CodeField): four squares, with the real text box unseen over them. */
+.code-field { position: relative; display: flex; gap: var(--site-space-3); }
+.code-cell { flex: 1; height: var(--site-code-cell); display: grid; place-items: center; box-sizing: border-box; font: 900 var(--site-code-letter) / 1 var(--site-display); background: var(--site-ground); border: var(--site-thick) solid var(--site-line); border-radius: var(--site-radius); }
+.code-cell[data-state="filled"] { border-color: var(--site-accent); }
+.code-field:focus-within .code-cell[data-state="next"] { border-color: var(--site-ink); box-shadow: inset 0 -5px 0 var(--site-ink); }
+.code-field:focus-within .code-cell[data-state="filled"]:last-of-type { box-shadow: inset 0 -5px 0 var(--site-accent); }
+/* 16px or more: a smaller box makes an iPhone zoom the page in when it is tapped. */
+.code-field input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; font-size: var(--site-text); }
+
+/* The home page: two doors, then a shelf of Games. */
+.page.page-home { max-width: var(--site-page-wide); padding: var(--site-space-6) var(--site-space-8); gap: 0; }
+.page-home .page-notice { margin-top: var(--site-space-5); }
+.page .home-pitch { margin-top: 42px; max-width: 960px; font-size: var(--site-pitch); }
+.home-pitch em { font-style: normal; color: var(--site-accent); }
+.home-doors { display: grid; grid-template-columns: 1.25fr 1fr; gap: var(--site-button-text); margin-top: var(--site-space-7); }
+.home-door { position: relative; box-sizing: border-box; min-height: 270px; padding: var(--site-door-pad) var(--site-button-text-big); display: flex; flex-direction: column; justify-content: space-between; gap: var(--site-space-6); border-radius: var(--site-radius); }
+/* The spike marks at two corners of a door: where a stagehand tapes the floor. */
+.home-door::before, .home-door::after { content: ""; position: absolute; width: var(--site-space-6); aspect-ratio: 1; border: 0 solid var(--site-ink); }
+.home-door::before { top: -9px; left: -9px; border-top-width: var(--site-corner); border-left-width: var(--site-corner); }
+.home-door::after { bottom: -9px; right: -9px; border-bottom-width: var(--site-corner); border-right-width: var(--site-corner); }
+.home-door-who { margin: 0; font: 600 var(--site-label-text) / 1 var(--site-body); letter-spacing: var(--site-letters-label); text-transform: uppercase; }
+.page .home-door h2 { margin: var(--site-field-pad) 0 0; font-size: var(--site-space-8); line-height: 0.95; letter-spacing: 0; }
+.home-door p { margin: var(--site-space-3) 0 0; max-width: 400px; }
+.home-door-host { background: var(--site-accent); color: var(--site-on-accent); }
+.home-door-go { align-self: flex-start; font: 800 var(--site-heading-4) / 1 var(--site-display); letter-spacing: 0.05em; text-transform: uppercase; text-decoration: none; background: var(--site-on-accent); color: var(--site-accent); padding: var(--site-space-5) var(--site-space-6); border-radius: var(--site-radius); }
+.home-door-join { background: var(--site-surface); border: var(--site-thin) solid var(--site-line); }
+.home-door-join::before, .home-door-join::after { opacity: 0.55; }
+.home-door-join .home-door-who, .home-door-join p { color: var(--site-quiet-ink); }
+.home-join { display: flex; align-items: stretch; gap: var(--site-space-3); }
+.home-join .code-cell { flex: none; width: 54px; height: 66px; font-size: var(--site-heading-phone); }
+.home-join .page-button { flex: 1; }
+.home-shelf { margin-top: var(--site-space-8); }
+.home-shelf-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--site-space-3) var(--site-space-6); margin-bottom: var(--site-space-5); }
+.page .home-shelf-head h2 { margin: 0; font-size: var(--site-heading-2); letter-spacing: var(--site-letters-1); }
+.home-shelf-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--site-space-5); }
+/* A Game's title and its Creator's name are a stranger's text: long words break, never widen the page. */
+.home-card { min-width: 0; overflow-wrap: anywhere; background: var(--site-surface); border-radius: var(--site-radius); border-top: var(--site-mark) solid var(--site-line); padding: var(--site-space-5); display: flex; flex-direction: column; align-items: flex-start; gap: var(--site-field-pad); }
+.home-card-title { font: 800 var(--site-button-text-big) / 1 var(--site-display); text-transform: uppercase; letter-spacing: var(--site-letters-1); text-decoration: none; }
+.home-card-facts { font-size: var(--site-small-text); color: var(--site-quiet-ink); }
+
 .page-form { display: flex; flex-direction: column; gap: var(--site-space-4); }
 .page-form p { margin: 0; }
 .page-form label { display: flex; flex-direction: column; gap: var(--site-space-1); font-weight: 600; }
-.page-form input { font: inherit; font-size: var(--site-field-text); padding: var(--site-field-pad); border: var(--site-edge); border-radius: var(--site-radius); }
+.page-form input { font: inherit; font-size: var(--site-field-text); padding: var(--site-field-pad); border: var(--site-edge); border-radius: var(--site-radius); background: var(--site-ground); color: var(--site-ink); }
 
-.screen-lobby { max-width: 1100px; }
-.screen-code { text-align: center; }
+/* The Screen's Lobby: the Room Code and the Players on the left, the Games on the right. Its sizes
+   are in the Lobby's own unit (--site-u, above), so it fills a TV as it fills a laptop. */
+.page.screen-lobby { max-width: none; min-height: 100%; box-sizing: border-box; padding: calc(26 * var(--site-u)) calc(30 * var(--site-u)) calc(12 * var(--site-u)) calc(34 * var(--site-u)); gap: calc(10 * var(--site-u)); font-size: calc(16 * var(--site-u)); }
+.screen-lobby-sides { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) calc(420 * var(--site-u)); gap: calc(28 * var(--site-u)); }
+.screen-side { display: flex; flex-direction: column; min-width: 0; }
+/* The Games' side is never taller than the window: a long list scrolls inside itself. */
+.screen-side-games { max-height: calc(100vh - 64 * var(--site-u)); }
+.screen-lobby .site-label { font-size: calc(19 * var(--site-u)); letter-spacing: 0.16em; }
+.screen-lobby .page-notice { margin-top: calc(12 * var(--site-u)); }
 .screen-code p { margin: 0; }
-.screen-code-letters { font-size: var(--site-code-letters); font-weight: 800; letter-spacing: 0.15em; }
-.screen-seats, .screen-games { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--site-space-3); }
-.screen-seats li { background: var(--site-surface); border-radius: var(--site-radius); padding: var(--site-space-2) var(--site-space-4); display: flex; gap: var(--site-space-3); align-items: baseline; }
-.screen-seats li[data-connected="false"] { opacity: 0.6; }
-.screen-games li { display: flex; flex-direction: column; gap: var(--site-space-1); }
-.screen-result { background: var(--site-surface); border-radius: var(--site-radius); padding: var(--site-space-4); }
-.screen-result ol { margin: 0; }
+.screen-code .screen-code-letters { font: 900 calc(176 * var(--site-u)) / 1 var(--site-display); letter-spacing: var(--site-letters-3); color: var(--site-accent); margin: calc(6 * var(--site-u)) 0 0 calc(-5 * var(--site-u)); padding-bottom: calc(6 * var(--site-u)); }
+.screen-code .screen-howto { margin-top: calc(10 * var(--site-u)); font-size: calc(22 * var(--site-u)); line-height: 2; color: var(--site-quiet-ink); }
+.screen-howto b { font: 800 calc(40 * var(--site-u)) / 1 var(--site-display); letter-spacing: var(--site-letters-2); color: var(--site-ink); margin-left: calc(8 * var(--site-u)); }
+.screen-players { flex: 1; display: flex; flex-direction: column; }
+.screen-seat-head { display: flex; align-items: baseline; justify-content: space-between; margin: calc(26 * var(--site-u)) 0 calc(12 * var(--site-u)); padding-top: calc(16 * var(--site-u)); border-top: var(--site-thick) solid var(--site-line); }
+.screen-count { margin: 0; font: 800 calc(30 * var(--site-u)) / 1 var(--site-display); letter-spacing: var(--site-letters-3); }
+.screen-count i { font-style: normal; color: var(--site-quiet-ink); }
+.screen-seats { list-style: none; margin: 0; padding: 0; flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(11 * var(--site-u)) calc(12 * var(--site-u)); align-content: space-between; }
+.screen-seats li { height: calc(50 * var(--site-u)); position: relative; min-width: 0; box-sizing: border-box; }
+.screen-seat .seat-strip { display: block; height: 100%; padding: 0 calc(40 * var(--site-u)) 0 calc(12 * var(--site-u)); font-size: calc(23 * var(--site-u)); line-height: calc(50 * var(--site-u)); }
+.screen-seat:nth-child(odd) .seat-strip { transform: rotate(-0.9deg); }
+.screen-seat:nth-child(3n) .seat-strip { transform: rotate(0.8deg); }
+.screen-seat-remove { position: absolute; right: calc(7 * var(--site-u)); top: calc(11 * var(--site-u)); width: calc(28 * var(--site-u)); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: var(--site-strip-shade); display: grid; place-items: center; cursor: pointer; }
+.screen-seat-remove svg { width: 46%; stroke: var(--site-on-accent); stroke-width: 3; stroke-linecap: round; }
+/* A Player who is away: their strip goes grey and says so, until their phone is back. */
+.screen-seat[data-connected="false"] .seat-strip { background: var(--site-away); color: var(--site-on-away); text-decoration: line-through; }
+.screen-seat[data-connected="false"] .screen-seat-remove svg { stroke: var(--site-on-away); }
+.screen-seat small { position: absolute; right: calc(30 * var(--site-u)); top: calc(-9 * var(--site-u)); z-index: 2; font: 600 calc(14 * var(--site-u)) / 1 var(--site-body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--site-on-accent); background: var(--site-ink); padding: calc(4 * var(--site-u)) calc(7 * var(--site-u)) calc(3 * var(--site-u)); border-radius: var(--site-radius-small); }
+.screen-seat-empty { border: var(--site-thick) dashed var(--site-line); border-radius: var(--site-radius-small); }
+.screen-pick { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.screen-games { list-style: none; margin: calc(14 * var(--site-u)) 0 0; padding: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: calc(7 * var(--site-u)); }
+.screen-game { width: 100%; box-sizing: border-box; min-height: calc(64 * var(--site-u)); padding: calc(6 * var(--site-u)) calc(14 * var(--site-u)); display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: calc(12 * var(--site-u)); font: inherit; text-align: left; color: var(--site-ink); background: var(--site-surface); border: 0; border-left: calc(8 * var(--site-u)) solid transparent; border-radius: var(--site-radius); cursor: pointer; }
+.screen-game-words { display: flex; flex-direction: column; min-width: 0; }
+.screen-game-title { font: 800 calc(27 * var(--site-u)) / 1 var(--site-display); letter-spacing: var(--site-letters-1); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.screen-game-maker { font-size: calc(14.5 * var(--site-u)); line-height: 1; color: var(--site-quiet-ink); margin-top: calc(5 * var(--site-u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.screen-game-players { font: 800 calc(27 * var(--site-u)) / 1 var(--site-display); letter-spacing: var(--site-letters-2); color: var(--site-quiet-ink); }
+.screen-game .site-by { min-width: calc(88 * var(--site-u)); font-size: calc(14 * var(--site-u)); padding: calc(5 * var(--site-u)) calc(7 * var(--site-u)) calc(4 * var(--site-u)); }
+.screen-games li[data-chosen="true"] .screen-game { background: var(--site-chosen); border-left-color: var(--site-accent); }
+.screen-games li[data-chosen="true"] .screen-game-title { color: var(--site-accent); }
+.screen-games li[data-chosen="true"] .screen-game-players { color: var(--site-ink); }
+.screen-chosen { margin-top: calc(14 * var(--site-u)); padding-top: calc(14 * var(--site-u)); border-top: var(--site-thick) solid var(--site-line); }
+.screen-chosen-row { display: flex; align-items: flex-end; justify-content: space-between; gap: calc(16 * var(--site-u)); margin-top: calc(8 * var(--site-u)); }
+.screen-chosen-row > div { min-width: 0; }
+.screen-chosen-name { margin: 0; font: 900 calc(42 * var(--site-u)) / 0.95 var(--site-display); text-transform: uppercase; overflow-wrap: anywhere; }
+.screen-need { margin: calc(8 * var(--site-u)) 0 0; font-size: calc(20 * var(--site-u)); line-height: 1.25; }
+.screen-need b { color: var(--site-accent); font-weight: 600; }
+.screen-start { flex: none; font: 900 calc(40 * var(--site-u)) / 1 var(--site-display); letter-spacing: var(--site-letters-5); text-transform: uppercase; padding: calc(18 * var(--site-u)) calc(30 * var(--site-u)) calc(16 * var(--site-u)); border-radius: var(--site-radius); color: var(--site-on-accent); background: var(--site-accent); border: calc(3 * var(--site-u)) solid var(--site-accent); cursor: pointer; }
+.screen-start:disabled { color: var(--site-faint); background: transparent; border-style: dashed; border-color: var(--site-faint-line); cursor: default; }
+/* After a Match: the Room Code steps back to one line, and the result takes its place. */
+.screen-lobby-sides[data-result="true"] .screen-code { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 calc(16 * var(--site-u)); white-space: nowrap; }
+.screen-lobby-sides[data-result="true"] .screen-code-letters { font-size: calc(64 * var(--site-u)); margin: 0; padding: 0; }
+.screen-lobby-sides[data-result="true"] .screen-howto { margin: 0; line-height: 1; }
+.screen-lobby-sides[data-result="true"] .screen-howto b { font-size: calc(26 * var(--site-u)); }
+.screen-lobby-sides[data-result="true"] .screen-seats { flex: none; }
+.screen-lobby-sides[data-result="true"] .screen-seat-empty { display: none; }
+.screen-result { margin-top: calc(14 * var(--site-u)); padding-top: calc(16 * var(--site-u)); border-top: var(--site-thick) solid var(--site-line); }
+.screen-result p.site-label { margin: calc(22 * var(--site-u)) 0 calc(10 * var(--site-u)); }
+.screen-won { margin: calc(12 * var(--site-u)) 0 0; font: 900 calc(104 * var(--site-u)) / 0.88 var(--site-display); text-transform: uppercase; display: flex; flex-wrap: wrap; align-items: center; gap: calc(12 * var(--site-u)) calc(22 * var(--site-u)); }
+.screen-won .seat-strip { font-size: calc(64 * var(--site-u)); line-height: 1.1; padding: calc(8 * var(--site-u)) calc(30 * var(--site-u)) calc(4 * var(--site-u)) calc(24 * var(--site-u)); transform: rotate(-1.4deg); }
+.screen-scores { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: calc(9 * var(--site-u)) calc(26 * var(--site-u)); }
+.screen-scores li { display: flex; align-items: center; gap: calc(14 * var(--site-u)); height: calc(46 * var(--site-u)); min-width: 0; }
+.screen-place { font: 800 calc(26 * var(--site-u)) / 1 var(--site-display); color: var(--site-quiet-ink); min-width: calc(22 * var(--site-u)); }
+.screen-scores .seat-strip { flex: 1; min-width: 0; height: 100%; font-size: calc(22 * var(--site-u)); line-height: calc(46 * var(--site-u)); padding: 0 calc(16 * var(--site-u)) 0 calc(12 * var(--site-u)); }
+.screen-points { font: 900 calc(38 * var(--site-u)) / 1 var(--site-display); min-width: calc(74 * var(--site-u)); text-align: right; }
+.screen-lobby .site-foot { color: var(--site-quiet-ink); font-size: calc(13.5 * var(--site-u)); }
 
-/* The Match fills the window: the stage above, the Host's bar below; nothing scrolls. */
+/* The Screen with nothing to show but why: the Room is gone, or couldn't be opened. Hazard tape along the top. */
+.page.screen-stopped { min-height: 100%; box-sizing: border-box; justify-content: center; gap: var(--site-space-5); }
+.page.screen-stopped::before { content: ""; position: fixed; left: 0; right: 0; top: 0; height: var(--site-space-4); background: var(--site-hazard); }
+
+/* The Match fills the window: the site's one thin band above, the Game's stage below; nothing scrolls. */
 .screen-match { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
 .screen-stage-space { flex: 1; position: relative; overflow: hidden; min-height: 0; }
 .screen-stage { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
-.screen-match-bar { display: flex; gap: var(--site-space-5); align-items: center; justify-content: flex-end; padding: var(--site-space-2) var(--site-space-4); background: var(--site-bar); color: var(--site-on-bar); }
+.screen-match-bar { display: flex; flex-wrap: wrap; gap: var(--site-space-1) var(--site-space-5); align-items: center; min-height: 40px; padding: var(--site-space-1) var(--site-space-4); background: var(--site-bar); color: var(--site-on-bar); font-size: var(--site-label-text); }
+.screen-match-bar strong { font: 900 var(--site-button-text) / 1 var(--site-display); letter-spacing: var(--site-letters-4); color: var(--site-accent); margin-left: var(--site-space-2); vertical-align: -2px; }
+.screen-match-bar-gap { flex: 1; }
 
-.play-match { min-height: 100%; display: flex; flex-direction: column; }
+/* A phone with a Seat: the site's band at the top (name, Room Code), then one area below it: the
+   site's own in the Lobby, the Game's during a Match. */
+.play-seat { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; padding: 0 var(--site-band-edge) var(--site-band-edge); background: var(--site-ground); }
+.play-top { flex: none; padding: var(--site-space-5) var(--site-label-text) 11px; }
+.play-who { display: flex; align-items: center; justify-content: space-between; gap: var(--site-space-4); }
+.play-who .seat-strip { font-size: 19px; line-height: 1.45; padding: var(--site-space-1) var(--site-space-5) var(--site-space-1) var(--site-label-text); transform: rotate(-1.2deg); }
+.play-room { flex: none; font: 600 12px / 1 var(--site-body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--site-band-ink); display: flex; align-items: center; gap: var(--site-space-3); }
+.play-room b { font: 900 var(--site-heading-3) / 1 var(--site-display); letter-spacing: var(--site-letters-5); color: var(--site-ink); }
+.play-safe { margin: var(--site-field-pad) 0 0; font-size: 11.5px; line-height: 1.35; color: var(--site-band-ink); }
+.play-area { flex: 1; display: flex; flex-direction: column; position: relative; overflow: hidden; background: var(--site-surface); border-radius: var(--site-radius-area); padding: var(--site-door-pad) var(--site-area-side); }
+.play-area .page-notice { background: var(--site-ground); margin-bottom: var(--site-space-5); }
+.page .play-area h1, .play-area h1 { margin: var(--site-button-text) 0 0; font: 900 var(--site-heading-phone) / 0.94 var(--site-display); text-transform: uppercase; overflow-wrap: anywhere; }
+.play-area .site-label + h1 { margin-top: var(--site-field-pad); }
+.play-big-strip { margin: 0; }
+.play-big-strip .seat-strip { font-size: var(--site-heading-2); line-height: 1.15; padding: var(--site-field-pad) var(--site-door-pad) var(--site-space-2) var(--site-area-side); transform: rotate(-1.5deg); }
+.play-words { margin: var(--site-space-4) 0 0; font-size: var(--site-button-text-small); color: var(--site-quiet-ink); }
+.play-spacer { flex: 1; min-height: var(--site-space-6); }
+.play-fact { margin: 0; padding: var(--site-label-text) 0; display: flex; justify-content: space-between; align-items: baseline; gap: var(--site-space-4); border-top: var(--site-thick) solid var(--site-line); font-size: 15px; color: var(--site-quiet-ink); }
+.play-fact b { font: 800 var(--site-heading-3) / 1 var(--site-display); letter-spacing: var(--site-letters-2); text-transform: uppercase; color: var(--site-ink); text-align: right; overflow-wrap: anywhere; }
+.play-lobby > .page-button { margin-top: var(--site-space-5); }
+/* Lost connection: the same area, under hazard tape. */
+.play-lost { padding-top: 36px; }
+.play-lost::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: var(--site-hazard-band); background: var(--site-hazard); }
+.play-lost p { margin: var(--site-space-4) 0 0; font-size: var(--site-button-text-small); color: var(--site-quiet-ink); }
+/* During a Match the area is the Game's: its View, in its own Look, fills it. */
+.play-match { flex: 1 0 auto; display: flex; flex-direction: column; border-radius: var(--site-radius-area); overflow: hidden; }
+.play-match[hidden] { display: none; }
 .play-match > .kit-view { flex: 1 0 auto; }
-.play-join { display: flex; flex-direction: column; gap: var(--site-space-4); }
-.play-join label { display: flex; flex-direction: column; gap: var(--site-space-1); font-weight: 600; }
-.play-join input { font: inherit; font-size: 1.3em; padding: var(--site-field-pad); border: var(--site-edge); border-radius: var(--site-radius); }
+.play-match > .page-notice { border-radius: 0; }
+/* Joining: the Room Code, and a name written the way it will appear on the Screen. */
+.page.play-form { max-width: 640px; gap: var(--site-space-6); }
+.play-join { display: flex; flex-direction: column; gap: var(--site-button-text); }
+.play-field { display: flex; flex-direction: column; gap: var(--site-space-3); }
+.play-name { box-sizing: border-box; width: 100%; min-height: 64px; padding: var(--site-field-pad) var(--site-space-5); font: 400 var(--site-heading-4) / 1 var(--site-hand); color: var(--site-ink); background: var(--site-ground); border: var(--site-thick) solid var(--site-ink); border-radius: var(--site-radius); }
 
 /* "Beside" (ScreenStage.tsx): a View's drawing or picture in a left column, everything else to its
    right, top to bottom in the Game's order. */
@@ -115,14 +366,14 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; ba
 .screen-remove { display: flex; flex-wrap: wrap; gap: var(--site-space-3); align-items: center; }
 
 /* The Creator's pages. */
-.page-form textarea { font: inherit; font-family: ui-monospace, "Cascadia Mono", Menlo, monospace; font-size: 0.95em; padding: var(--site-space-3); border: var(--site-edge); border-radius: var(--site-radius); }
+.page-form textarea { font: inherit; font-family: ui-monospace, "Cascadia Mono", Menlo, monospace; font-size: 0.95em; padding: var(--site-space-3); border: var(--site-edge); border-radius: var(--site-radius); background: var(--site-ground); color: var(--site-ink); }
 .my-games, .my-versions { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--site-space-3); }
 .my-games li { background: var(--site-surface); border-radius: var(--site-radius); padding: var(--site-space-3) var(--site-space-4); display: flex; flex-wrap: wrap; gap: var(--site-space-1) var(--site-space-5); }
 .my-games a { font-weight: 700; }
 .my-version { background: var(--site-surface); border-radius: var(--site-radius); padding: var(--site-space-3) var(--site-space-4); }
 .my-version p { margin: 0; }
 .my-version[data-state="failed"] { border-left: var(--site-mark) solid var(--site-danger); }
-.my-problems { margin: var(--site-space-2) 0 0; padding-left: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.my-problems { margin: var(--site-space-2) 0 0; padding-left: var(--site-space-6); white-space: pre-wrap; overflow-wrap: anywhere; }
 .my-version-actions { display: flex; flex-wrap: wrap; gap: var(--site-space-3); margin-top: var(--site-space-2) !important; }
 /* What changed between Versions: each added or removed line has a sign, a word and a colour. The
    lines keep their shape and scroll sideways inside the box, never the page. */
@@ -134,13 +385,12 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; ba
 .my-diff-line[data-kind="removed"] { background: var(--site-removed); color: var(--site-on-removed); }
 .my-diff-line[data-kind="unchanged"] { display: block; color: var(--site-diff-quiet); font-style: italic; }
 .my-diff-number { color: var(--site-diff-quiet); text-align: right; padding-right: var(--site-space-3); }
-.screen-uploaded { font-style: italic; }
 
 /* The Library. A Game's title, description and Creator are a stranger's text: long words break
    rather than push the page wider than a phone. */
 .library-controls { display: flex; flex-wrap: wrap; gap: var(--site-space-4); }
 .library-controls label { display: flex; flex-direction: column; gap: var(--site-space-1); font-weight: 600; flex: 1 1 180px; }
-.library-controls input, .library-controls select { font: inherit; padding: var(--site-space-3); border: var(--site-edge); border-radius: var(--site-radius); background: var(--site-surface); min-width: 0; }
+.library-controls input, .library-controls select { font: inherit; padding: var(--site-space-3); border: var(--site-edge); border-radius: var(--site-radius); background: var(--site-surface); color: var(--site-ink); min-width: 0; }
 .library-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: var(--site-space-4); }
 /* A card is drawn in its Game's own Look: its background and text colours, the pair the Playtest checked. */
 .library-card { background: var(--kit-background); color: var(--kit-text); border-radius: var(--site-radius-card); padding: var(--site-space-4); min-width: 0; overflow-wrap: anywhere; border: var(--site-hairline) solid var(--site-card-edge); }
@@ -158,7 +408,7 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; ba
 /* /make: the prompt box and the SDK's types keep their lines; they scroll inside themselves at phone width. */
 .make-prompt { display: flex; flex-direction: column; gap: var(--site-space-3); }
 .make-prompt p { margin: 0; }
-.make-prompt textarea { font: var(--site-code-font); padding: var(--site-space-3); border: var(--site-edge); border-radius: var(--site-radius); width: 100%; box-sizing: border-box; }
+.make-prompt textarea { font: var(--site-code-font); padding: var(--site-space-3); border: var(--site-edge); border-radius: var(--site-radius); width: 100%; box-sizing: border-box; background: var(--site-ground); color: var(--site-ink); }
 .make-types { font-size: 0.8em; background: var(--site-surface); padding: var(--site-space-4); border-radius: var(--site-radius); overflow-x: auto; max-width: 100%; box-sizing: border-box; }
 .make li { overflow-wrap: anywhere; }
 
@@ -167,12 +417,14 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; ba
 .site-foot {
   margin: calc(var(--site-space-6) + var(--site-page-pad) - var(--site-page-gap)) calc(-1 * var(--site-page-pad)) calc(-1 * var(--site-page-pad));
   padding: var(--site-space-4) var(--site-page-pad) var(--site-space-6);
-  border-top: var(--site-hairline) solid var(--site-foot-line); font-size: var(--site-small);
+  border-top: var(--site-hairline) solid var(--site-foot-line); font-size: var(--site-small); color: var(--site-quiet-ink);
 }
 /* On a page with nothing else on it, there is no gap above the foot to take off. */
 .site-foot:first-child { margin-top: calc(var(--site-space-6) + var(--site-page-pad)); }
 /* A Room's pages (the Screen's Lobby, a phone) keep the foot close, inside the page's own width. */
 .site-foot.site-foot-close { margin: var(--site-space-4) 0 0; padding: var(--site-space-4) 0 0; }
+/* The home page's foot sits inside its wider padding. */
+.page-home .site-foot { margin: var(--site-space-8) 0 0; padding-inline: 0; }
 .privacy section p, .privacy li { overflow-wrap: anywhere; }
 .privacy section { display: flex; flex-direction: column; gap: var(--site-space-3); }
 .privacy section p { margin: 0; }
@@ -186,7 +438,7 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; ba
 .generation-where[data-state="failed"] { color: var(--site-danger); }
 .generation-idea { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .generation textarea, .page-form textarea.prose { font-family: inherit; font-size: 1em; }
-.generation select { font: inherit; padding: var(--site-space-3); border: var(--site-edge); border-radius: var(--site-radius); }
+.generation select { font: inherit; padding: var(--site-space-3); border: var(--site-edge); border-radius: var(--site-radius); background: var(--site-ground); color: var(--site-ink); }
 .generation .page-form input { min-width: 0; }
 .generation-players { display: flex; flex-wrap: wrap; gap: var(--site-space-4); }
 .generation-players label { flex: 1 1 8em; }
@@ -194,3 +446,34 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; ba
 .generation-steps { margin: 0; padding-left: var(--site-space-6); display: flex; flex-direction: column; gap: var(--site-space-2); }
 .generation-steps li { overflow-wrap: anywhere; }
 .my-ask { margin-top: var(--site-space-3); }
+
+/* A narrow window: a phone. Everything that changes there is in this one block. */
+@media (max-width: 700px) {
+  .site-wide-only { display: none; }
+  .site-narrow-only { display: revert; }
+  /* On a phone: joining first, and the Host's door is the quiet one. */
+  .page.page-home { padding: var(--site-space-5) var(--site-narrow-pad); }
+  .page .home-pitch { margin-top: var(--site-space-6); }
+  .home-doors { grid-template-columns: 1fr; gap: var(--site-space-5); margin-top: var(--site-space-6); }
+  .home-door { min-height: 0; padding: var(--site-narrow-pad); gap: var(--site-space-5); }
+  .home-door-join { order: -1; }
+  .page .home-door-join h2 { font-size: var(--site-heading-2); }
+  .home-join { flex-direction: column; }
+  .home-join .code-cell { flex: 1; width: auto; height: var(--site-code-cell); font-size: var(--site-code-letter); }
+  .home-join .page-button { flex: none; font-size: var(--site-button-text-big); }
+  .home-door-host { background: var(--site-surface); color: var(--site-ink); border: var(--site-thin) solid var(--site-line); }
+  .home-door-host::before, .home-door-host::after { content: none; }
+  .home-door-host .home-door-who, .home-door-host p { color: var(--site-quiet-ink); }
+  .page .home-door-host h2 { font-size: var(--site-heading-4); }
+  .home-door-go { background: transparent; color: var(--site-ink); border: var(--site-thick) solid var(--site-line); font-size: var(--site-button-text-small); padding: var(--site-field-pad) var(--site-space-5); }
+  .home-shelf-cards { grid-template-columns: 1fr; gap: var(--site-space-3); }
+  .home-card:nth-child(n + 4) { display: none; }
+  /* A Host who opened the Room on a phone anyway: one column, and a unit that suits a narrow window. */
+  .page.screen-lobby { --site-u: calc(100vw / 500); }
+  .screen-lobby-sides { grid-template-columns: minmax(0, 1fr); }
+  .screen-side-games { max-height: none; }
+  .screen-seats { grid-template-columns: repeat(2, minmax(0, 1fr)); flex: none; }
+  .screen-seat-empty:nth-child(n + 5) { display: none; }
+  .screen-games { overflow-y: visible; }
+  .screen-scores { grid-template-columns: 1fr; }
+}

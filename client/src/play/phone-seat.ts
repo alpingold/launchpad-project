@@ -69,6 +69,14 @@ export class PhoneSeat {
     this.#connection?.send({ type: "leave" });
   }
 
+  /**
+   * "Try now", on the lost-connection notice: opens a fresh socket at once, without waiting out the
+   * pause between tries (up to 8 seconds). The Seat is taken back by its token, as on any reconnect.
+   */
+  tryNow(): void {
+    if (this.#saved !== undefined) this.#connection?.restart();
+  }
+
   #connect(): void {
     this.#set({ phase: "joining", notice: null });
     if (this.#connection !== undefined) return this.#connection.restart();

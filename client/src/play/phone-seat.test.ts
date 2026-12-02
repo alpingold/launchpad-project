@@ -186,3 +186,25 @@ test("a browser without wake locks still plays the Match", async () => {
   phone.act({ part: "x" });
   expect(socket.sent.at(-1)).toEqual({ type: "action", action: { part: "x" } });
 });
+
+test("Try now, after the connection is lost, opens a new socket at once and takes the Seat back", () => {
+  const { phone, socket } = seated();
+  socket.close();
+  expect(phone.state.online).toBe(false);
+  phone.tryNow();
+  const fresh = FakeSocket.last!;
+  expect(fresh).not.toBe(socket);
+  fresh.open();
+  expect(fresh.sent).toEqual([{ type: "rejoin", v: 1, code: "ABCD", seatToken: "t".repeat(16) }]);
+  expect(phone.state.online).toBe(true);
+  // Still seated, with its Room on the page: trying again didn't put up "Joining…".
+  expect(phone.state.phase).toBe("seated");
+  expect(phone.state.room?.code).toBe("ABCD");
+});
+
+test("Try now does nothing on a page with no Seat", () => {
+  const phone = new PhoneSeat();
+  FakeSocket.last = undefined;
+  phone.tryNow();
+  expect(FakeSocket.last).toBeUndefined();
+});
