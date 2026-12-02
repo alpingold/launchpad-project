@@ -7,6 +7,10 @@ export function HomePage() {
     <main className="page page-home">
       <SignedInLine />
       <h1>BoilerGames</h1>
+      {/* While the rewrite is under way: the README and its screenshots show the earlier site. Take out when they match again. */}
+      <p className="page-notice" role="note">
+        <strong>Under reconstruction.</strong> This site is being rebuilt, so what you see here doesn't match the project's README and screenshots yet.
+      </p>
       <p>Party games on a shared screen, played from your phones.</p>
       <nav className="home-choices">
         <a className="page-button" href="/screen">

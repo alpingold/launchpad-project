@@ -154,6 +154,7 @@ const SHIPPED: Readonly<Record<string, string>> = {
   "0005-genai-keys.sql": "4348ca265f9a24b15a1afdf0517ecb7c4f2167309f2bea9f7331ce3baefb27a0",
   "0006-generations.sql": "d44a0d757ee64949553be78738e47e47df5d8a9ab973e9553a4029761e726cc4",
   "0007-busy-retries.sql": "cd056c9a7fbbb3769de7178d64774d2c8d2c298b3d25ed0cdfc40904c43d66cc",
+  "0008-generations-counted.sql": "16c595889a08dc1362fe7daf0683136cc9c40fae825f2f136b373d3554db62a3",
 };
 
 test("a shipped migration is never edited: each file the live database has applied is byte for byte what shipped", () => {
