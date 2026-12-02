@@ -200,6 +200,16 @@ describe("the command", () => {
     expect(env).not.toHaveProperty("GENAI_KEY");
   });
 
+  test("a live run's failed call is in the written report with why, from the live client's own onFailedCall", async () => {
+    const stuck: FailedCall = { why: "idleLimit", status: null, seconds: 120, contentType: null, answerChars: 0 };
+    const live = (_baseUrl: string, _model: string, onFailedCall: (call: FailedCall) => void): Model => {
+      const script = new ScriptedModel([{ failure: "unavailable", timedOut: true }]);
+      return { complete: async (key, messages, options) => (onFailedCall(stuck), script.complete(key, messages, options)), checkKey: (key) => script.checkKey(key) };
+    };
+    expect(await evalCommand(["--live", "--out", folder], { GENAI_KEY: KEY }, { ...parts(), liveModel: live })).toBe(0);
+    expect(await readFile(join(folder, "eval-report.txt"), "utf8")).toContain(`   Step 1 (concept): timedOut\n     why: ${failedCallText(stuck)}\n`);
+  });
+
   test("a live run that meets a rejected key stops after that idea, and the report says so", async () => {
     expect(await evalCommand(["--live", "--out", folder], { GENAI_KEY: KEY }, parts())).toBe(0);
     expect(made).toEqual(["live"]);

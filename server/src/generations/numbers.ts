@@ -21,17 +21,18 @@ export const SUGGESTED_BASE_URL = "https://genai.rcac.purdue.edu/api";
 
 /**
  * The longest one model call may take, however steadily its answer keeps coming. The answer is
- * streamed, so a long one is no longer a failure: the idle limit below catches a stuck call. This is
- * only the backstop. A Build of ~13,000 tokens, with the thinking before it, can take many minutes
- * when GenAI Studio is busy; nobody has measured the longest yet. Before streaming, two live eval
- * runs (2026-12-02) lost calls that failed after about 5 minutes while GenAI Studio was up, most
- * likely a gateway giving up on an answer it hadn't seen a byte of.
+ * streamed, so a long one is no longer a failure: the idle limit below catches a stuck call, and this
+ * is only the backstop. What is known: the old site found healthy answers outran a 5-minute total
+ * (and moved to streaming, 2026-10-15), and a call that thought until it ran out of room took about
+ * 15 minutes (practice-old, generator/src/llm.js). Before streaming here, both live eval runs on
+ * 2026-12-02 lost a call after about 5 minutes while GenAI Studio was up, probably a gateway giving
+ * up on an answer it hadn't seen a byte of. 20 minutes leaves room above those 15.
  */
 export const COMPLETION_TIMEOUT_MS = 20 * MINUTE_MS;
 /**
  * A call is given up as stuck when nothing at all (not a piece of the answer, nor of the model's
- * thinking) has arrived for this long. Pieces normally come many times a second; 2 minutes is what
- * the old site used, and it was enough. It also covers the wait before the first piece.
+ * thinking) has arrived for this long, the wait for the first piece included. Pieces normally come
+ * many times a second; 2 minutes is what the old site used.
  */
 export const IDLE_TIMEOUT_MS = 2 * MINUTE_MS;
 /** How long checking a key may take: one quick list of the models. */
