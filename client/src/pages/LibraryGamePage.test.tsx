@@ -52,7 +52,8 @@ test("the privacy page says what a Vote keeps, who sees it, and that it goes wit
   const said = words(renderToStaticMarkup(<PrivacyPage />));
   expect(said).toContain("If you give a Game your Vote, the site keeps that you did: your account and that Game, and nothing else");
   expect(said).toContain("Taking a Vote back deletes it.");
-  expect(said).toMatch(/their Votes, the Votes you gave, .* will be removed/);
+  // Among what deleting the account removes.
+  expect(said).toMatch(/That removes, at once, .* their counts of plays and their Votes, the Votes you gave,/);
 });
 
 test("while a Vote is on its way, the button can't be pressed again", () => {

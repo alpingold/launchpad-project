@@ -17,6 +17,7 @@ const GAME: LibraryEntry = {
   creator: "ada",
   madeBy: "Uploaded",
   publishedAt: 1,
+  votes: 0,
   plays: 0,
 };
 
