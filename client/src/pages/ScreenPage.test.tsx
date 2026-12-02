@@ -11,9 +11,9 @@ import { Lobby, needs } from "./ScreenPage.js";
 const room: Room = {
   code: "FWKP",
   seats: [
-    { id: "s1", name: "Priya", connected: true },
-    { id: "s2", name: "Marco", connected: true },
-    { id: "s5", name: "Ava K.", connected: false },
+    { id: "s1", number: 1, name: "Priya", connected: true },
+    { id: "s19", number: 2, name: "Marco", connected: true },
+    { id: "s21", number: 5, name: "Ava K.", connected: false },
   ],
   screenConnected: true,
   match: null,
@@ -105,7 +105,7 @@ test("a Version its Creator is trying out is chosen already, first in the list, 
 });
 
 test("the last Match's result shows the winner and every score, each Player in their Seat's colour", () => {
-  const html = draw({ room: { ...room, lastMatch: { title: "Hot Takes", reason: "finished", scores: { s1: 2150, s2: 2400, s5: 1900 } } } });
+  const html = draw({ room: { ...room, lastMatch: { title: "Hot Takes", reason: "finished", scores: { s1: 2150, s19: 2400, s21: 1900 } } } });
   const result = /<section class="screen-result".*?<\/section>/.exec(html)?.[0] ?? "";
   expect(words(result)).toContain("Hot Takes finished");
   expect(words(result)).toMatch(/Marco\s+wins/);

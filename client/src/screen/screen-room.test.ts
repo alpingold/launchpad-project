@@ -160,7 +160,7 @@ async function playing(): Promise<{ socket: FakeSocket; tap: (seatId: string, ty
   await screen.begin();
   const socket = FakeSocket.latest;
   socket.open();
-  const room: Room = { code: "ABCD", seats: [{ id: "a", name: "Ada", connected: true }, { id: "b", name: "Ben", connected: true }], screenConnected: true, match: null, lastMatch: null, chosen: null };
+  const room: Room = { code: "ABCD", seats: [{ id: "a", number: 1, name: "Ada", connected: true }, { id: "b", number: 2, name: "Ben", connected: true }], screenConnected: true, match: null, lastMatch: null, chosen: null };
   socket.say({ type: "roomOpened", hostToken: "host-token-0123456789", room });
   await screen.startMatch("counts");
   await settle();
@@ -225,7 +225,7 @@ test("a reloaded Screen carries the Match's timer on: the phones are told the ti
   const kept = new Map<string, string>();
   vi.stubGlobal("localStorage", { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value), removeItem: (key: string) => void kept.delete(key) });
   await playing();
-  const seats = [{ id: "a", name: "Ada", connected: true }, { id: "b", name: "Ben", connected: true }];
+  const seats = [{ id: "a", number: 1, name: "Ada", connected: true }, { id: "b", number: 2, name: "Ben", connected: true }];
   const room: Room = { code: "ABCD", seats, screenConnected: true, match: { gameId: "counts", title: "Counts", look: {} }, lastMatch: null, chosen: null };
 
   /** A new page takes the Room back; the server still has the Match. */

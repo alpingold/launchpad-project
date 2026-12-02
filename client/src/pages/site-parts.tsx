@@ -70,12 +70,13 @@ export function SiteNav() {
 }
 
 /**
- * A Player's name on a strip of tape in their Seat's colour (seat-colour.ts). The site's own pages
+ * A Player's name on a strip of tape in the colour of their Seat's number (seat-colour.ts); with no
+ * number (a Player in the last Match's result who has left the Room), in the site's own accent. The site's own pages
  * only: a Game's View never draws one.
  */
-export function NameStrip({ seatId, name }: { seatId: string; name: string }) {
+export function NameStrip({ number, name }: { number: number | undefined; name: string }) {
   return (
-    <span className="seat-strip" style={{ "--seat": seatColour(seatId) } as CSSProperties}>
+    <span className="seat-strip" style={number === undefined ? undefined : ({ "--seat": seatColour(number) } as CSSProperties)}>
       {name}
     </span>
   );

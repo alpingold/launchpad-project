@@ -183,7 +183,7 @@ export function Lobby({
           </header>
           {online ? null : <Notice>Reconnecting…</Notice>}
           <Notice>{notice}</Notice>
-          {result === null ? null : <LastMatch result={result} names={names} />}
+          {result === null ? null : <LastMatch result={result} names={names} seats={room.seats} />}
           <section className="screen-players" aria-label="Players">
             <div className="screen-seat-head">
               <h2 className="site-label">Players</h2>
@@ -195,7 +195,7 @@ export function Lobby({
               {room.seats.map((seat) => (
                 <li key={seat.id} className="screen-seat" data-connected={seat.connected}>
                   {seat.connected ? null : <small>away</small>}
-                  <NameStrip seatId={seat.id} name={seat.name} />
+                  <NameStrip number={seat.number} name={seat.name} />
                   <button type="button" className="screen-seat-remove" onClick={() => onRemove(seat.id)} aria-label={`Remove ${seat.name}`}>
                     <svg viewBox="0 0 12 12" aria-hidden="true">
                       <path d="M2 2l8 8M10 2l-8 8" />
@@ -324,15 +324,16 @@ function RemoveDuringMatch({ room, screen }: { room: Room; screen: ScreenRoom })
 }
 
 /** How the last Match ended: who won, and every score, each Player on their Seat's colour. */
-function LastMatch({ result, names }: { result: MatchResult; names: ReadonlyMap<string, string> }) {
+function LastMatch({ result, names, seats }: { result: MatchResult; names: ReadonlyMap<string, string>; seats: Room["seats"] }) {
   const summary = summarise(result, names);
+  const numberOf = (seatId: string) => seats.find((seat) => seat.id === seatId)?.number;
   return (
     <section className="screen-result">
       <h2 className="site-label">{summary.headline}</h2>
       {summary.winners.length === 0 ? null : (
         <p className="screen-won">
           {summary.winners.map((winner) => (
-            <NameStrip key={winner.id} seatId={winner.id} name={winner.name} />
+            <NameStrip key={winner.id} number={numberOf(winner.id)} name={winner.name} />
           ))}{" "}
           {summary.winners.length === 1 ? "wins" : "win"}
         </p>
@@ -343,7 +344,7 @@ function LastMatch({ result, names }: { result: MatchResult; names: ReadonlyMap<
           <ol className="screen-scores">
             {summary.standings.map((standing) => (
               <li key={standing.id}>
-                <span className="screen-place">{standing.place}</span> <NameStrip seatId={standing.id} name={standing.name} /> <span className="screen-points">{standing.score}</span>
+                <span className="screen-place">{standing.place}</span> <NameStrip number={numberOf(standing.id)} name={standing.name} /> <span className="screen-points">{standing.score}</span>
               </li>
             ))}
           </ol>

@@ -5,7 +5,7 @@ import { phoneToServer, MAX_SEATS, PROTOCOL_VERSION, screenToServer, serverToPho
 const v = PROTOCOL_VERSION;
 const room: Room = {
   code: "KRWM",
-  seats: [{ id: "s1", name: "Ada", connected: true }],
+  seats: [{ id: "s1", number: 1, name: "Ada", connected: true }],
   screenConnected: true,
   match: null,
   lastMatch: null,

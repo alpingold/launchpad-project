@@ -12,7 +12,6 @@ import { PhoneSeat, type PhoneState } from "../play/phone-seat.js";
 import { summarise } from "./match-result.js";
 import { Notice } from "./Notice.js";
 import { PageShell } from "./PageShell.js";
-import { seatNumber } from "./seat-colour.js";
 import { CODE_LETTERS, CodeField, NameStrip, SiteNav } from "./site-parts.js";
 
 export function PlayPage() {
@@ -78,7 +77,7 @@ export function Phone({
     <main className="play-seat">
       <header className="play-top">
         <div className="play-who">
-          <NameStrip seatId={state.seatId} name={me?.name ?? "You"} />
+          <NameStrip number={me?.number} name={me?.name ?? "You"} />
           <span className="play-room">
             Room <b>{room.code}</b>
           </span>
@@ -108,7 +107,7 @@ export function Phone({
         <section className="play-area play-lobby">
           {away}
           {notice}
-          <PhoneLobby room={room} seatId={state.seatId} name={me?.name ?? "You"} names={names} />
+          <PhoneLobby room={room} seatId={state.seatId} number={me?.number} name={me?.name ?? "You"} names={names} />
           <button type="button" className="page-button page-button-quiet" onClick={onLeave}>
             Leave the Room
           </button>
@@ -134,20 +133,20 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
  * What a seated phone shows when it has no Controller: a latecomer's wait while a Match is on, the
  * last Match's result with this Player's own score and place, or "You're in".
  */
-function PhoneLobby({ room, seatId, name, names }: { room: Room; seatId: string; name: string; names: ReadonlyMap<string, string> }) {
+function PhoneLobby({ room, seatId, number, name, names }: { room: Room; seatId: string; number: number | undefined; name: string; names: ReadonlyMap<string, string> }) {
   const players = (
     <Fact label="Players">
       {room.seats.length} of {MAX_SEATS} Seats
     </Fact>
   );
-  const seat = <Fact label="Your Seat">{seatNumber(seatId)}</Fact>;
+  const seat = number === undefined ? null : <Fact label="Your Seat">{number}</Fact>;
   // The Game the Host has picked on the Screen and not started yet, once there is one.
   const chosen = room.chosen === null ? null : <Fact label="Chosen">{room.chosen}</Fact>;
   if (room.match !== null) {
     return (
       <>
         <p className="play-big-strip">
-          <NameStrip seatId={seatId} name={name} />
+          <NameStrip number={number} name={name} />
         </p>
         <h1>You have a Seat</h1>
         <p className="play-words">A Match of {room.match.title} is on. You play from the next Match. Watch the Screen until then.</p>
@@ -183,7 +182,7 @@ function PhoneLobby({ room, seatId, name, names }: { room: Room; seatId: string;
   return (
     <>
       <p className="play-big-strip">
-        <NameStrip seatId={seatId} name={name} />
+        <NameStrip number={number} name={name} />
       </p>
       <h1>You're in</h1>
       <p className="play-words">Look for your name on the Screen. {room.chosen === null ? "The Host is picking a Game." : "The Host can start the Game when everyone is in."}</p>

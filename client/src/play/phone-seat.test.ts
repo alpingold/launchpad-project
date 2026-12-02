@@ -77,7 +77,7 @@ class FakePage extends EventTarget {
   }
 }
 
-const lobby: Room = { code: "ABCD", seats: [{ id: "s1", name: "Ada", connected: true }], screenConnected: true, match: null, lastMatch: null, chosen: null };
+const lobby: Room = { code: "ABCD", seats: [{ id: "s1", number: 1, name: "Ada", connected: true }], screenConnected: true, match: null, lastMatch: null, chosen: null };
 const inMatch: Room = { ...lobby, match: { gameId: "g", title: "A Game", look: {} } };
 
 /** Lets the promises a wake lock is asked for and released through settle. */

@@ -377,9 +377,12 @@ pages, one picked by the owner, then every page. Until then the pages are bare o
 The owner picked the direction called "Spike Tape" on 2026-12-02, and kept two things the
 directions showed that the site didn't have:
 
-- *A colour for each Player.* The site gives each Seat one of 16 colours, by the Seat's number,
-  and shows it wherever the site itself shows that Player: the Screen's Lobby and the top of the
-  phone. Nothing is stored and a Game never sees it; inside a Match the Game's own Look still
+- *A colour for each Player.* The server gives each Seat a number: the lowest of 1 to 16 that no
+  Seat in the Room holds. The Seat keeps it for as long as it exists, and the server sends it with
+  the Room. The site has one colour for each of the 16 numbers, so no two Players in a Room share
+  a colour, and shows it wherever the site itself shows that Player: the Screen's Lobby and the
+  top of the phone. A number is free again once its Seat is gone; a Seat's id is never used
+  twice. A Game never sees the number or the colour; inside a Match the Game's own Look still
   decides every colour.
 - *Games on the home page.* The home page shows the first few Games of the Library's list, in the
   Library's order, each with its "made by" line, and a link to the rest.

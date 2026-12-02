@@ -177,7 +177,7 @@ describe("a Room over real WebSockets", () => {
     const seated = await phone.next("seated");
     const seatId = seated["seatId"] as string;
     // The name was trimmed on the way in.
-    expect((seated["room"] as { seats: { name: string }[] }).seats).toEqual([{ id: seatId, name: "Ada", connected: true }]);
+    expect((seated["room"] as { seats: { name: string }[] }).seats).toEqual([{ id: seatId, number: 1, name: "Ada", connected: true }]);
     await screen.next("room");
 
     screen.send({ type: "startMatch", match: { gameId: "demo", title: "Demo", look: {} } });

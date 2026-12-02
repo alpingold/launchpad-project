@@ -160,6 +160,8 @@ interface Connection {
 
 interface SeatState {
   readonly id: string;
+  /** 1 to MAX_SEATS: the lowest number no Seat in the Room held when this one was taken. */
+  readonly number: number;
   readonly name: string;
   readonly token: string;
   phone: Connection | undefined;
@@ -378,7 +380,12 @@ export class Rooms {
     const room = this.#rooms.get(code);
     if (room === undefined) return this.#wrongGuess(connection, "noSuchRoom");
     if (room.seats.length >= MAX_SEATS) return this.#refuseAndClose(connection, "roomFull");
-    const seat: SeatState = { id: `s${room.nextSeat++}`, name: uniqueName(typed, room.seats), token: this.#token(), phone: connection, cancelGrace: undefined };
+    // The id is never used again in this Room (a Game and a reconnect know a Seat by it). The
+    // number is the lowest free one: a Room is never full here, so there is one.
+    const taken = new Set(room.seats.map((each) => each.number));
+    let number = 1;
+    while (taken.has(number)) number += 1;
+    const seat: SeatState = { id: `s${room.nextSeat++}`, number, name: uniqueName(typed, room.seats), token: this.#token(), phone: connection, cancelGrace: undefined };
     room.seats.push(seat);
     connection.side = "phone";
     connection.room = room;
@@ -641,7 +648,7 @@ export class Rooms {
   #snapshot(room: RoomState): Room {
     return {
       code: room.code,
-      seats: room.seats.map((seat) => ({ id: seat.id, name: seat.name, connected: seat.phone !== undefined })),
+      seats: room.seats.map((seat) => ({ id: seat.id, number: seat.number, name: seat.name, connected: seat.phone !== undefined })),
       screenConnected: room.screen !== undefined,
       match: room.match,
       lastMatch: room.lastMatch,

@@ -62,8 +62,13 @@ export const lookSchema = z.strictObject({
  * A Player's place in the Room. `connected` is false while their phone is away but may come back.
  * Two Players may ask for the same name; the server tells them apart as "Ada" and "Ada (2)", so
  * `name` here can be a little longer than the name a Player typed.
+ *
+ * `number` is the Seat's number, 1 to MAX_SEATS: the lowest no Seat in the Room held when this one
+ * was taken, and the same for as long as the Seat exists. No two Seats in a Room share one. It is
+ * for the site's own pages (the Seat's colour, "Your Seat"); a Game is never given it. A Seat's
+ * `id` is never used again in its Room; its number may be, once the Seat is gone.
  */
-const seat = z.strictObject({ id: seatId, name: z.string().min(1).max(MAX_NAME_LENGTH + 5), connected: z.boolean() });
+const seat = z.strictObject({ id: seatId, number: z.number().int().min(1).max(MAX_SEATS), name: z.string().min(1).max(MAX_NAME_LENGTH + 5), connected: z.boolean() });
 export type Seat = z.infer<typeof seat>;
 
 /** The Match being played, as much as a phone needs before its first View arrives. */

@@ -187,8 +187,8 @@ describe("joining", () => {
     expect(ada.seatToken).toMatch(/^[0-9a-f]{32}$/);
     const ben = h.join(code, "Ben");
     const seats = [
-      { id: ada.seatId, name: "Ada", connected: true },
-      { id: ben.seatId, name: "Ben", connected: true },
+      { id: ada.seatId, number: 1, name: "Ada", connected: true },
+      { id: ben.seatId, number: 2, name: "Ben", connected: true },
     ];
     expect(h.lastRoom(screen).seats).toEqual(seats);
     expect(h.lastRoom(ada.phone).seats).toEqual(seats);
@@ -230,7 +230,7 @@ describe("phones coming and going", () => {
     const { screen, code } = h.openRoom();
     const ada = h.join(code, "Ada");
     h.rooms.disconnected(ada.phone);
-    expect(h.lastRoom(screen).seats).toEqual([{ id: ada.seatId, name: "Ada", connected: false }]);
+    expect(h.lastRoom(screen).seats).toEqual([{ id: ada.seatId, number: 1, name: "Ada", connected: false }]);
     h.clock.advance(SEAT_GRACE_MS - 1);
     expect(h.lastRoom(screen).seats).toHaveLength(1);
     h.clock.advance(1);
@@ -250,7 +250,7 @@ describe("phones coming and going", () => {
     expect(h.closed.has(wrong)).toBe(true);
     const back = h.rejoin(code, ada.seatToken);
     expect(h.messages(back)[0]).toMatchObject({ type: "seated", seatId: ada.seatId, seatToken: ada.seatToken });
-    expect(h.lastRoom(screen).seats).toEqual([{ id: ada.seatId, name: "Ada", connected: true }]);
+    expect(h.lastRoom(screen).seats).toEqual([{ id: ada.seatId, number: 1, name: "Ada", connected: true }]);
     // The grace period was cancelled: nothing happens when it would have run out.
     h.clock.advance(SEAT_GRACE_MS * 2);
     expect(h.lastRoom(screen).seats).toHaveLength(1);
@@ -345,7 +345,7 @@ describe("the Screen coming and going", () => {
     expect(h.messages(wrong)).toEqual([{ type: "refused", reason: "badToken" }]);
     const back = h.connect("screen");
     h.say(back, { type: "resumeRoom", v: 2, code, hostToken });
-    expect(h.messages(back)).toEqual([{ type: "roomOpened", hostToken, room: { code, seats: [{ id: ada.seatId, name: "Ada", connected: true }], screenConnected: true, match: null, lastMatch: null, chosen: null } }]);
+    expect(h.messages(back)).toEqual([{ type: "roomOpened", hostToken, room: { code, seats: [{ id: ada.seatId, number: 1, name: "Ada", connected: true }], screenConnected: true, match: null, lastMatch: null, chosen: null } }]);
     expect(h.lastRoom(ada.phone).screenConnected).toBe(true);
     h.clock.advance(SCREEN_GRACE_MS * 2);
     expect(h.closed.has(ada.phone)).toBe(false);
@@ -679,7 +679,7 @@ describe("limits", () => {
     expect(h.messages(screen).some((m) => m.type === "action")).toBe(false);
     expect(h.last(ada.phone)).toEqual({ type: "refused", reason: "badMessage" });
     expect(h.closed.has(ada.phone)).toBe(false);
-    expect(h.lastRoom(screen).seats).toEqual([{ id: ada.seatId, name: "Ada", connected: true }]);
+    expect(h.lastRoom(screen).seats).toEqual([{ id: ada.seatId, number: 1, name: "Ada", connected: true }]);
     h.say(ada.phone, { type: "action", action: { type: "tap" } });
     expect(h.last(screen)).toEqual({ type: "action", seatId: ada.seatId, action: { type: "tap" } });
   });
@@ -724,7 +724,7 @@ describe("races", () => {
     expect(h.closed.has(ada.phone)).toBe(true);
     expect(h.messages(fresh)[0]).toMatchObject({ type: "seated", seatId: ada.seatId });
     h.rooms.disconnected(ada.phone);
-    expect(h.lastRoom(screen).seats).toEqual([{ id: ada.seatId, name: "Ada", connected: true }]);
+    expect(h.lastRoom(screen).seats).toEqual([{ id: ada.seatId, number: 1, name: "Ada", connected: true }]);
     h.clock.advance(SEAT_GRACE_MS * 2);
     expect(h.lastRoom(screen).seats).toHaveLength(1);
   });
@@ -801,6 +801,37 @@ describe("races", () => {
     h.rooms.received("never-seen", { ok: true, message: { type: "leave" } });
     h.rooms.disconnected("never-seen");
     expect(h.last(ben.phone)).toEqual({ type: "closed", reason: "hostClosed" });
+  });
+});
+
+describe("a Seat's number", () => {
+  const numbers = (room: Room) => Object.fromEntries(room.seats.map((seat) => [seat.name, (seat as { number?: number }).number]));
+
+  test("Players are numbered from 1 in the order they join, and keep their number while they have their Seat", () => {
+    const h = harness();
+    const { screen, code } = h.openRoom();
+    const ada = h.join(code, "Ada");
+    h.join(code, "Ben");
+    expect(numbers(h.lastRoom(screen))).toEqual({ Ada: 1, Ben: 2 });
+    // Away and back, on a new socket: the same Seat, the same number.
+    h.rooms.disconnected(ada.phone);
+    const back = h.rejoin(code, ada.seatToken);
+    expect(numbers(h.lastRoom(back))).toEqual({ Ada: 1, Ben: 2 });
+  });
+
+  test("a newcomer takes the lowest number no Seat in the Room holds, so no two Players share one and none passes 16, however many came and went", () => {
+    const h = harness();
+    const { screen, code } = h.openRoom();
+    const first = Array.from({ length: MAX_SEATS }, (_, index) => h.join(code, `P${index + 1}`, `10.0.1.${index}`));
+    h.say(first[2]!.phone, { type: "leave" });
+    h.say(first[9]!.phone, { type: "leave" });
+    const cy = h.join(code, "Cy", "10.0.2.1");
+    const di = h.join(code, "Di", "10.0.2.2");
+    // The Seats' ids go on counting (a Game and a reconnect know a Seat by its id): only the number is reused.
+    expect([cy.seatId, di.seatId]).toEqual(["s17", "s18"]);
+    const room = h.lastRoom(screen);
+    expect(numbers(room)).toMatchObject({ P1: 1, P2: 2, P4: 4, P16: 16, Cy: 3, Di: 10 });
+    expect(new Set(Object.values(numbers(room))).size).toBe(MAX_SEATS);
   });
 });
 

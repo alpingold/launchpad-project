@@ -9,16 +9,16 @@ import { Phone } from "./PlayPage.js";
 const room: Room = {
   code: "FWKP",
   seats: [
-    { id: "s1", name: "Priya", connected: true },
-    { id: "s2", name: "Marco", connected: true },
-    { id: "s5", name: "Ava K.", connected: false },
+    { id: "s1", number: 1, name: "Priya", connected: true },
+    { id: "s19", number: 2, name: "Marco", connected: true },
+    { id: "s21", number: 5, name: "Ava K.", connected: false },
   ],
   screenConnected: true,
   match: null,
   lastMatch: null,
   chosen: null,
 };
-const seated = (change: Partial<PhoneState> = {}): PhoneState => ({ phase: "seated", room, seatId: "s2", view: null, timerEndsAt: null, online: true, notice: null, ...change });
+const seated = (change: Partial<PhoneState> = {}): PhoneState => ({ phase: "seated", room, seatId: "s19", view: null, timerEndsAt: null, online: true, notice: null, ...change });
 const nothing = () => undefined;
 const draw = (state: PhoneState) => renderToStaticMarkup(<Phone state={state} onJoin={nothing} onAct={nothing} onLeave={nothing} onTryNow={nothing} />);
 /** What the page says, without its tags. */
@@ -46,7 +46,7 @@ test("someone who arrives during a Match is told which Game is on and that they 
 });
 
 test("the result shows who won, and this Player's own score and place", () => {
-  const lastMatch = { title: "Hot Takes", reason: "finished", scores: { s1: 2150, s2: 2400, s5: 1900 } } as const;
+  const lastMatch = { title: "Hot Takes", reason: "finished", scores: { s1: 2150, s19: 2400, s21: 1900 } } as const;
   const marco = words(draw(seated({ room: { ...room, lastMatch } })));
   expect(marco).toContain("Hot Takes finished");
   expect(marco).toContain("Marco wins");
@@ -103,6 +103,6 @@ test("with no Game chosen yet, the Lobby says the Host is picking one", () => {
 });
 
 test("after a Match, the result also names the Game chosen for the next one", () => {
-  const said = words(draw(seated({ room: { ...room, chosen: "Allotments", lastMatch: { title: "Hot Takes", reason: "finished", scores: { s2: 3 } } } })));
+  const said = words(draw(seated({ room: { ...room, chosen: "Allotments", lastMatch: { title: "Hot Takes", reason: "finished", scores: { s19: 3 } } } })));
   expect(said).toContain("Chosen Allotments");
 });
