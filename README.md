@@ -286,6 +286,39 @@ Then on the server, as root: stop the site (`systemctl stop boilergames`), move 
 `/var/lib/boilergames/boilergames.db`, `.db-wal` and `.db-shm` aside, put the unpacked file there as
 `boilergames.db` owned by `boilergames`, and start the site again.
 
+### Starting again from an empty database
+
+A release refuses to start on a database made by migration files it doesn't have: it says so in
+the log, changes nothing, and the installer goes back to the release before it. That happens once,
+on purpose: `server/migrations/0001-baseline.sql` replaced the eleven files written during
+development, and the live database starts again from it, empty. Every account, Game and count of
+plays is gone from the site; the nightly backups keep the old database for up to 60 days.
+
+On the server, as root, in this order:
+
+1. See that last night's backup worked (above), or make one now:
+   `systemctl start boilergames-backup.service`.
+2. Stop the check for new releases, then the site:
+   `systemctl stop boilergames-release.timer && systemctl stop boilergames`.
+3. Delete the database, its two side files, and the copies the server made before earlier
+   migrations:
+
+       rm -f /var/lib/boilergames/boilergames.db /var/lib/boilergames/boilergames.db-wal /var/lib/boilergames/boilergames.db-shm /var/lib/boilergames/boilergames.db.backup-*
+
+   Delete them, don't rename them: removing an account (below) only reaches files with these
+   names, so an old database kept under another name would keep everyone in it.
+4. Don't start the site yet: the release still installed would make a new database from its own
+   eleven files, which the new release refuses just the same. Install the new release, which starts
+   the site and makes the empty database: `boilergames-install-release <its commit id>`. Then
+   `systemctl start boilergames-release.timer`.
+5. Sign in on the site, and make the account an admin again (below).
+
+There is no going back past this: a release from before the baseline refuses the new database
+too, and leaves a copy of it beside it at each try. If the new release is installed while the old
+database is still there, nothing is lost: it refuses to start, the installer puts the earlier
+release back within half a minute (open Rooms are closed by the restart), and the once-a-minute
+check won't try that release again, so install it by hand after step 3.
+
 ### Removing an account by hand
 
 A member deletes their own account on the site: signed in, their name at the top of a page leads to

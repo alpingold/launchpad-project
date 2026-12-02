@@ -10,7 +10,7 @@ The database is still SQLite, one file on the one server: it suits a club-sized 
 is a file copy. We reach it through `node:sqlite`, the SQLite that comes with Node 24, and write
 the SQL by hand. Nothing is installed for it.
 
-- **Tables** are created by numbered `.sql` files (`0001-accounts.sql`, ...), applied in order
+- **Tables** are created by numbered `.sql` files (`0001-baseline.sql`, then one per change), applied in order
   when the server starts, each in one transaction. The database records which have run. A file
   that has shipped is never edited: a change is a new file.
 - **Queries** live in one module per subject (accounts, games), which is the only code that
@@ -45,3 +45,14 @@ database without changing it.
   release, once nothing reads the old name. The server copies the database file before it applies
   any migration.
 - Rooms are not in the database. They stay in memory (ADR 0005).
+
+## Amended 2026-12-02: one baseline file
+
+The eleven files written during development were replaced by one, `0001-baseline.sql`, which makes
+exactly the tables they made (the two schemas were compared before the old files were deleted).
+Nothing made during development was kept: the live database starts again, empty, from the
+baseline. The rule is unchanged from here on: a shipped file is never edited.
+
+This is the one place rolling back doesn't work. A database made by the old files is refused by a
+release with the baseline, and a database made by the baseline is refused by a release from before
+it; neither is changed by the refusal (README, "Starting again from an empty database").

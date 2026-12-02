@@ -294,9 +294,10 @@ for the ones they like.
   itself lives in the Host's browser (ADR 0005), so a Room could ride through a restart.
 - The database's tables are made by numbered `.sql` files, one per feature, applied in order when
   the server starts (ADR 0007). No ORM: one would generate a file per change just the same, and
-  the site has about ten tables. Before the play-test night the files so far are squashed into one
-  baseline and the live database starts again from it; nothing made during development is kept.
-  After that a shipped file is never edited. *(The squash: to do.)*
+  the site has about ten tables. The files written during development were squashed into one
+  baseline, `0001-baseline.sql`, and the live database starts again from it: nothing made during
+  development is kept. From there a shipped file is never edited. *(The baseline is written;
+  starting the live database again from it is to do, with the owner.)*
 - The database is copied to S3 every night and kept up to 60 days. Nothing warns when a backup
   fails: look in the bucket for last night's copy before any demo.
 - Deleting an account removes everything the database holds about it, its Games and their code
@@ -378,7 +379,8 @@ steps):
 1. Turning the AI maker on, after one more attack on the Playtest's wall and a live run of the
    eval set. Both need the owner.
 2. The owner looking at each restyled page on their own phone.
-3. One play-test night with a real group, after the migrations are squashed into one.
+3. One play-test night with a real group, after the live database is started again from the
+   baseline migration.
 4. The architecture tour: a page that walks through how all of it works.
 
 Anything above still marked *(to build)* is something the site doesn't do yet.
