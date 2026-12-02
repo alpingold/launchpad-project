@@ -12,7 +12,7 @@ import type { Look } from "@boilergames/sdk/v1";
 import { checkLook } from "@boilergames/sdk/v1/check";
 import { blockedWordIn } from "../blocked-words.js";
 import type { ChatMessage, Completion, ModelFailure } from "./model.js";
-import { jsonObjectText, withoutThinking } from "./model.js";
+import { jsonObjectText, withNote, withoutThinking } from "./model.js";
 import { MAX_INVALID_CONCEPTS } from "./numbers.js";
 import { kitParts, lookTypesText } from "./reference.js";
 
@@ -241,10 +241,9 @@ function retryMessages(first: readonly ChatMessage[], answer: string, problems: 
   const fix = `That Concept can't be used. Fix every one of these problems and answer with the whole Concept again, as one JSON object:\n${problems.map((problem) => `- ${problem}`).join("\n")}`;
   // The answer without its thinking: only what it said goes back, which keeps the conversation short.
   const said = withoutThinking(answer);
-  const last = first.at(-1);
   // It said nothing (cut off while still thinking): there is no answer to send back, and an empty
   // one must not be. The problems go at the end of what was asked, still one message.
-  if (said === "" && last !== undefined) return [...first.slice(0, -1), { ...last, content: `${last.content}\n\nYour last answer held no Concept. ${fix}` }];
+  if (said === "" && first.length > 0) return withNote(first, `Your last answer held no Concept. ${fix}`);
   return [...first, { role: "assistant", content: said }, { role: "user", content: fix }];
 }
 

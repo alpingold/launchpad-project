@@ -19,7 +19,7 @@
 import type { Expect, PlaytestRunner, RunResult } from "@boilergames/playtest/client";
 import { EVERY_PHASE_RULE, type Concept } from "./concept.js";
 import type { ChatMessage, Completion, ModelFailure } from "./model.js";
-import { longestCodeBlock } from "./model.js";
+import { longestCodeBlock, withNote } from "./model.js";
 import { MAX_BUILDS, MAX_TYPE_FIXES_PER_BUILD } from "./numbers.js";
 import { playtestText, rulesText, typesText } from "./reference.js";
 
@@ -271,13 +271,6 @@ export async function buildGame(options: BuildOptions): Promise<BuildResult> {
       progress = { builds: progress.builds, typeFixes: progress.typeFixes + 1, ...base };
     }
   }
-}
-
-/** The first messages again, with a note at the end of the last: for an answer with no file yet to send back. */
-function withNote(messages: readonly ChatMessage[], note: string): ChatMessage[] {
-  const last = messages.at(-1);
-  if (last === undefined) return [];
-  return [...messages.slice(0, -1), { ...last, content: `${last.content}\n\n${note}` }];
 }
 
 // --- A Revision ------------------------------------------------------------------------------------

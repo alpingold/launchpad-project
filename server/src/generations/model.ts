@@ -194,6 +194,17 @@ export function genaiModel(options: GenaiOptions): Model {
   };
 }
 
+/**
+ * The messages again, with a note at the end of the last: for when the model's answer held nothing
+ * to send back. Still one message: two `user` messages in a row are refused by some models, and an
+ * empty `assistant` one must not be sent.
+ */
+export function withNote(messages: readonly ChatMessage[], note: string): ChatMessage[] {
+  const last = messages.at(-1);
+  if (last === undefined) return [];
+  return [...messages.slice(0, -1), { ...last, content: `${last.content}\n\n${note}` }];
+}
+
 // --- Reading an answer -----------------------------------------------------------------------------
 
 /** The answer without the model's thinking (`<think>...</think>`), which some models write first. */
