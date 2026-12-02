@@ -1,7 +1,7 @@
 // The simulator: does it pass a good Game, and catch the Games that crash, stick or never end?
 import { describe, expect, test } from "vitest";
 import { bestWord } from "./best-word.fixture.js";
-import { MAX_SIMULATED_EVENTS, simulate } from "./engine-entry.js";
+import { MAX_SIMULATED_EVENTS, simulate, type Observed } from "./engine-entry.js";
 import { defineGame, type Drawing } from "./index.js";
 
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -79,6 +79,28 @@ function rounds(count: number) {
     screen: () => ({ parts: [] }),
     controller: (state, player) =>
       state.playing.includes(player.id) && !state.tapped.includes(player.id) ? { parts: [{ kind: "button", label: "Tap", action: { type: "tap" } }] } : { parts: [{ kind: "text", text: "Wait" }] },
+  });
+}
+
+/**
+ * A Game of rounds on a timer: in each, everyone taps once, or the timer runs out, and the next round
+ * starts. Long enough, and with the timer always running, that a joiner arrives some events in.
+ */
+function timedRounds(count: number) {
+  type State = { readonly round: number; readonly tapped: readonly string[] };
+  const ROUND_MS = 10_000;
+  const next = (state: State) => (state.round >= count ? { state, end: {} } : { state: { round: state.round + 1, tapped: [] }, timer: ROUND_MS });
+  const moveOn = (state: State, players: readonly { readonly id: string }[]) => (players.every((p) => state.tapped.includes(p.id)) ? next(state) : { state });
+  return defineGame<State, { readonly type: "tap" }>({
+    about: { title: `${count} timed rounds`, players: { min: 2, max: 8 } },
+    start: () => ({ state: { round: 1, tapped: [] }, timer: ROUND_MS }),
+    onAction: (state, player, _action, ctx) => moveOn({ ...state, tapped: [...state.tapped, player.id] }, ctx.players),
+    onTimer: (state) => next(state),
+    onJoin: (state) => ({ state }),
+    onLeave: (state, _player, ctx) => moveOn(state, ctx.players),
+    screen: () => ({ parts: [{ kind: "timer" }] }),
+    controller: (state, player) =>
+      state.tapped.includes(player.id) ? { parts: [{ kind: "text", text: "Wait" }] } : { parts: [{ kind: "button", label: "Tap", action: { type: "tap" } }] },
   });
 }
 
@@ -208,6 +230,27 @@ describe("late joiners", () => {
   test("the same seed always gives the same run with joiners too", () => {
     const run = (seed: number) => simulate(watched(true).game, { players: 4, seed, leavers: 2, joiners: 3 });
     for (const seed of SEEDS) expect(run(seed)).toEqual(run(seed));
+  });
+
+  test("until the first joiner arrives, the run with joiners is the run without them, event for event", () => {
+    let comparedAfterTheStart = 0;
+    for (let seed = 1; seed <= 50; seed++) {
+      for (const [players, leavers, joiners] of [[3, 0, 1], [4, 0, 3], [6, 2, 2]] as const) {
+        const heard: Observed[] = [];
+        expect(simulate(timedRounds(8), { players, seed, leavers, joiners, observe: (seen) => heard.push(seen) }).ok).toBe(true);
+        // It hears both plays, each from 0 events: the one without joiners, then the one with them.
+        const secondStart = heard.findIndex((seen, at) => at > 0 && seen.events === 0);
+        const without = heard.slice(0, secondStart);
+        const withJoiners = heard.slice(secondStart);
+        // The Game takes a joiner in at once, so the first to arrive is the first p-number past the starters'.
+        const firstJoin = withJoiners.findIndex((seen) => seen.match.players.some((p) => Number(p.id.slice(1)) > players));
+        expect(firstJoin, `seed ${seed}: a joiner got in`).toBeGreaterThan(0);
+        expect(withJoiners.slice(0, firstJoin), `seed ${seed}, ${players} Players, ${leavers} leaving, ${joiners} joining`).toEqual(without.slice(0, firstJoin));
+        comparedAfterTheStart += firstJoin - 1;
+      }
+    }
+    // Not only starts were compared: many joiners arrived some events in.
+    expect(comparedAfterTheStart).toBeGreaterThan(100);
   });
 
   test("refuses more Players in all than a Room holds", () => {
