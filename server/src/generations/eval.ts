@@ -2,8 +2,8 @@
  * The eval set: 12 ideas as a Creator would type them, run one at a
  * time through the whole pipeline, approving the first usable Concept, so that every change to the
  * instructions or the Kit can be measured. The report says, per idea, whether it passed, its Builds,
- * type fixes, asks of the model, waits for GenAI Studio and time, and every problem from every step; and
- * the totals. It is written again as each idea ends, so a run cut short keeps what it found.
+ * type fixes, asks of the model, waits for GenAI Studio and time, and every problem from every step,
+ * with why each failed call failed (on a live run); and the totals. It is written again as each idea ends, so a run cut short keeps what it found.
  *
  * It runs against the development fake unless told otherwise. Against the real GenAI Studio only
  * with --live and a key in the environment (planEval): a live run spends the owner's key, and is the
@@ -23,7 +23,7 @@ import { saveKey } from "../db/genai-keys.js";
 import { generationById, stepsOf, type Step } from "../db/generations.js";
 import type { Clock } from "../rooms.js";
 import { keySecretFromBytes, SECRET_BYTES } from "./key-secret.js";
-import type { Model } from "./model.js";
+import { failedCallText, type FailedCall, type Model } from "./model.js";
 import { SUGGESTED_BASE_URL, SUGGESTED_MODEL } from "./numbers.js";
 import { Pipeline } from "./pipeline.js";
 
@@ -89,6 +89,8 @@ export interface IdeaReport {
   readonly seconds: number;
   /** Every step, with every problem it found. */
   readonly steps: readonly Step[];
+  /** What the client knew about each call that failed (the live client only), by its step's number. */
+  readonly failedCalls: readonly { readonly step: number; readonly call: FailedCall }[];
 }
 
 export interface EvalReport {
@@ -119,10 +121,28 @@ export interface EvalOptions {
    * while GenAI Studio is busy.
    */
   readonly clock?: Clock;
+  /** Where the live client's facts about each failed call are heard (its onFailedCall), for the report. */
+  readonly failedCalls?: FailedCalls;
   /** Hears a line as each idea starts and ends. */
   readonly log?: (line: string) => void;
   /** Hears the report so far as each idea ends: the command writes it out each time. */
   readonly onIdea?: (report: EvalReport) => void;
+}
+
+/**
+ * Holds the facts of the call that just failed, from the live client's onFailedCall (heard before
+ * the call returns), until the eval takes them for that call's step.
+ */
+export class FailedCalls {
+  #last: FailedCall | undefined;
+  readonly hear = (call: FailedCall): void => {
+    this.#last = call;
+  };
+  take(): FailedCall | undefined {
+    const last = this.#last;
+    this.#last = undefined;
+    return last;
+  }
 }
 
 const systemClock: Clock = {
@@ -157,7 +177,19 @@ export async function runEval(options: EvalOptions): Promise<EvalReport> {
     saveKey(database, id, { sealed: keySecret.seal(id, options.key), last4: options.key.slice(-4), savedAt: Math.floor(clock.now() / 1000) });
     return id;
   };
-  const pipeline = new Pipeline({ database, model: options.model, keySecret, playtest: options.playtest, clock, log });
+  // Each call to the model in turn, with its facts if it failed: every step but a Playtest is one
+  // call (the pipeline's #ask), so an idea's calls and its steps line up.
+  let calls: (FailedCall | undefined)[] = [];
+  const model: Model = {
+    async complete(key, messages, callOptions) {
+      options.failedCalls?.take();
+      const answer = await options.model.complete(key, messages, callOptions);
+      calls.push(answer.ok ? undefined : options.failedCalls?.take());
+      return answer;
+    },
+    checkKey: (key) => options.model.checkKey(key),
+  };
+  const pipeline = new Pipeline({ database, model, keySecret, playtest: options.playtest, clock, log });
   const reports: IdeaReport[] = [];
   let stoppedBecause: string | null = null;
   const report = (): EvalReport => summed(reports, stoppedBecause === null ? 0 : ideas.length - reports.length, stoppedBecause, Math.round((clock.now() - began) / 1000));
@@ -165,6 +197,7 @@ export async function runEval(options: EvalOptions): Promise<EvalReport> {
     for (const [n, idea] of ideas.entries()) {
       log(`Idea ${n + 1}: started`);
       const started = clock.now();
+      calls = [];
       const accountId = accountFor(n);
       const result = pipeline.start(accountId, idea);
       if (result.ok) {
@@ -177,6 +210,11 @@ export async function runEval(options: EvalOptions): Promise<EvalReport> {
       }
       const done = result.ok ? generationById(database, result.generation.id) : undefined;
       const steps = done === undefined ? [] : stepsOf(database, done.id);
+      const callSteps = steps.filter((step) => step.kind !== "playtest");
+      // If they don't line up, no facts rather than facts at the wrong step.
+      const matched = callSteps.length === calls.length;
+      if (!matched) log(`Idea ${n + 1}: its calls and steps don't line up, so the report has no facts about its failed calls`);
+      const failedCalls = matched ? callSteps.flatMap((step, at) => calls.slice(at, at + 1).flatMap((call) => (call === undefined ? [] : [{ step: step.number, call }]))) : [];
       reports.push({
         idea,
         passed: done?.state === "ready",
@@ -187,6 +225,7 @@ export async function runEval(options: EvalOptions): Promise<EvalReport> {
         waits: steps.filter((step) => step.outcome === "rateLimited" || step.outcome === "unavailable").length,
         seconds: Math.round((clock.now() - started) / 1000),
         steps,
+        failedCalls,
       });
       log(`Idea ${n + 1}: ${done?.state === "ready" ? "passed" : `failed (${reports.at(-1)?.reason ?? "?"})`}`);
       // A failed call always ends its Generation, so it is then the last call made.
@@ -236,6 +275,8 @@ export function reportText(report: EvalReport): string {
     lines.push(`   Builds ${idea.builds}, type fixes ${idea.typeFixes}, asks ${idea.asks}, waits ${idea.waits}, ${idea.seconds} s.${idea.reason === null ? "" : ` ${idea.reason}`}`);
     for (const step of idea.steps) {
       lines.push(`   Step ${step.number} (${step.kind}): ${step.outcome ?? "under way"}`);
+      const failed = idea.failedCalls.find((entry) => entry.step === step.number);
+      if (failed !== undefined) lines.push(`     why: ${failedCallText(failed.call)}`);
       for (const problem of step.problems ?? []) lines.push(`     - ${problem.stage}${problem.line === undefined ? "" : `, line ${problem.line}`}: ${problem.message}`);
     }
   }
@@ -245,7 +286,8 @@ export function reportText(report: EvalReport): string {
 /** What the command needs from the world, so a test can give it its own. */
 export interface EvalCommandParts {
   readonly fakeModel: () => Model;
-  readonly liveModel: (baseUrl: string, model: string) => Model;
+  /** The real client; `onFailedCall` is to be its own, so the report can say why a call failed. */
+  readonly liveModel: (baseUrl: string, model: string, onFailedCall: (call: FailedCall) => void) => Model;
   readonly playtest: () => PlaytestRunner;
   readonly log: (line: string) => void;
   readonly clock?: Clock;
@@ -278,8 +320,10 @@ export async function evalCommand(argv: readonly string[], env: Record<string, s
     writeFileSync(join(folder, "eval-report.json"), `${JSON.stringify(report, null, 2)}\n`);
   };
   parts.log(plan.kind === "live" ? `A live run against ${plan.baseUrl}, model ${plan.model}.` : "A run against the development fake.");
+  const failedCalls = new FailedCalls();
   const report = await runEval({
-    model: plan.kind === "live" ? parts.liveModel(plan.baseUrl, plan.model) : parts.fakeModel(),
+    model: plan.kind === "live" ? parts.liveModel(plan.baseUrl, plan.model, failedCalls.hear) : parts.fakeModel(),
+    failedCalls,
     playtest: parts.playtest(),
     key: plan.kind === "live" ? plan.key : "fake-eval-key-0000",
     log: parts.log,

@@ -8,9 +8,9 @@ import { childProcessRunner, type PlaytestRunner, type RunResult } from "@boiler
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { Clock } from "../rooms.js";
 import { devFakeModel, FAKE_CONCEPT } from "./dev-fake.js";
-import { EVAL_IDEAS, evalCommand, planEval, reportText, runEval, type EvalReport } from "./eval.js";
+import { EVAL_IDEAS, evalCommand, FailedCalls, planEval, reportText, runEval, type EvalReport } from "./eval.js";
 import { ScriptedModel } from "./fake-model.js";
-import type { Model } from "./model.js";
+import { failedCallText, type FailedCall, type Model } from "./model.js";
 import { SUGGESTED_BASE_URL, SUGGESTED_MODEL } from "./numbers.js";
 import { REASONS } from "./pipeline.js";
 
@@ -116,6 +116,34 @@ describe("the report", () => {
     const report = await runEval({ model: new ScriptedModel([], { respond: () => ({ failure: "rateLimited" }) }), playtest: playtestOf([]), key: KEY, ideas: ["one", "two"], clock: tickingClock() });
     expect(report.ideas.map((idea) => [idea.passed, idea.reason, idea.asks, idea.waits])).toEqual([[false, REASONS.unavailable, 1, 5]]);
     expect(report.notRun).toEqual({ count: 1, why: REASONS.unavailable });
+  });
+
+  test("a failed call's facts, as the live client hears them, are in the report at its step, so a run that stopped says why", async () => {
+    const failedCalls = new FailedCalls();
+    const script = new ScriptedModel([CONCEPT, CODE, { failure: "rateLimited" }, { failure: "unavailable", timedOut: true }]);
+    const busy: FailedCall = { why: "busy", status: 200, seconds: 1, contentType: "application/json", answerChars: 0 };
+    const stuck: FailedCall = { why: "idleLimit", status: 200, seconds: 125, contentType: "text/event-stream", answerChars: 4_120 };
+    const facts = [undefined, undefined, busy, stuck];
+    // As the real client does: the facts are heard before the failed call returns.
+    const model: Model = {
+      async complete(key, messages, options) {
+        const call = facts.shift();
+        if (call !== undefined) failedCalls.hear(call);
+        return script.complete(key, messages, options);
+      },
+      checkKey: (key) => script.checkKey(key),
+    };
+    const report = await runEval({ model, failedCalls, playtest: playtestOf([]), key: KEY, ideas: ["one", "two", "three"], clock: tickingClock() });
+    expect(report.ideas.map((idea) => idea.failedCalls)).toEqual([
+      [],
+      [
+        { step: 1, call: busy },
+        { step: 2, call: stuck },
+      ],
+    ]);
+    const text = reportText(report);
+    expect(text).toContain(`   Step 2 (concept): timedOut\n     why: ${failedCallText(stuck)}\n`);
+    expect(text).toContain("     why: the idle limit fired: nothing arrived for too long; HTTP 200, 125 s, content-type text/event-stream, 4120 answer characters");
   });
 
   test("the whole set passes on the development fake through the real Playtest; and its 12 ideas are different, of one or two sentences", async () => {

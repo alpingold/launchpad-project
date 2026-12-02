@@ -20,7 +20,7 @@ import { genaiModel } from "./generations/model.js";
 
 process.exitCode = await evalCommand(process.argv.slice(2), process.env, {
   fakeModel: devFakeModel,
-  liveModel: (baseUrl, model) => genaiModel({ baseUrl, model }),
+  liveModel: (baseUrl, model, onFailedCall) => genaiModel({ baseUrl, model, onFailedCall }),
   playtest: () => childProcessRunner(),
   log: (line) => console.log(line),
 });
