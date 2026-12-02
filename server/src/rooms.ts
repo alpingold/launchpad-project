@@ -12,6 +12,7 @@
  */
 import { randomBytes as cryptoRandomBytes, timingSafeEqual } from "node:crypto";
 import { MAX_VIEW_BYTES } from "@boilergames/sdk/v1/engine";
+import { addressBlock } from "./limits.js";
 import {
   MAX_SEATS,
   PHONE_MESSAGES_PER_SECOND,
@@ -210,7 +211,8 @@ export class Rooms {
 
   /** A socket opened. Its id must be new: the transport never reuses one. */
   connected(id: ConnectionId, address: string): void {
-    const connection: Connection = { id, address, side: undefined, room: undefined, seat: undefined, second: -1, sent: 0, warned: false, cancelFirst: undefined };
+    // Every per-address limit below counts an IPv6 address by its /64 block (limits.ts).
+    const connection: Connection = { id, address: addressBlock(address), side: undefined, room: undefined, seat: undefined, second: -1, sent: 0, warned: false, cancelFirst: undefined };
     this.#connections.set(id, connection);
     // A socket that never says what it is holds a connection open for nothing.
     connection.cancelFirst = this.#options.clock.setTimeout(() => {

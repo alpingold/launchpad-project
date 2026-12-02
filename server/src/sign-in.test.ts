@@ -359,6 +359,16 @@ describe("limits", () => {
     await askForLink("later@purdue.edu");
   });
 
+  test("IPv6 addresses in one /64 block are one visitor, and IPv4 addresses are each their own", async () => {
+    for (let i = 0; i < EMAILS_PER_VISITOR_PER_HOUR; i++) await askForLink(`p${i}@purdue.edu`, `2001:db8:1:2::${(i + 1).toString(16)}`);
+    const refused = await call("POST", "/api/sign-in", { body: { email: "late@purdue.edu" }, headers: { "x-test-visitor": "2001:db8:1:2:aaaa:bbbb:cccc:dddd" } });
+    expect(refused.status).toBe(429);
+    await askForLink("late@purdue.edu", "2001:db8:1:3::1");
+    // Fifty neighbours on IPv4 are fifty visitors.
+    for (let i = 0; i < EMAILS_PER_VISITOR_PER_HOUR; i++) await askForLink(`q${i}@purdue.edu`, `198.51.100.${i}`);
+    await askForLink("last@purdue.edu", "198.51.100.200");
+  });
+
   test(`${EMAILS_PER_DAY} in a day from the whole site`, async () => {
     for (let i = 0; i < EMAILS_PER_DAY; i++) await askForLink(`p${i}@purdue.edu`, `visitor-${i}`);
     const refused = await call("POST", "/api/sign-in", { body: { email: "late@purdue.edu" }, headers: { "x-test-visitor": "someone-new" } });
