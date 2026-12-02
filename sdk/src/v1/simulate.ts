@@ -21,8 +21,9 @@ export const MAX_SIMULATED_EVENTS = 5_000;
 const TIMER_CHANCE = 1 / 20;
 /**
  * Leavers leave at random moments within the first this-many-times-their-number events. Early, and
- * the simulated clock leaves the timer alone until everyone has come and gone, so a short Match
- * still sees every one of them; only a Game that ends sooner on its own can cut one short.
+ * the simulated clock leaves the timer alone until every leaver has gone (and, from the first
+ * joiner's arrival, until every joiner has come), so a short Match still sees every one of them;
+ * only a Game that ends sooner on its own can cut one short.
  */
 const WINDOW_PER_LEAVER = 2;
 /**
@@ -138,6 +139,8 @@ class Run {
   private readonly joinedAfter = new Map<string, number>();
   private readonly latecomerIds: ReadonlySet<string>;
   private steps = 0;
+  /** Whether any joiner has arrived yet: until one has, the run must be the measured run. */
+  private joinerArrived = false;
 
   constructor(
     private readonly match: Match,
@@ -151,7 +154,8 @@ class Run {
     this.latecomerIds = new Set(joins.map((j) => j.who.id));
     const window = WINDOW_PER_LEAVER * leavers;
     const leaves = Array.from({ length: leavers }, () => ({ at: rng.int(0, window - 1), who: "leaver" as const }));
-    // Stable sort, leaves first: a leave and a join on the same event happen in that order.
+    // Soonest first. When a leave and a join are due on the same event, the join is handled first
+    // (see nextEvent), and the leave on the event after.
     this.comings = [...leaves, ...joins].sort((a, b) => a.at - b.at);
   }
 
@@ -233,7 +237,14 @@ class Run {
     }
 
     const timerRunning = this.match.snapshot().timerRunning;
-    const clockMayRunOut = this.comings.length === 0 && this.rng.next() < TIMER_CHANCE;
+    // The clock is held while a leaver is still to go, and no number is drawn for it: the measured
+    // run has the same leavers, so both runs skip the same draws.
+    const leaverToGo = this.comings.some((c) => c.who === "leaver");
+    // A joiner still to come must not change what is drawn, or the run would part from the measured
+    // one before the first arrives. So the number is drawn first, then set aside if the clock is held
+    // for joiners, which it is only from the first one's arrival until the last one's.
+    const byChance = !leaverToGo && this.rng.next() < TIMER_CHANCE;
+    const clockMayRunOut = byChance && !(this.joinerArrived && this.comings.length > 0);
     if (timerRunning && (able.length === 0 || clockMayRunOut)) return this.match.timerFired();
     if (able.length === 0) return "stuck";
 
@@ -258,6 +269,7 @@ class Run {
 
   /** New Players arrive. The Engine takes them in, or leaves them waiting: "ignored", no problem. */
   private join(newcomers: readonly Player[]): Outcome {
+    this.joinerArrived = true;
     this.present = [...this.present, ...newcomers];
     return this.noteArrivals(this.match.setPlayers(this.present));
   }

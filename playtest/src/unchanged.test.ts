@@ -37,9 +37,9 @@ export default defineGame<{ phase: string; taps: number }, { type: "tap" }>({
 
 const CASES: [string, string, string][] = [
   ["Best Word", BEST_WORD, "0dac7959ee1a83d0cb3bb310585f63c27e76e219c2a2bd02be3bd726ad7429ff"],
-  ["the Official game allotments", file("../../games/src/allotments/index.ts"), "7bccbb1952a378c43e283850075256147cdd71add8698be0f555113b8da6e929"],
+  ["the Official game allotments", file("../../games/src/allotments/index.ts"), "a463aeedab60cfafbb535ed57eb0e9141ecdbd67739ee492e9994f15bd486132"],
   ["the Official game scribble-pick", file("../../games/src/scribble-pick/index.ts"), "557abf3a01df5cd0bd57205821697777f63f6c45644419f5c3cc7fef7d610ee9"],
-  ["the Official game sum-it-up", file("../../games/src/sum-it-up/index.ts"), "7d68ddcde738e24dfcf38e13c103c1224b92556824ab002991b91478facaf753"],
+  ["the Official game sum-it-up", file("../../games/src/sum-it-up/index.ts"), "05768fb988c24f9d0cbc3b45109f264f995d8228da10fafdf22206b3face70ef"],
   ["a Game with a phase in its state", game(), "429563277b220bbc2cdc3c4d800f93706890faec0fe914431562fcc0e3764504"],
   ["a type error", game({ top: `const count: number = "three";` }), "1069dea5cec1af1268727802fd3656f3982387c4596e1a6995da3233af01ebbe"],
   ["a bundle problem: a global of its own", game({ top: `(globalThis as Record<string, unknown>)["extra"] = 1;` }), "720f6729e9c1b3d46aa0f8d08598a5ad851ed7962da7baa2deb95b6be6e5c575"],
