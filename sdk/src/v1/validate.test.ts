@@ -177,10 +177,12 @@ describe("Actions inside a View", () => {
   });
 
   test("must be JSON: no functions, Dates, NaN or holes JSON would turn into null", () => {
-    expect(controllerProblems(button({ type: "go", at: new Date(0) }))).toEqual(["parts[0].action.at: must be plain data (text, numbers, true/false, null, lists and plain objects)"]);
-    expect(controllerProblems(button({ type: "go", f: () => 1 }))).toHaveLength(1);
-    expect(controllerProblems(button({ type: "go", n: NaN }))).toEqual(["parts[0].action.n: must be a finite number: JSON can't carry NaN or Infinity"]);
-    expect(controllerProblems(button({ type: "go", list: [undefined] }))).toEqual(["parts[0].action.list[0]: must not be undefined: JSON turns it into null"]);
+    expect(controllerProblems(button({ type: "go", at: new Date(0) }))).toEqual(["parts[0].action.at: is a Date, not a plain object"]);
+    expect(controllerProblems(button({ type: "go", f: () => 1 }))).toEqual(["parts[0].action.f: is a function"]);
+    expect(controllerProblems(button({ type: "go", n: NaN }))).toEqual(["parts[0].action.n: is NaN, which JSON turns into null"]);
+    expect(controllerProblems(button({ type: "go", list: [undefined] }))).toEqual(["parts[0].action.list[0]: is undefined; use null instead"]);
+    // Every problem in an Action is listed, not only the first.
+    expect(controllerProblems(button({ type: "go", a: 1n, b: [new Map()] }))).toEqual(["parts[0].action.a: is a bigint", "parts[0].action.b[0]: is a Map, not a plain object"]);
   });
 
   test(`may nest at most ${MAX_ACTION_DEPTH} levels, and a cycle is refused, not walked forever`, () => {

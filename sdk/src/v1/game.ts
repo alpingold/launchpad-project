@@ -11,12 +11,9 @@ import type { ControllerView, Look, ScreenView } from "./kit.js";
 /** The SDK version a Game written against this folder is recorded with. */
 export const SDK_VERSION = 1;
 
-/** Anything `JSON.stringify` keeps whole. A Game's state and its Actions are made only of this. */
-export type Json = string | number | boolean | null | readonly Json[] | { readonly [key: string]: Json };
-
 /**
  * `T` itself if it is plain data, and a type nothing fits if it isn't (it holds a function, a Map,
- * a Date...). Unlike {@link Json}, this accepts interfaces.
+ * a Date...). It accepts interfaces, which a plain union of JSON's types would not.
  */
 export type PlainData<T> = T extends string | number | boolean | null
   ? T
