@@ -41,7 +41,7 @@ interface Saved {
    * The Match being played. `game` is kept with it: after a reload the list may no longer name its
    * Version (a newer one published, or one only its Creator can play).
    */
-  readonly match?: { readonly gameId: string; readonly game?: GameListing; readonly snapshot: unknown; readonly timerDeadline: number | null };
+  readonly match?: { readonly game: GameListing; readonly snapshot: unknown; readonly timerDeadline: number | null };
 }
 
 /** What the Screen says when a Game's code is refused: only its Creator may load an unpublished Version. */
@@ -81,7 +81,7 @@ export class ScreenRoom {
   #connection: Connection<ServerToScreen> | undefined;
   #saved: Saved | undefined = load<Saved>(SAVED);
   #frame: GameFrame | undefined;
-  /** The Game the frame is playing. */
+  /** The Game the frame is playing: set before every frame is made, so there is one whenever a frame answers. */
   #game: GameListing | undefined;
   /** The Version to try out, from the address (/screen?play=<id>). */
   readonly #play: string | null;
@@ -269,8 +269,7 @@ export class ScreenRoom {
   }
 
   #announce(): void {
-    const game = this.#game;
-    if (game === undefined) return;
+    const game = this.#game!;
     this.#connection?.send({ type: "startMatch", match: { gameId: game.id, title: game.title, look: game.look ?? {} } });
   }
 
@@ -279,11 +278,9 @@ export class ScreenRoom {
   }
 
   async #resumeMatch(match: NonNullable<Saved["match"]>): Promise<void> {
-    // Saved before the Game was kept with the Match: the list, if it still names it.
-    const game = match.game ?? this.state.games.find((g) => g.id === match.gameId) ?? { id: match.gameId, title: "The Game", players: { min: 1, max: 16 } };
-    this.#game = game;
+    this.#game = match.game;
     this.#announced = true;
-    const bundle = await codeOf(match.gameId);
+    const bundle = await codeOf(match.game.id);
     if (bundle === undefined) {
       // Its code is refused now (taken down, or the Creator signed out): the Match can't go on.
       this.#endMatch({ type: "endMatch", reason: "broken" });
@@ -318,7 +315,7 @@ export class ScreenRoom {
       this.#endMatch({ type: "endMatch", reason: "broken" });
       return this.#set({ notice: `The Game stopped: ${result.problem}` });
     }
-    const game = this.#game;
+    const game = this.#game!;
     if (!this.#announced) {
       this.#announced = true;
       this.#sent.clear();
@@ -334,11 +331,11 @@ export class ScreenRoom {
       return this.#set({ notice: `The Game broke: ${outcome.problem}` });
     }
     const deadline = this.#frame?.timerDeadline ?? null;
-    this.#set({ phase: "match", match: { title: game?.title ?? "", look: game?.look, view: result.views.screen, timerEndsAt: deadline } });
+    this.#set({ phase: "match", match: { title: game.title, look: game.look, view: result.views.screen, timerEndsAt: deadline } });
     if (outcome.status === "ignored") return;
     this.#latestViews = result.views.controllers;
     this.#sendViews(result.views.controllers, deadline);
-    this.#saved = { ...this.#saved!, match: { gameId: game?.id ?? "", ...(game === undefined ? {} : { game }), snapshot: result.snapshot, timerDeadline: deadline } };
+    this.#saved = { ...this.#saved!, match: { game, snapshot: result.snapshot, timerDeadline: deadline } };
     save(SAVED, this.#saved);
   }
 
