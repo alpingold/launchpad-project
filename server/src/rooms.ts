@@ -476,8 +476,9 @@ export class Rooms {
         return;
       }
       case "chooseGame":
-        // Nothing new: nobody is told. (The Screen says it again every time its Room opens.)
-        if (room.chosen === message.title) return;
+        // Only in the Lobby (with the last Match's result or without): during a Match there is
+        // nothing to choose. Nothing new: nobody is told.
+        if (room.match !== null || room.chosen === message.title) return;
         room.chosen = message.title;
         return this.#broadcast(room);
       case "removeSeat": {

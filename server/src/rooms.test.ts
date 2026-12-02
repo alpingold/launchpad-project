@@ -858,6 +858,23 @@ describe("the chosen Game", () => {
     expect(h.lastRoom(ada.phone)).toMatchObject({ match: null, chosen: "Sum It Up" });
   });
 
+  test("it is chosen in the Lobby only: said during a Match, it changes nothing and nobody is told", () => {
+    const h = harness();
+    const { screen, code } = h.openRoom();
+    const ada = h.join(code, "Ada");
+    h.say(screen, { type: "chooseGame", title: "Sum It Up" });
+    h.say(screen, { type: "startMatch", match: MATCH });
+    const before = h.messages(ada.phone).length;
+    h.say(screen, { type: "chooseGame", title: "Allotments" });
+    h.say(screen, { type: "chooseGame", title: null });
+    expect(h.messages(ada.phone)).toHaveLength(before);
+    h.say(screen, { type: "endMatch", reason: "finished" });
+    expect(h.lastRoom(ada.phone).chosen).toBe("Sum It Up");
+    // Back in the Lobby, with the last Match's result on show, it can be chosen again.
+    h.say(screen, { type: "chooseGame", title: "Allotments" });
+    expect(h.lastRoom(ada.phone).chosen).toBe("Allotments");
+  });
+
   test("a phone can't choose: the message is the Screen's alone, and the Room stays as it was", () => {
     const h = harness();
     const { screen, code } = h.openRoom();
