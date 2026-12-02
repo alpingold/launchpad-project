@@ -209,7 +209,8 @@ for the ones they like.
   a clock, no sockets); transport (`ws`: refuses a socket from another origin or over the per-address
   cap, pings, drops a socket that doesn't read, checks each message against its schema); the site
   (Express: the client, `/api/library` and each Game's bundle, and `/api/config`, which tells the
-  Screen where the Game frame is); and the game domain's server (its one page).
+  pages where the Game frame is and the limits the site holds a Game and a visitor's text to, so no
+  page keeps a copy); and the game domain's server (its one page).
 
 **Making Games**
 - A Generation is: Concept → the Creator's approval or edits → Build → Playtest, with failures going

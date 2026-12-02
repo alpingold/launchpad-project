@@ -9,9 +9,10 @@ import { join } from "node:path";
 import type { PlaytestRunner } from "@boilergames/playtest/client";
 import express, { type ErrorRequestHandler, type Express, type RequestHandler } from "express";
 import type { Database } from "./db/database.js";
-import { GAME_LIMITS, gameRoutes, UPLOAD_PATHS, uploadBodies, type Listing, type OfficialGames } from "./games.js";
+import { DESCRIPTION_MAX, GAME_LIMITS, gameRoutes, UPLOAD_PATHS, uploadBodies, type Listing, type OfficialGames } from "./games.js";
 import { generationRoutes } from "./generations/generation-routes.js";
 import { keyRoutes } from "./generations/key-routes.js";
+import { MAX_IDEA_CHARS, MAX_REQUEST_CHARS } from "./generations/numbers.js";
 import type { KeySecret } from "./generations/key-secret.js";
 import type { Model } from "./generations/model.js";
 import { Pipeline } from "./generations/pipeline.js";
@@ -19,7 +20,7 @@ import { libraryRoutes } from "./library.js";
 import type { Mail } from "./mail.js";
 import { playCounter } from "./plays.js";
 import type { Clock, EndedMatch } from "./rooms.js";
-import { signInRoutes } from "./sign-in.js";
+import { DISPLAY_NAME_MAX, DISPLAY_NAME_MIN, signInRoutes } from "./sign-in.js";
 
 export interface SiteOptions {
   /** The built client: client/dist. Never the frame's build, which lives apart in client/dist-frame. */
@@ -150,9 +151,11 @@ export function createSite(options: SiteOptions & SiteParts): Site {
   app.use(generationRoutes({ database: options.database, pipeline, signedIn: signIn.signedIn }));
 
   // What the pages need to know about this deployment: where the Game frame is served, and the
-  // limits a Game is held to (for /make), and whether the AI maker is on.
+  // limits a Game is held to (for /make), how long what a visitor types may be, and whether the AI
+  // maker is on.
+  const lengths = { displayNameMin: DISPLAY_NAME_MIN, displayNameMax: DISPLAY_NAME_MAX, descriptionMax: DESCRIPTION_MAX, ideaMax: MAX_IDEA_CHARS, noteMax: MAX_REQUEST_CHARS };
   app.get("/api/config", (_request, response) => {
-    response.json({ frameUrl: options.frameUrl, limits: GAME_LIMITS, aiMaker });
+    response.json({ frameUrl: options.frameUrl, limits: GAME_LIMITS, lengths, aiMaker });
   });
 
   app.use(express.static(options.clientDist, { index: "index.html", dotfiles: "deny" }));
