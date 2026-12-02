@@ -1,7 +1,11 @@
 // /library/<id>: one Game's page, by its Game id (an Official game by its name), and Host this Game,
-// which opens a Screen offering it. In the site's own style for now: wearing the Game's Look, its
-// Votes, its Creator's Avatar and reporting a problem each have a place here when they are built.
+// which opens a Screen offering it. Between the site's top bar and its foot the page is drawn in
+// the Game's own Look, filled in the way a Match fills it (kit/look-style.ts): its colours, its
+// typeface, its corners. Its Votes, its Creator's Avatar and reporting a problem each have a place
+// here when they are built.
 import { useEffect, useState } from "react";
+import "../kit/fonts.css";
+import { lookStyle } from "../kit/look-style.js";
 import { hostAddress, libraryEntry, madeBy, playersFact, playsFact, type LibraryEntry } from "../library/library-api.js";
 import { Notice } from "./Notice.js";
 import { PageShell } from "./PageShell.js";
@@ -18,18 +22,29 @@ export function LibraryGamePage({ id }: { id: string }) {
   }, [id]);
 
   return (
-    <PageShell nav name="library-game" back={{ to: "/library", label: "Back to the Library" }}>
+    <PageShell nav name="library-game" back={game === null ? BACK : undefined}>
       <Notice role="alert">{error}</Notice>
       {game === null ? null : <GameShown game={game} />}
     </PageShell>
   );
 }
 
-function GameShown({ game }: { game: LibraryEntry }) {
+/** The way back. In the site's style until the Game is known, then in the Game's Look with the rest. */
+const BACK = { to: "/library", label: "Back to the Library" };
+
+/**
+ * The Game, in its own Look. Only the Look's own pairs of colours are used, the ones the Playtest
+ * checked can be read: its text on its background and on its surface, and black or white on its
+ * accent. Nothing is dimmed, and none of the site's colours come in here.
+ */
+export function GameShown({ game }: { game: LibraryEntry }) {
   const players = playersFact(game.players);
   const plays = playsFact(game.plays);
   return (
-    <>
+    <div className="library-game-look" style={lookStyle(game.look)}>
+      <p className="page-back">
+        <a href={BACK.to}>{BACK.label}</a>
+      </p>
       <h1>{game.title}</h1>
       {/* Straight under the title: on a phone, a long description mustn't push the one thing to do off the screen. */}
       <p className="page-actions">
@@ -50,6 +65,6 @@ function GameShown({ game }: { game: LibraryEntry }) {
           {plays.count === null ? null : <b>{plays.count}</b>} {plays.word}
         </li>
       </ul>
-    </>
+    </div>
   );
 }

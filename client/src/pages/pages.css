@@ -429,13 +429,25 @@ a { color: inherit; text-underline-offset: 3px; }
 .library-search { flex: 1 1 260px; }
 .library-search:focus, .library-people select:focus, .page-form :is(input, textarea, select):focus, .make-prompt textarea:focus { border-color: var(--site-ink); }
 .library-people { display: flex; flex-direction: column; gap: var(--site-space-2); }
-/* A Game's own page. */
+/* A Game's own page: between the site's top bar and its foot, everything is drawn in the Game's Look
+   (the --kit- variables, kit/look-style.ts), from edge to edge of the page. Only the pairs of
+   colours a Look is checked for are used: its text on its background and on its surface, and black
+   or white on its accent. Nothing is dimmed, and none of the site's colours come in. */
+.library-game { --library-game-edge: var(--site-space-8); }
+.library-game .page-main { margin-top: var(--site-space-6); }
+.library-game .site-foot { margin-top: 0; }
+.library-game-look { display: flex; flex-direction: column; gap: var(--site-space-6); margin-inline: calc(-1 * var(--library-game-edge)); padding: var(--site-space-8) var(--library-game-edge); background: var(--kit-background); color: var(--kit-text); font-family: var(--kit-font); }
+.library-game-look :focus-visible { outline-color: currentColor; }
+.library-game-look .page-back { color: inherit; }
+.page .library-game-look h1 { font: 700 var(--site-heading-1) / 1 var(--kit-font); letter-spacing: 0; text-transform: none; }
+.library-game-look .page-button { font-family: var(--kit-font); font-weight: 700; letter-spacing: 0; text-transform: none; background: var(--kit-accent); color: var(--kit-on-accent); border-color: var(--kit-accent); border-radius: var(--kit-radius); }
 .library-game-description { font-size: var(--site-button-text); line-height: 1.45; max-width: 34em; white-space: pre-line; overflow-wrap: anywhere; }
 .library-game h1, .library-game-maker { overflow-wrap: anywhere; }
-.library-game-maker { display: flex; flex-wrap: wrap; align-items: center; gap: var(--site-space-3) var(--site-space-4); color: var(--site-quiet-ink); }
+.library-game-maker { display: flex; flex-wrap: wrap; align-items: center; gap: var(--site-space-3) var(--site-space-4); }
+.library-game-look .site-by { font-family: var(--kit-font); background: transparent; color: inherit; border: var(--site-thick) solid currentColor; border-radius: var(--kit-radius); }
 .library-game-facts { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: var(--site-space-4); }
-.library-game-facts li { background: var(--site-surface); border-radius: var(--site-radius); padding: var(--site-space-5) var(--site-button-text); min-width: 150px; box-sizing: border-box; font-size: var(--site-small-text); color: var(--site-quiet-ink); }
-.library-game-facts b { display: block; font: 800 var(--site-button-text-big) / 1.1 var(--site-display); letter-spacing: var(--site-letters-2); text-transform: uppercase; color: var(--site-ink); }
+.library-game-facts li { background: var(--kit-surface); border-radius: var(--kit-radius); padding: var(--site-space-5) var(--site-button-text); min-width: 150px; box-sizing: border-box; font-size: var(--site-small-text); }
+.library-game-facts b { display: block; font-size: var(--site-button-text-big); line-height: 1.1; }
 
 /* Forms: a small label over each box, and boxes large enough for a thumb. */
 .page-form { display: flex; flex-direction: column; gap: var(--site-space-5); min-width: 0; }
@@ -595,6 +607,8 @@ a { color: inherit; text-underline-offset: 3px; }
   .site-sort { width: 100%; }
   .site-sort button { padding-inline: var(--site-space-3); font-size: var(--site-text); }
   .library-people { flex: 1 1 100%; }
+  .library-game { --library-game-edge: var(--site-narrow-pad); }
+  .library-game-look { padding-block: var(--site-space-6); }
   .library-game-description { font-size: var(--site-button-text-small); }
   .library-game-facts li { flex: 1 1 40%; min-width: 0; }
   .my-version { grid-template-columns: var(--site-space-6) minmax(0, 1fr); gap: var(--site-space-4); }
