@@ -26,7 +26,8 @@ test("signs in with the emailed link, picks a name, stays signed in, and signs o
   await page.getByRole("link", { name: "Sign in" }).click();
   await page.getByLabel("Purdue email").fill(email);
   await page.getByRole("button", { name: "Email me a link" }).click();
-  await expect(page.getByRole("status")).toContainText(`Check your email at ${email}`);
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  await expect(page.getByRole("status")).toContainText(`We sent a sign-in link to ${email}`);
 
   // Opened, as a mail scanner would, and opened again: neither uses it up.
   const link = await linkFor(email);
@@ -57,6 +58,45 @@ test("signs in with the emailed link, picks a name, stays signed in, and signs o
   await reopened.reload();
   await expect(reopened.getByRole("link", { name: "Sign in" })).toBeVisible();
   await expect(reopened.getByText("Signed in as")).toHaveCount(0);
+});
+
+test("the check-your-email page sends the link again, or goes back for another address", async ({ context }, info) => {
+  const { email } = someone(info.project.name);
+  const mailsTo = async (address: string) => (await sentMail()).filter((message) => message.to === address).length;
+  const page = context.pages()[0] ?? (await context.newPage());
+  await page.goto(`${APP}/sign-in`);
+  await page.getByLabel("Purdue email").fill(email);
+  await page.getByRole("button", { name: "Email me a link" }).click();
+  await expect(page.getByRole("status")).toContainText(`We sent a sign-in link to ${email}`);
+  expect(await mailsTo(email)).toBe(1);
+
+  // Send it again: a second email to the same address, and the page says so.
+  await page.getByRole("button", { name: "Send it again" }).click();
+  await expect(page.getByRole("status")).toContainText(`We sent another sign-in link to ${email}`);
+  expect(await mailsTo(email)).toBe(2);
+  // The newer link is the one to open: it signs in.
+  await page.goto(await linkFor(email));
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+
+  // Use another address: the empty form again, and the next link goes to the new address only.
+  await page.goto(`${APP}/sign-in`);
+  await page.getByLabel("Purdue email").fill(email);
+  await page.getByRole("button", { name: "Email me a link" }).click();
+  await page.getByRole("button", { name: "Use another address" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByLabel("Purdue email")).toHaveValue("");
+  const other = someone(info.project.name).email;
+  await page.getByLabel("Purdue email").fill(other);
+  await page.getByRole("button", { name: "Email me a link" }).click();
+  await expect(page.getByRole("status")).toContainText(`We sent a sign-in link to ${other}`);
+  expect(await mailsTo(other)).toBe(1);
+  expect(await mailsTo(email)).toBe(3);
+
+  // A fourth to one address in 15 minutes is refused, and the page says why.
+  await page.getByRole("button", { name: "Use another address" }).click();
+  await page.getByLabel("Purdue email").fill(email);
+  await page.getByRole("button", { name: "Email me a link" }).click();
+  await expect(page.getByRole("alert")).toContainText("Too many sign-in emails have been asked for.");
 });
 
 test("signing out, then the same link again: it was used, and says so", async ({ context }, info) => {

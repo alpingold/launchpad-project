@@ -7,8 +7,8 @@ export const CONTACT = "hello@boilergames.party";
 
 export function PrivacyPage() {
   return (
-    <PageShell name="privacy" back={{ to: "/", label: "BoilerGames" }} title="Privacy">
-      <p>What BoilerGames keeps about you, where, and for how long. It says what the site's code does.</p>
+    <PageShell nav width="narrow" name="privacy" title="Privacy">
+      <p className="page-lead">What BoilerGames keeps about you, where, and for how long. It says what the site's code does.</p>
 
       <section>
         <h2>If you have an account</h2>

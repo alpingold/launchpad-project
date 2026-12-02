@@ -57,23 +57,29 @@ test("a stranger searches the Library, filters and sorts it, opens a Game's page
   const page = await stranger.newPage();
   await page.goto(`${APP}/`);
   await page.getByRole("link", { name: "Browse the Library" }).click();
-  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "The Library", exact: true })).toBeVisible();
+  // It says how many Games it has.
+  await expect(page.getByRole("status")).toHaveText(/^\d+ Games$/);
+  const total = Number.parseInt((await page.getByRole("status").textContent()) ?? "", 10);
   // The Official games are there for everyone.
   await expect(page.getByRole("listitem", { name: "Allotments", exact: true })).toContainText("Official");
 
   // Search finds both by a word in their descriptions, and only them.
   await page.getByLabel("Search").fill(`garden ${tag}`);
   await expect(cardTitles(page)).toHaveText([`Aster ${tag}`, `Zinnia ${tag}`]);
+  await expect(page.getByRole("status")).toHaveText(`2 of ${total} Games match`);
   await expect(page.getByRole("listitem", { name: `Zinnia ${tag}` })).toContainText(`3 to 8 players`);
   await expect(page.getByRole("listitem", { name: `Zinnia ${tag}` })).toContainText(`by ${name}`);
   await expect(page.getByRole("listitem", { name: `Zinnia ${tag}` })).toContainText("Not played yet");
 
   // Sorting: newest puts Zinnia first; A–Z puts it back; most played (both unplayed) goes by title.
-  await page.getByLabel("Sort by").selectOption({ label: "Newest" });
+  const sortBy = (order: string) => page.getByRole("radiogroup", { name: "Sort by" }).getByRole("radio", { name: order }).click();
+  await sortBy("Newest");
+  await expect(page.getByRole("radio", { name: "Newest" })).toBeChecked();
   await expect(cardTitles(page)).toHaveText([`Zinnia ${tag}`, `Aster ${tag}`]);
-  await page.getByLabel("Sort by").selectOption({ label: "Most played" });
+  await sortBy("Most played");
   await expect(cardTitles(page)).toHaveText([`Aster ${tag}`, `Zinnia ${tag}`]);
-  await page.getByLabel("Sort by").selectOption({ label: "A–Z" });
+  await sortBy("A–Z");
   await expect(cardTitles(page)).toHaveText([`Aster ${tag}`, `Zinnia ${tag}`]);
 
   // Six people: Aster takes at most 4.
@@ -81,6 +87,15 @@ test("a stranger searches the Library, filters and sorts it, opens a Game's page
   await expect(cardTitles(page)).toHaveText([`Zinnia ${tag}`]);
   await page.getByLabel("How many of you are there?").selectOption("4");
   await expect(cardTitles(page)).toHaveText([`Aster ${tag}`, `Zinnia ${tag}`]);
+
+  // A search that finds nothing says so, and offers the whole Library back.
+  await page.getByLabel("Search").fill(`nothing-is-called-${tag}`);
+  await expect(page.getByRole("status")).toHaveText("No Game matches");
+  await expect(cardTitles(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Show the whole Library" }).click();
+  await expect(page.getByRole("status")).toHaveText(`${total} Games`);
+  await expect(page.getByLabel("How many of you are there?")).toHaveValue("");
+  await page.getByLabel("Search").fill(`garden ${tag}`);
 
   // A Game's page, by its Game id.
   await page.getByRole("link", { name: `Zinnia ${tag}` }).click();

@@ -25,8 +25,8 @@ export function MakePage() {
   }
 
   return (
-    <PageShell name="make" back={{ to: "/my/games", label: "My Games" }} title="Write a Game with any AI, or by hand">
-      <p>
+    <PageShell nav width="narrow" name="make" back={{ to: "/my/games", label: "My Games" }} title="Write a Game with any AI, or by hand">
+      <p className="page-lead">
         A Game is one TypeScript file, written against the site's SDK. Ask any AI chat to write it with the prompt below, or write it yourself, then upload it on My Games. The
         Playtest checks every Version and tells you each problem it finds.
       </p>
@@ -35,7 +35,7 @@ export function MakePage() {
         <>
           <section>
             <h2>The rules a file must follow</h2>
-            <ul>
+            <ul className="site-points">
               {fileRules(limits).map((rule) => (
                 <li key={rule}>{rule}</li>
               ))}
@@ -43,7 +43,7 @@ export function MakePage() {
           </section>
           <section>
             <h2>What the Playtest does with it</h2>
-            <ol>
+            <ol className="site-points">
               {playtestSteps(limits).map((step) => (
                 <li key={step}>{step}</li>
               ))}
@@ -51,18 +51,20 @@ export function MakePage() {
           </section>
           <section className="make-prompt">
             <h2>A prompt to start from</h2>
-            <p>The rules, the SDK's types and a place for your idea. Copy it into any AI chat.</p>
+            <p className="page-lead">The rules, the SDK's types and a place for your idea. Copy it into any AI chat.</p>
             <textarea aria-label="The prompt" readOnly value={prompt} rows={12} onFocus={(event) => event.currentTarget.select()} />
-            <button type="button" className="page-button" onClick={() => void copy()}>
-              Copy the prompt
-            </button>
+            <p className="page-actions">
+              <button type="button" className="page-button" onClick={() => void copy()}>
+                Copy the prompt
+              </button>
+            </p>
             {copied === null ? null : <p role="status">{copied}</p>}
           </section>
         </>
       )}
       <section>
         <h2>The SDK's types</h2>
-        <p>Everything a Game may import from @boilergames/sdk/v1, with what each part is for.</p>
+        <p className="page-lead">Everything a Game may import from @boilergames/sdk/v1, with what each part is for.</p>
         <details>
           <summary>Show the types</summary>
           <pre className="make-types">{sdkTypes}</pre>

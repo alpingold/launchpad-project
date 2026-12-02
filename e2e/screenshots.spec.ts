@@ -4,7 +4,10 @@
 // The pictures go to .scratch/rewrite/screenshots/ (kept out of git), or to the folder SHOTS_DIR names.
 import type { BrowserContext, Page } from "@playwright/test";
 import { fileURLToPath } from "node:url";
+import { FAKE_FAIL } from "../server/src/generations/dev-fake.js";
+import { BEST_WORD, BROKEN, NEWER, settles, someone, uploadGame, versionLine } from "./creator-helpers.js";
 import { expect, test } from "./fixtures.js";
+import { sentMail } from "./mail.js";
 import { APP } from "./origins.js";
 import { startGame } from "./site-helpers.js";
 
@@ -322,4 +325,112 @@ test("screenshots, the pages people play on: home, the Screen and the phone, fro
   await hostPhone.goto(`${APP}/screen`);
   await expect(hostPhone.getByLabel("Room Code")).toBeVisible();
   await shootAll(hostPhone, "screen-lobby-on-a-phone");
+});
+
+/** One page at a laptop's width and at a phone's, the whole page each time. */
+async function shootBoth(page: Page, name: string): Promise<void> {
+  await page.setViewportSize(LAPTOP.viewport);
+  await shootAll(page, `${name}-laptop`);
+  await page.setViewportSize(PHONE.viewport);
+  await shootAll(page, `${name}-phone`);
+  await page.setViewportSize(LAPTOP.viewport);
+}
+
+test("screenshots, the Library and the Creator's pages: signing in, My Games, a Game, the AI maker, privacy", async ({ another }, info) => {
+  test.setTimeout(300_000);
+  const page = await (await another("creator-pages", LAPTOP)).newPage();
+  const { email, name } = someone(info.project.name);
+
+  // Signing in: asking, the check-your-email page, the link's page, a display name.
+  await page.goto(`${APP}/my/games`);
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await page.getByLabel("Purdue email").fill(email);
+  await shootBoth(page, "sign-in");
+  await page.getByRole("button", { name: "Email me a link" }).click();
+  await expect(page.getByRole("status")).toBeVisible();
+  await shootBoth(page, "sign-in-check-your-email");
+  const link = /http:\S+/.exec((await sentMail()).filter((message) => message.to === email).at(-1)?.text ?? "")?.[0] ?? "";
+  await page.goto(link);
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await shootBoth(page, "sign-in-the-links-page");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByLabel("Display name")).toBeVisible();
+  await page.getByLabel("Display name").fill(name);
+  await shootBoth(page, "sign-in-display-name");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("heading", { name: "My Games" })).toBeVisible();
+  // The same link again: it was used.
+  const used = await (await another("used-link", PHONE)).newPage();
+  await used.goto(link);
+  await used.getByRole("button", { name: "Sign in" }).click();
+  await expect(used.getByRole("alert")).toBeVisible();
+  await shootAll(used, "sign-in-link-ran-out-phone");
+
+  // My Games, empty; then a Game with three Versions: one published, one failed, one newer.
+  await expect(page.getByText("You haven't uploaded a Game yet.")).toBeVisible();
+  await shootBoth(page, "my-games-empty");
+  await uploadGame(page, BEST_WORD);
+  await settles(page, 1, "Ready");
+  await page.getByLabel("Description").fill("Everyone writes one word for the prompt, then the room votes for the best.");
+  await page.getByRole("button", { name: "Save the description" }).click();
+  await versionLine(page, 1).getByRole("button", { name: "Publish" }).click();
+  await expect(versionLine(page, 1)).toContainText("Published");
+  for (const [number, source, state] of [[2, BROKEN, "Failed its check"], [3, NEWER, "Ready"]] as const) {
+    await page.getByLabel("Or paste the code").fill(source);
+    await page.getByRole("button", { name: "Upload this Version" }).click();
+    await settles(page, number, state);
+  }
+  await versionLine(page, 3).getByRole("button", { name: "See what changed" }).click();
+  await expect(page.locator(".my-diff")).toBeVisible();
+  await shootBoth(page, "my-game");
+  const gameId = decodeURIComponent(new URL(page.url()).pathname.split("/").at(-1) ?? "");
+
+  // The key, and the AI maker: an idea, its Concept to review, a Generation that is ready and one that failed.
+  await page.goto(`${APP}/my/genai-key`);
+  await expect(page.getByText("No key is saved.")).toBeVisible();
+  await shootBoth(page, "key-none-saved");
+  await page.getByLabel("GenAI Studio key").fill(`sk-shots-${Date.now().toString(36)}-7Q2F`);
+  await page.getByRole("button", { name: "Save the key" }).click();
+  await expect(page.getByText("Your key ending in 7Q2F is saved.")).toBeVisible();
+  await shootBoth(page, "key-saved");
+  await page.goto(`${APP}/make/ai`);
+  await page.getByLabel("Your idea").fill("Everyone gets a pretend $100 and bids in secret on silly objects. The highest bid wins the object, but the lowest bidder decides what it is secretly worth.");
+  await shootBoth(page, "ai-describe-an-idea");
+  await page.getByRole("button", { name: "Draft a Concept" }).click();
+  await expect(page.getByRole("status")).toContainText("Waiting on you", { timeout: 15_000 });
+  await shootBoth(page, "generation-concept-to-review");
+  await page.getByRole("button", { name: "Approve and make the Game" }).click();
+  await expect(page.getByRole("status")).toContainText("Ready", { timeout: 60_000 });
+  await shootBoth(page, "generation-ready");
+  await page.goto(`${APP}/make/ai`);
+  await page.getByLabel("Your idea").fill(`A game that can't be designed ${FAKE_FAIL}`);
+  await page.getByRole("button", { name: "Draft a Concept" }).click();
+  await expect(page.getByRole("status")).toContainText("Failed", { timeout: 15_000 });
+  await shootBoth(page, "generation-failed");
+  await page.goto(`${APP}/my/games`);
+  await expect(page.locator(".site-row").first()).toBeVisible();
+  await shootBoth(page, "my-games");
+  await page.goto(`${APP}/make`);
+  await expect(page.getByRole("textbox", { name: "The prompt" })).toBeVisible();
+  await shootBoth(page, "make");
+
+  // The Library: whole, searched, a search with no match; a Game's page; privacy.
+  await page.goto(`${APP}/library`);
+  await expect(page.locator(".library-card").first()).toBeVisible();
+  await shootBoth(page, "library");
+  await page.getByLabel("Search").fill("word");
+  await shootBoth(page, "library-searched");
+  await page.getByLabel("Search").fill("karaoke");
+  await shootBoth(page, "library-no-match");
+  await page.goto(`${APP}/library/${encodeURIComponent(gameId)}`);
+  await expect(page.getByRole("link", { name: "Host this Game" })).toBeVisible();
+  await shootBoth(page, "library-game");
+  await page.goto(`${APP}/library/sum-it-up`);
+  await expect(page.getByRole("link", { name: "Host this Game" })).toBeVisible();
+  await shootBoth(page, "library-game-official");
+  await page.goto(`${APP}/library/no-such-game`);
+  await expect(page.getByRole("alert")).toBeVisible();
+  await shootBoth(page, "library-game-not-found");
+  await page.goto(`${APP}/privacy`);
+  await shootBoth(page, "privacy");
 });

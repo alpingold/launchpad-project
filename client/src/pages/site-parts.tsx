@@ -1,7 +1,7 @@
 // Small pieces more than one page of the site draws: the top of a page, a Player's name on its
-// strip of tape, the label that says how a Game was made, and the four boxes a Room Code is typed
-// into. How each looks is in pages.css.
-import type { CSSProperties } from "react";
+// strip of tape, the label that says how a Game was made or how a thing stands, and the four boxes
+// a Room Code is typed into. How each looks is in pages.css.
+import type { CSSProperties, ReactNode } from "react";
 import { SignedInLine } from "../account/SignedInLine.js";
 import type { LibraryEntry } from "../library/library-api.js";
 import { seatColour } from "./seat-colour.js";
@@ -43,6 +43,18 @@ export function MadeByLabel({ madeBy }: { madeBy: LibraryEntry["madeBy"] }) {
   return (
     <span className="site-by" data-made-by={madeBy}>
       {madeBy}
+    </span>
+  );
+}
+
+/**
+ * How a thing stands, in the same small label: "Published" (filled), "Not published" (dashed),
+ * "Saved". The words say it; the shape only repeats it.
+ */
+export function StateLabel({ kind, children }: { kind: "filled" | "outlined" | "dashed"; children: ReactNode }) {
+  return (
+    <span className="site-by" data-kind={kind}>
+      {children}
     </span>
   );
 }

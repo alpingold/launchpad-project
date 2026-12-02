@@ -3,12 +3,15 @@
 import { useEffect, useState } from "react";
 import { signOut, whoIsSignedIn, type Me } from "./account-api.js";
 
+const NAME_PAGE = "/sign-in/name";
+
 export function SignedInLine() {
   // undefined: not known yet (or the server couldn't be asked): nothing is shown.
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   useEffect(() => {
     void whoIsSignedIn().then((found) => {
-      if (found?.displayName === null) return location.assign("/sign-in/name");
+      // An account with no display name yet picks one first. On that page itself, the line stays empty.
+      if (found?.displayName === null) return location.pathname === NAME_PAGE ? undefined : location.assign(NAME_PAGE);
       setMe(found);
     });
   }, []);

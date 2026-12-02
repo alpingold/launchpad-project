@@ -32,10 +32,10 @@ export function AiMakePage() {
   }
 
   return (
-    <PageShell back={{ to: "/my/games", label: "My Games" }} title="Make a Game with the AI">
-      <p>
-        Describe the Game you want, in a few sentences. The site's AI drafts its design first (a Concept) for you to read, change and approve; then it writes the Game, and the
-        site plays it through to check it works. It takes a few minutes, and uses your GenAI Studio key.
+    <PageShell nav width="narrow" back={{ to: "/my/games", label: "My Games" }} title="Describe your Game">
+      <p className="page-lead">
+        Say what happens and what makes it fun, in a few sentences. The site's AI drafts its design first (a Concept) for you to read, change and approve; then it writes the Game,
+        and the site plays it through to check it works. It takes a few minutes, and uses your GenAI Studio key.
       </p>
       {aiMaker === false ? (
         <Notice role="status">
@@ -52,14 +52,16 @@ export function AiMakePage() {
         <form className="page-form" onSubmit={(event) => void start(event)}>
           <label>
             Your idea
-            <textarea className="prose" rows={6} maxLength={ideaMax} value={idea} onChange={(event) => setIdea(event.target.value)} />
+            <textarea rows={6} maxLength={ideaMax} value={idea} onChange={(event) => setIdea(event.target.value)} />
           </label>
-          <p className="page-quiet">
-            {idea.length} of {ideaMax} characters
-          </p>
-          <button className="page-button" type="submit" disabled={busy || idea.trim() === ""}>
-            {busy ? "Starting…" : "Make it"}
-          </button>
+          <div className="page-bar">
+            <p className="page-quiet">
+              {idea.length} of {ideaMax} characters. <a href="/my/genai-key">Change your key</a>
+            </p>
+            <button className="page-button" type="submit" disabled={busy || idea.trim() === ""}>
+              {busy ? "Starting…" : "Draft a Concept"}
+            </button>
+          </div>
         </form>
       ) : null}
     </PageShell>

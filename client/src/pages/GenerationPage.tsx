@@ -1,5 +1,6 @@
 // /my/generations/<id>: one Generation. Its Track: where it is, whether it waits on the AI, on the
-// Creator, or failed and why, and each step with the problems it found. While the AI works, the page
+// Creator, or failed and why (one line, and four marks on a line of tape: maker/track.ts), and each
+// step with the problems it found. While the AI works, the page
 // asks again every few seconds; otherwise not. In review, the Concept to read, change, send back for
 // a new draft with a note, or approve.
 import { MAX_SEATS } from "@boilergames/protocol";
@@ -16,9 +17,12 @@ import {
   type Generation,
   type Step,
 } from "../maker/maker-api.js";
+import { trackMarks } from "../maker/track.js";
 import { useSiteConfig } from "../site-config.js";
 import { Notice } from "./Notice.js";
 import { PageShell } from "./PageShell.js";
+
+const BACK = { to: "/my/games", label: "My Games" };
 
 /** How often the page asks again while the AI works. */
 const POLL_MS = 3_000;
@@ -114,29 +118,41 @@ export function GenerationPage({ id }: { id: string }) {
 
   if (shown === null) {
     return (
-      <PageShell back={{ to: "/my/games", label: "My Games" }}>
-        {error === null ? <p>Loading…</p> : <p role="alert">{error}</p>}
+      <PageShell nav back={BACK}>
+        {error === null ? <p>Loading…</p> : <Notice role="alert">{error}</Notice>}
       </PageShell>
     );
   }
   const over = shown.state === "ready" || shown.state === "failed" || shown.state === "cancelled";
   return (
-    <PageShell name="generation" back={{ to: "/my/games", label: "My Games" }} title={shown.kind === "revision" ? "A change to your Game" : (shown.concept?.title ?? "A new Game")}>
-      <p className="generation-where" role="status" data-state={shown.state}>
-        {whereItIs(shown)}
-      </p>
+    <PageShell nav name="generation" back={BACK}>
+      <div>
+        <p className="site-label">{shown.kind === "revision" ? "Revision" : "Generation"}</p>
+        <h1>{shown.kind === "revision" ? "A change to your Game" : (shown.concept?.title ?? "A new Game")}</h1>
+      </div>
+      <WhereItIs generation={shown} />
+      <ol className="site-track" aria-label="Its Track">
+        {trackMarks(shown).map((mark) => (
+          <li key={mark.stage} data-mark={mark.mark}>
+            <b>{mark.name}</b>
+            <span>{mark.says}</span>
+          </li>
+        ))}
+      </ol>
       {/* In review, why a new draft the Creator asked for didn't come. */}
       {shown.state === "review" ? <Notice>{shown.reason}</Notice> : null}
       {shown.state === "ready" && shown.gameId !== null ? (
-        <p>
-          <a href={`/my/games/${encodeURIComponent(shown.gameId)}`}>Go to the Game</a>
-          {shown.kind === "revision" ? ": its new Version isn't published. Play it, and publish it when you like." : ": play it, and publish it when you like."}
+        <p className="page-actions">
+          <a className="page-button" href={`/my/games/${encodeURIComponent(shown.gameId)}`}>
+            Go to the Game
+          </a>
+          <span className="page-quiet">{shown.kind === "revision" ? "Its new Version isn't published. Play it, and publish it when you like." : "Play it, and publish it when you like."}</span>
         </p>
       ) : null}
       <Notice role="alert">{error}</Notice>
       {said === null || said.state !== shown.state ? null : <p className="page-quiet">{said.text}</p>}
-      <section>
-        <h2>{shown.kind === "revision" ? "What you asked for" : "Your idea"}</h2>
+      <section className="site-board">
+        <h2 className="site-label">{shown.kind === "revision" ? "What you asked for" : "Your idea"}</h2>
         <p className="generation-idea">{shown.idea}</p>
       </section>
       {shown.state === "review" && shown.concept !== null ? (
@@ -152,8 +168,8 @@ export function GenerationPage({ id }: { id: string }) {
         />
       ) : null}
       {over ? null : (
-        <p>
-          <button type="button" className="page-button page-button-quiet" disabled={busy} onClick={() => void act(() => cancelGeneration(id), "Cancelled.")}>
+        <p className="page-actions">
+          <button type="button" className="page-button page-button-small page-button-quiet" disabled={busy} onClick={() => void act(() => cancelGeneration(id), "Cancelled.")}>
             {shown.kind === "revision" ? "Cancel this change" : "Cancel this Generation"}
           </button>
         </p>
@@ -163,17 +179,53 @@ export function GenerationPage({ id }: { id: string }) {
   );
 }
 
+/** How each state's diamond is drawn: hollow while the AI works, solid when it waits on the Creator or is ready, hazard for failed, grey for cancelled. */
+const PIPS: Readonly<Record<Generation["state"], "ai" | "you" | "failed" | "ended">> = {
+  concept: "ai",
+  build: "ai",
+  playtest: "ai",
+  review: "you",
+  ready: "you",
+  failed: "failed",
+  cancelled: "ended",
+};
+
+/**
+ * The one line that answers the Creator's first question: is it waiting on the AI, or on me? Its
+ * first words ("Waiting on you") are set large, the rest small below; the mark between them is still
+ * read out, but not drawn.
+ */
+function WhereItIs({ generation }: { generation: Generation }) {
+  const [, head, mark, rest] = /^([^:.]+)([:.])\s*([\s\S]*)$/.exec(whereItIs(generation)) ?? [];
+  return (
+    <div className="site-status">
+      <i className="site-pip" data-kind={PIPS[generation.state]} aria-hidden="true" />
+      <p className="generation-where" role="status" data-state={generation.state}>
+        {head === undefined ? (
+          whereItIs(generation)
+        ) : (
+          <>
+            <b>{head}</b>
+            <span className="site-unseen">{mark} </span>
+            <span>{rest}</span>
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
 /** Every step, in order, with what it found. */
 function Track({ steps }: { steps: readonly Step[] }) {
   if (steps.length === 0) return null;
   return (
     <section>
-      <h2>Its Track</h2>
+      <h2>Each step so far</h2>
       <ol className="generation-steps">
         {steps.map((step) => (
           <li key={step.number}>
             <span>
-              {KINDS[step.kind]}: {step.outcome === null ? "under way" : (OUTCOMES[step.outcome] ?? step.outcome)}
+              <b>{KINDS[step.kind]}</b>: {step.outcome === null ? "under way" : (OUTCOMES[step.outcome] ?? step.outcome)}
             </span>
             {step.problems === null || step.problems.length === 0 ? null : (
               <ul className="my-problems">
@@ -215,9 +267,9 @@ function ConceptReview(props: {
   }
 
   return (
-    <section className="generation-concept">
-      <h2>The Concept</h2>
+    <section className="generation-concept page-split">
       <form className="page-form" onSubmit={(event) => (event.preventDefault(), props.onApprove(concept))}>
+        <h2>The Concept</h2>
         <label>
           Title
           <input value={concept.title} onChange={(event) => set({ title: event.target.value })} />
@@ -276,7 +328,7 @@ function ConceptReview(props: {
           <input value={concept.length} onChange={(event) => set({ length: event.target.value })} />
         </label>
         <p className="page-quiet">Its Look (colours, font and corners) stays as the AI chose it.</p>
-        <div className="my-version-actions">
+        <div className="page-actions">
           <button type="submit" className="page-button" disabled={props.busy}>
             Approve and make the Game
           </button>
@@ -286,7 +338,7 @@ function ConceptReview(props: {
         </div>
       </form>
       {props.canRedraft ? (
-        <form className="page-form" onSubmit={sendBack}>
+        <form className="page-form site-board" onSubmit={sendBack}>
           <label>
             Or ask the AI for a new draft (with your changes so far): what should change?
             <textarea rows={3} maxLength={noteMax} value={note} onChange={(event) => setNote(event.target.value)} />

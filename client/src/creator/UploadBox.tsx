@@ -37,7 +37,8 @@ export function UploadBox({ label, send, onSent }: { label: string; send: (sourc
 
   return (
     <form className="page-form upload-box" onSubmit={(event) => void submit(event)}>
-      <label>
+      {/* Drawn as a dashed box round the file chooser; a file is chosen, not dropped. */}
+      <label className="upload-file">
         Choose a .ts file
         <input type="file" accept=".ts,text/plain" onChange={(event) => void chooseFile(event.target.files?.[0])} />
       </label>
@@ -53,7 +54,7 @@ export function UploadBox({ label, send, onSent }: { label: string; send: (sourc
           }}
         />
       </label>
-      {fileName === null ? null : <p>Ready to send {fileName}.</p>}
+      {fileName === null ? null : <p className="page-quiet">Ready to send {fileName}.</p>}
       <Notice role="alert">{error}</Notice>
       <button className="page-button" type="submit" disabled={busy}>
         {label}

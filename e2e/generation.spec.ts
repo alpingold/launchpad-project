@@ -16,16 +16,16 @@ async function saveAKey(page: Page): Promise<void> {
   await page.getByLabel("GenAI Studio key").fill(`sk-e2e-${Date.now().toString(36)}-MAKE`);
   await page.getByRole("button", { name: "Save the key" }).click();
   await expect(page.getByText("Your key ending in MAKE is saved.")).toBeVisible();
-  await page.getByRole("link", { name: "My Games" }).click();
+  await page.getByRole("navigation").getByRole("link", { name: "My Games" }).click();
 }
 
 /** From My Games: describes an idea and lands on its Generation's page. */
 async function makeFromIdea(page: Page, idea: string): Promise<void> {
-  await page.getByRole("link", { name: "Describe an idea" }).click();
-  await expect(page.getByRole("heading", { name: "Make a Game with the AI" })).toBeVisible();
+  await page.getByRole("link", { name: "Make a Game with the AI" }).click();
+  await expect(page.getByRole("heading", { name: "Describe your Game" })).toBeVisible();
   await page.getByLabel("Your idea").fill(idea);
   expect(await scrollsSideways(page)).toBe(false);
-  await page.getByRole("button", { name: "Make it" }).click();
+  await page.getByRole("button", { name: "Draft a Concept" }).click();
   await expect(page).toHaveURL(/\/my\/generations\/[^/]+$/);
 }
 
@@ -74,7 +74,7 @@ test("a Generation that fails says why, and leaves no Game", async ({ context },
   await expect(page.getByRole("status")).toContainText("Failed. The AI couldn't write a usable Concept in 3 tries.", { timeout: 15_000 });
   await expect(page.getByRole("listitem").filter({ hasText: "Drafting the Concept: not usable" })).toHaveCount(3);
   expect(await scrollsSideways(page)).toBe(false);
-  await page.getByRole("link", { name: "My Games" }).click();
+  await page.getByRole("navigation").getByRole("link", { name: "My Games" }).click();
   await expect(page.getByText("You haven't uploaded a Game yet.")).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "A game the fake can't design" })).toContainText("failed");
 });

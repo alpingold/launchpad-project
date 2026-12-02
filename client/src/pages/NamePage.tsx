@@ -30,10 +30,10 @@ export function NamePage() {
     setError(reply.error);
   }
 
-  if (me === undefined) return <PageShell />;
+  if (me === undefined) return <PageShell nav width="narrow" />;
   if (me === null) {
     return (
-      <PageShell title="Pick a display name">
+      <PageShell nav width="narrow" title="Pick a display name">
         <p>
           You're not signed in. <a href="/sign-in">Sign in</a> first.
         </p>
@@ -41,15 +41,15 @@ export function NamePage() {
     );
   }
   return (
-    <PageShell title="Pick a display name">
+    <PageShell nav width="narrow" title="Pick a display name">
       <form className="page-form" onSubmit={(event) => void save(event)}>
-        <p>This is the name other people see on the Games you make. Your email address is never shown to anyone.</p>
+        <p className="page-lead">This is the name other people see on the Games you make. Your email address is never shown to anyone.</p>
         <label>
           Display name
           <input autoComplete="nickname" required minLength={lengths?.displayNameMin} maxLength={lengths?.displayNameMax} value={name} onChange={(event) => setName(event.target.value)} />
         </label>
         <Notice role="alert">{error}</Notice>
-        <button className="page-button" type="submit" disabled={busy}>
+        <button className="page-button page-button-big" type="submit" disabled={busy}>
           Save
         </button>
       </form>

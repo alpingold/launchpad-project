@@ -1,5 +1,6 @@
 // /my/games: the Creator's Games, each with its title, whether it is published and its newest
-// Version's state; and the upload box for a new Game. Signed out, it sends you to sign in and back.
+// Version's state; the Games the site's AI is making or has made for them; and the upload box for a
+// new Game. Signed out, it sends you to sign in and back.
 import { useEffect, useState } from "react";
 import { myGames, uploadGame, type Game, type GameLine } from "../creator/creator-api.js";
 import { needsACreator } from "../creator/needs-a-creator.js";
@@ -8,6 +9,7 @@ import { myGenerations, type Generation } from "../maker/maker-api.js";
 import { useSiteConfig } from "../site-config.js";
 import { Notice } from "./Notice.js";
 import { PageShell } from "./PageShell.js";
+import { StateLabel } from "./site-parts.js";
 
 /** A Generation's state, in a word or two, on My Games. */
 const MADE: Readonly<Record<Generation["state"], string>> = {
@@ -40,55 +42,82 @@ export function MyGamesPage() {
   }, []);
 
   return (
-    <PageShell back={{ to: "/", label: "BoilerGames" }} title="My Games">
+    <PageShell nav name="my-games-page">
+      <div className="page-head">
+        <div>
+          <h1>My Games</h1>
+          <p className="page-lead">A Game is private to you until you publish it.</p>
+        </div>
+        <p className="page-actions">
+          {generations === null ? null : (
+            <a className="page-button" href="/make/ai">
+              Make a Game with the AI
+            </a>
+          )}
+          <a className={generations === null ? "page-button" : "page-button page-button-quiet"} href="#upload">
+            Upload a Game
+          </a>
+        </p>
+      </div>
       <Notice role="alert">{error}</Notice>
       {games === null ? null : games.length === 0 ? (
         <p>You haven't uploaded a Game yet.</p>
       ) : (
-        <ul className="my-games">
-          {games.map((game) => (
-            <li key={game.id}>
-              <a href={`/my/games/${encodeURIComponent(game.id)}`}>{game.title ?? "Untitled Game"}</a>
-              <span>{game.published ? "Published" : "Not published"}</span>
-              {game.latest === null ? null : (
-                <span>
-                  Version {game.latest.number}: {STATES[game.latest.state]}
-                </span>
-              )}
-            </li>
-          ))}
+        <ul className="my-games site-rows">
+          {games.map((game) => {
+            const address = `/my/games/${encodeURIComponent(game.id)}`;
+            return (
+              <li key={game.id} className="site-row site-row-mine">
+                <a className="site-row-title" href={address}>
+                  {game.title ?? "Untitled Game"}
+                </a>
+                <StateLabel kind={game.published ? "filled" : "dashed"}>{game.published ? "Published" : "Not published"}</StateLabel>
+                {game.latest === null ? null : (
+                  <span className="site-row-said">
+                    Version {game.latest.number}: {STATES[game.latest.state]}
+                  </span>
+                )}
+                {/* The title is the link; this is the same link drawn as a button, so a screen reader hears it once. */}
+                <a className="page-button page-button-small page-button-quiet site-row-open" href={address} aria-hidden="true" tabIndex={-1}>
+                  Open
+                </a>
+              </li>
+            );
+          })}
         </ul>
       )}
       {generations === null ? null : (
-        <section>
-          <h2>Make a Game with the AI</h2>
-          <p>
-            <a href="/make/ai">Describe an idea</a>, and the site's AI makes a Game of it with your GenAI Studio key.
+        <section className="page-part">
+          <h2>Made with the AI</h2>
+          <p className="page-lead">
+            Describe an idea, and the site's AI makes a Game of it with your GenAI Studio key.
           </p>
           {generations.length === 0 ? null : (
-            <ul className="my-games">
+            <ul className="my-games site-rows">
               {generations.map((made) => (
-                <li key={made.id}>
-                  <a href={`/my/generations/${encodeURIComponent(made.id)}`}>
+                // The one that waits on the Creator carries the yellow edge.
+                <li key={made.id} className="site-row site-row-mine" data-waiting={made.state === "review"}>
+                  <a className="site-row-title" href={`/my/generations/${encodeURIComponent(made.id)}`}>
                     {made.kind === "revision" ? `A change: ${[...made.idea].slice(0, 40).join("")}` : (made.concept?.title ?? [...made.idea].slice(0, 40).join(""))}
                   </a>
-                  <span>{MADE[made.state]}</span>
+                  <span className="site-row-said">{MADE[made.state]}</span>
                 </li>
               ))}
             </ul>
           )}
         </section>
       )}
-      <section>
+      <section className="page-part page-narrow-part" id="upload">
         <h2>Upload a new Game</h2>
-        <p>
+        <p className="page-lead">
+          Bring a Game you wrote yourself: one TypeScript file written against the SDK. The site type-checks it and plays it through before you get it.{" "}
           <a href="/make">How to write a Game with any AI, or by hand</a>: the rules, a prompt to copy and the SDK's types.
-        </p>
-        <p>
-          <a href="/my/genai-key">Your GenAI Studio key</a>, for the site's own AI maker.
         </p>
         <UploadBox label="Upload" send={uploadGame} onSent={(sent) => location.assign(`/my/games/${encodeURIComponent((sent as { game: Game }).game.id)}`)} />
       </section>
+      <p className="page-quiet">
+        <a href="/my/genai-key">Your GenAI Studio key</a>, for the site's own AI maker.
+      </p>
     </PageShell>
   );
 }

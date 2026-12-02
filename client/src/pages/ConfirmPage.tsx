@@ -28,31 +28,36 @@ export function ConfirmPage({ hash = typeof location === "undefined" ? "" : loca
 
   if (token === "") {
     return (
-      <PageShell title="Sign in">
-        <p>This page needs the link from your sign-in email. Open the link from the email itself.</p>
-        <p>
-          <a href="/sign-in">Ask for a sign-in link</a>
+      <PageShell nav width="narrow" title="Sign in">
+        <p className="page-lead">This page needs the link from your sign-in email. Open the link from the email itself.</p>
+        <p className="page-actions">
+          <a className="page-button" href="/sign-in">
+            Ask for a sign-in link
+          </a>
+        </p>
+      </PageShell>
+    );
+  }
+  if (error !== null) {
+    // The link was used or ran out: hazard tape, and the way to get a new one.
+    return (
+      <PageShell nav width="narrow" title="Finish signing in">
+        <Notice role="alert">{error}</Notice>
+        <p className="page-actions">
+          <a className="page-button" href="/sign-in">
+            Ask for a new sign-in link
+          </a>
         </p>
       </PageShell>
     );
   }
   return (
-    <PageShell title="Sign in to BoilerGames">
-      <p>Press the button to finish signing in on this device.</p>
-      {error === null ? (
-        <button type="button" className="page-button" disabled={busy} onClick={() => void confirm()}>
-          Sign in
-        </button>
-      ) : (
-        <>
-          <Notice role="alert">
-            {error}
-          </Notice>
-          <p>
-            <a href="/sign-in">Ask for a new sign-in link</a>
-          </p>
-        </>
-      )}
+    <PageShell nav width="narrow" title="Finish signing in">
+      <p className="page-lead">Press the button to finish signing in on this device.</p>
+      <button type="button" className="page-button page-button-big" disabled={busy} onClick={() => void confirm()}>
+        Sign in
+      </button>
+      <p className="page-quiet">You stay signed in on this device until you sign out, or until 90 days pass without a visit.</p>
     </PageShell>
   );
 }

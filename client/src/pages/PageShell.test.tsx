@@ -17,7 +17,19 @@ test("a page may say the way back and its name, above what it shows", () => {
         <p>Every Game.</p>
       </PageShell>,
     ),
-  ).toBe(`<main class="page library"><p><a href="/">BoilerGames</a></p><h1>Library</h1><p>Every Game.</p>${FOOT}</main>`);
+  ).toBe(`<main class="page library"><p class="page-back"><a href="/">BoilerGames</a></p><h1>Library</h1><p>Every Game.</p>${FOOT}</main>`);
+});
+
+test("a page under the site's top bar has the bar first, then its content in one column, narrow when asked", () => {
+  const wide = renderToStaticMarkup(
+    <PageShell nav name="library" title="The Library">
+      <p>Every Game.</p>
+    </PageShell>,
+  );
+  expect(wide).toMatch(/^<main class="page page-site library"><header class="site-nav">.*<\/header><div class="page-main"><h1>The Library<\/h1><p>Every Game.<\/p><\/div><footer/);
+  expect(wide).toContain('href="/library"');
+  expect(wide.endsWith(`${FOOT}</main>`)).toBe(true);
+  expect(renderToStaticMarkup(<PageShell nav width="narrow" title="Sign in" />)).toContain('<div class="page-main page-narrow"><h1>Sign in</h1></div>');
 });
 
 test("a Room's page keeps its foot close, and a page with one line to say has none", () => {
