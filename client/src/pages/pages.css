@@ -54,12 +54,9 @@
   --site-seat-15: #d9a441;
   --site-seat-16: #ffb3c7;
 
-  /* The three typefaces. The mockups name Big Shoulders Display, Instrument Sans and Permanent
-     Marker, loaded from Google. The site calls no outside service for a font, and of its own six
-     (kit/fonts.css) a page loads only the one its Game's Look uses (SPEC), so the site's own pages
-     can't borrow those either. Until the owner decides whether the site should serve these three
-     itself, each name is followed by fonts a device already has: adding the three files and their
-     @font-face rules would switch them on with no other change. */
+  /* The three typefaces, served by the site itself (fonts.css beside this file has their faces,
+     client/public/fonts/ their files). Each name is followed by fonts a device already has, which
+     show until the file arrives and if it never does. */
   --site-display: "Big Shoulders Display", Impact, Haettenschweiler, "Arial Narrow Bold", "Arial Narrow", "Roboto Condensed", "Liberation Sans Narrow", sans-serif; /* read from across the room */
   --site-body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --site-hand: "Permanent Marker", "Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Sans MS", cursive; /* only ever a Player's name */

@@ -1,6 +1,7 @@
-/* The site's six typefaces, one per Look font name (client/public/fonts/FONTS.md says where each
-   came from and under what licence). Served from the site's own origin. A browser downloads a font
-   only when some text uses it, so a page fetches just the one its Game's Look uses.
+/* The six typefaces a Game's Look can name, one per Look font name (client/public/fonts/FONTS.md
+   says where each came from and under what licence). Served from the site's own origin. A browser
+   downloads a font only when some text uses it, so of these six a page fetches just the one its
+   Game's Look uses. (The site's own pages have three more: pages/fonts.css.)
 
    font-display: swap: text shows at once in a fallback and changes to the real font when it
    arrives. So that the change doesn't move things (a button sliding from under a thumb), each font

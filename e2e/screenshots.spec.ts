@@ -431,6 +431,10 @@ test("screenshots, the Library and the Creator's pages: signing in, My Games, a 
   await page.goto(`${APP}/library/no-such-game`);
   await expect(page.getByRole("alert")).toBeVisible();
   await shootBoth(page, "library-game-not-found");
+  // The Creator's own Profile, with the Game they published.
+  await page.goto(`${APP}/profile/${encodeURIComponent(name)}`);
+  await expect(page.locator(".profile-head")).toBeVisible();
+  await shootBoth(page, "profile");
   await page.goto(`${APP}/privacy`);
   await shootBoth(page, "privacy");
 });
