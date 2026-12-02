@@ -2,11 +2,12 @@
 // signing in: /sign-in, /sign-in/confirm (the emailed link's page) and /sign-in/name, and the
 // Creator's: /my/games, /my/games/<id> and /make (writing a Game with any AI); the site's own AI
 // maker: /make/ai (an idea), /my/generations/<id> (its Concept and Track), /my/genai-key; the Library:
-// /library and /library/<id>, and a Creator's Profile: /profile/<display name>; /privacy; /account (the name, the Profile's description, signing out, and deleting the account). Each page sits in the one shell (pages/PageShell.tsx), which
+// /library and /library/<id>, and a Creator's Profile: /profile/<display name>; /privacy; /account (the name, the Profile's description, signing out, and deleting the account) and /account/avatar (the Avatar's editor). Each page sits in the one shell (pages/PageShell.tsx), which
 // puts the privacy page's link at its foot.
 import "./pages/pages.css";
 import { AccountPage } from "./pages/AccountPage.js";
 import { AiMakePage } from "./pages/AiMakePage.js";
+import { AvatarPage } from "./pages/AvatarPage.js";
 import { ConfirmPage } from "./pages/ConfirmPage.js";
 import { GenerationPage } from "./pages/GenerationPage.js";
 import { HomePage } from "./pages/HomePage.js";
@@ -37,6 +38,7 @@ export function App({ path = typeof location === "undefined" ? "/" : location.pa
   if (path === "/my/genai-key") return <KeyPage />;
   if (path === "/privacy") return <PrivacyPage />;
   if (path === "/account") return <AccountPage />;
+  if (path === "/account/avatar") return <AvatarPage />;
   const profile = /^\/profile\/([^/]+)$/.exec(path)?.[1];
   if (profile !== undefined) return <ProfilePage name={decodeURIComponent(profile)} />;
   const game = /^\/my\/games\/([^/]+)$/.exec(path)?.[1];

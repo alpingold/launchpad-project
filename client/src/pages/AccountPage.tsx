@@ -1,9 +1,10 @@
 // /account: the signed-in account's own page. Who is signed in; the display name and the Profile's
-// description, each with its own Save, and the way to the Profile; signing out; and "Delete my
+// description, each with its own Save, the Avatar and the way to change it, and the way to the Profile; signing out; and "Delete my
 // account", which is confirmed on a second step: it lists what goes, says what the backups keep,
 // and only deletes once the account's own email address has been typed.
 import { useEffect, useState, type FormEvent } from "react";
 import { deleteAccount, post, signOut, whoIsSignedIn, type Me } from "../account/account-api.js";
+import { AvatarDrawn } from "../avatar/Avatar.js";
 import { myGames } from "../creator/creator-api.js";
 import { profileAddress } from "../library/library-api.js";
 import { useSiteConfig, type SiteConfig } from "../site-config.js";
@@ -17,7 +18,7 @@ type Saved = "name" | "description";
  * The public part of the account, edited: the display name, then the Profile and its description.
  * Each has its own Save; the server checks both again (their lengths, the blocked words, and that
  * a name isn't taken) and its refusal is shown as it says it. `lengths` are the site's own numbers.
- * (Changing the Avatar has its place in the "Your Profile" board when it is built.)
+ * The Avatar is shown in the "Your Profile" board, and changed on its own page (/account/avatar).
  */
 export function ProfileEditor({
   me,
@@ -62,17 +63,25 @@ export function ProfileEditor({
         <Notice role="status">{saved === "name" ? "Your name is saved." : null}</Notice>
       </form>
 
-      {me.displayName === null ? null : (
-        <section className="site-board account-profile">
+      <section className="site-board account-profile">
+        <div className="account-avatar">
+          <AvatarDrawn avatar={me.avatar} label="Your Avatar" />
+        </div>
+        <div className="account-profile-words">
           <h2>Your Profile</h2>
-          <p className="page-quiet">Your name, a description and your published Games, on a public page.</p>
+          <p className="page-quiet">Your name, your Avatar, a description and your published Games, on a public page.</p>
           <p className="page-actions">
-            <a className="page-button page-button-small page-button-quiet" href={profileAddress(me.displayName)}>
-              See your Profile
+            <a className="page-button page-button-small" href="/account/avatar">
+              Change your Avatar
             </a>
+            {me.displayName === null ? null : (
+              <a className="page-button page-button-small page-button-quiet" href={profileAddress(me.displayName)}>
+                See your Profile
+              </a>
+            )}
           </p>
-        </section>
-      )}
+        </div>
+      </section>
 
       <form className="page-form" onSubmit={(event) => void save(event, "description")}>
         <label>

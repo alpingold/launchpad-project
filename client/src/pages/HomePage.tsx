@@ -108,7 +108,7 @@ export function Shelf({ entries }: { entries: readonly LibraryEntry[] }) {
             <span className="site-madeby">
               made by{" "}
               <b>
-                <CreatorName creator={game.creator} />
+                <CreatorName creator={game.creator} avatar={game.creatorAvatar} />
               </b>
             </span>
             <MadeByLabel madeBy={game.madeBy} />

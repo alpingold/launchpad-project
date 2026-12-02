@@ -12,7 +12,7 @@ export function PrivacyPage() {
         <h2>If you have an account</h2>
         <p>To make Games you sign in with your Purdue email address: the site emails you a link, and there is no password.</p>
         <p>
-          The site keeps your email address, the display name you pick, the description you write for your Profile, when your account was made, and the Games you upload
+          The site keeps your email address, the display name you pick, the description you write for your Profile, the seven choices your Avatar is made of, when your account was made, and the Games you upload
           with the code of every Version of them.
         </p>
         <p>
@@ -26,10 +26,14 @@ export function PrivacyPage() {
           how many tries it took, and why it failed if it did. It keeps each change you ask
           the AI to make to a Game the same way, with what you asked for. They stay until your account is removed.
         </p>
-        <p>Your display name is public: it is shown with every Game you publish. Your email address is never shown on the site.</p>
+        <p>
+          Your display name and your Avatar are public: they are shown with every Game you publish. Your Avatar is not a picture of you. It is put together from the
+          site's own shapes and colours, and nothing is uploaded: the site keeps only which ones you chose. A new account starts with a random one. Your email address
+          is never shown on the site.
+        </p>
         <p>
           Your Profile is a public page that anyone can open, signed in or not, from your name on a Game or at an address that ends in your display name. It shows
-          your display name, the description you wrote for it, and the Games you have published, and nothing else: not your email address, not when your account was
+          your display name, your Avatar, the description you wrote for it, and the Games you have published, and nothing else: not your email address, not when your account was
           made, and none of your Games that aren't published. You have a Profile once you have picked a display name, even with no Games published. The description is
           plain text, which you can change or empty on your account's page.
         </p>

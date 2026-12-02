@@ -7,7 +7,7 @@ import type { LibraryEntry } from "../library/library-api.js";
 import { GameShown, VoteLine } from "./LibraryGamePage.js";
 import { PrivacyPage } from "./PrivacyPage.js";
 
-const GAME: LibraryEntry = { id: "g1", playId: "g1-v1", title: "Signal Lost", players: { min: 2, max: 6 }, description: "", creator: "noodlearm", madeBy: "AI-made", publishedAt: 100, votes: 27, plays: 90 };
+const GAME: LibraryEntry = { id: "g1", playId: "g1-v1", title: "Signal Lost", players: { min: 2, max: 6 }, description: "", creator: "noodlearm", creatorAvatar: { head: 2, eyes: 1, mouth: 0, brows: 3, nose: 1, face: 5, background: 2 }, madeBy: "AI-made", publishedAt: 100, votes: 27, plays: 90 };
 
 /** What the page says, without its tags. */
 const words = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
@@ -68,6 +68,7 @@ const game = (extra: Partial<LibraryEntry> = {}): LibraryEntry => ({
   players: { min: 2, max: 6 },
   description: "Finish the warning before the transmission cuts out.",
   creator: "noodlearm",
+  creatorAvatar: { head: 2, eyes: 1, mouth: 0, brows: 3, nose: 1, face: 5, background: 2 },
   madeBy: "AI-made",
   publishedAt: 1,
   votes: 27,
@@ -112,5 +113,5 @@ test("the Look's own colours, typeface and corners are the page's, with words on
 
 test("everything the page says about the Game is inside its Look, the link back included", () => {
   const { rest } = lookArea(renderToStaticMarkup(<GameShown game={game()} />));
-  for (const said of ['href="/library"', "Signal Lost", "Host this Game", "Finish the warning", 'AI-made by <a href="/profile/noodlearm">noodlearm</a>', "2 to 6", "About 90", "Report a problem with this Game"]) expect(rest).toContain(said);
+  for (const said of ['href="/library"', "Signal Lost", "Host this Game", "Finish the warning", 'AI-made by <a class="site-creator" href="/profile/noodlearm"><svg class="site-avatar"', "</svg>noodlearm</a>", "2 to 6", "About 90", "Report a problem with this Game"]) expect(rest).toContain(said);
 });

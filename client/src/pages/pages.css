@@ -84,7 +84,13 @@
   --site-page-wide: 1184px; /* the home page's, and any page under the site's top bar */
   --site-page-narrow: 640px; /* a column of words, or one form */
   --site-avatar-profile: 160px; /* the Avatar's place on a Profile */
-  --site-avatar-profile-phone: 96px; /* the same, at phone width */
+  --site-avatar-profile-phone: 96px; /* the same, at phone width, and on the account's page */
+  --site-avatar-line: 24px; /* an Avatar beside its Creator's name */
+  --site-avatar-preview: 300px; /* the editor's preview */
+  --site-avatar-preview-phone: 120px; /* the same, at phone width, where it stays at the top of the window */
+  --site-avatar-choice: 64px; /* one choice in the editor, drawn on the Avatar */
+  --site-avatar-swatch: 48px; /* one colour to choose */
+  --site-avatar-ring: 3px; /* the edge round a choice: tape when it is the one chosen */
   --site-page-pad: var(--site-space-5);
   --site-page-gap: var(--site-space-4);
   --site-narrow: 700px; /* written out again in the @media lines below: CSS can't read a variable there */
@@ -176,16 +182,41 @@ a { color: inherit; text-underline-offset: 3px; }
 /* The account page: signing out and the quiet way to delete, set apart under a seam. Its confirm step is a notice that holds a form. */
 .account-end { justify-content: space-between; border-top: var(--site-thick) solid var(--site-line); padding-top: var(--site-space-6); }
 .account-delete.page-notice { padding-bottom: var(--site-space-6); }
-.account-profile { display: flex; flex-direction: column; gap: var(--site-space-3); }
+.page-main .account-profile { flex-direction: row; align-items: center; gap: var(--site-space-5); }
+.account-avatar { flex: none; width: var(--site-avatar-profile-phone); aspect-ratio: 1; }
+.account-profile-words { min-width: 0; display: flex; flex-direction: column; gap: var(--site-space-3); }
 .page .account-profile h2 { margin: 0; }
-/* A Profile: the Avatar's place beside the Creator's name and description, then their Games in the Library's rows. Empty, the Avatar's place takes no room. */
+/* A Profile: the Avatar beside the Creator's name and description, then their Games in the Library's rows. */
 .profile-head { display: flex; align-items: center; gap: var(--site-space-6); min-width: 0; }
 .profile-avatar { flex: none; width: var(--site-avatar-profile); aspect-ratio: 1; }
-.profile-avatar:empty { display: none; }
 .profile-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--site-space-3); }
 .profile-words > * { margin: 0; }
 .profile-description { max-width: 62ch; white-space: pre-line; overflow-wrap: anywhere; }
 .site-madeby a, .library-game-maker a { color: inherit; }
+/* An Avatar (avatar/Avatar.tsx): a square drawing, its corners a little round. Given no size of its
+   own, it fills the box it is put in. Its colours are its own choices, not the site's: they are in
+   Avatar.tsx, with the shapes. */
+.site-avatar { display: block; flex: none; border-radius: 7%; }
+:is(.profile-avatar, .account-avatar, .avatar-preview-big, .avatar-choice) > .site-avatar { width: 100%; height: 100%; }
+/* A Creator's name with their Avatar before it: in a "made by" line, and at the top of a page. */
+.site-creator, .site-nav-links a.site-creator { display: inline-flex; align-items: center; gap: var(--site-space-3); max-width: 100%; vertical-align: middle; }
+.site-creator > .site-avatar { width: var(--site-avatar-line); height: var(--site-avatar-line); }
+/* The Avatar's editor: the preview stays put on the left while each row on the right changes one part. */
+.avatar-editor { display: grid; grid-template-columns: var(--site-avatar-preview) minmax(0, 1fr); gap: var(--site-space-8); align-items: start; }
+.avatar-side { position: sticky; top: var(--site-space-5); display: flex; flex-direction: column; gap: var(--site-space-5); }
+.avatar-preview, .avatar-preview-more { display: flex; flex-direction: column; align-items: flex-start; gap: var(--site-space-5); }
+.avatar-preview-big { width: var(--site-avatar-preview); max-width: 100%; aspect-ratio: 1; }
+.avatar-sizes { margin: 0; display: flex; align-items: flex-end; gap: var(--site-space-4); }
+.avatar-save, .avatar-part { display: flex; flex-direction: column; gap: var(--site-space-3); }
+.avatar-save > .page-button { align-self: flex-start; }
+.avatar-parts { display: flex; flex-direction: column; gap: var(--site-space-5); min-width: 0; }
+.avatar-choices { display: flex; flex-wrap: wrap; gap: var(--site-space-3); }
+/* One choice: a button holding the Avatar as it would be. The one chosen has tape round it. */
+.avatar-choice { box-sizing: content-box; width: var(--site-avatar-choice); height: var(--site-avatar-choice); padding: var(--site-space-1); border: var(--site-avatar-ring) solid transparent; border-radius: var(--site-corner); background: var(--site-surface); cursor: pointer; }
+.avatar-choice[aria-pressed="true"] { border-color: var(--site-accent); }
+/* A colour to choose is shown as itself (the button's own background), with a seam so a dark one shows on the floor. */
+.avatar-colour { width: var(--site-avatar-swatch); height: var(--site-avatar-swatch); padding: 0; border-color: var(--site-ground); box-shadow: 0 0 0 var(--site-thin) var(--site-line); }
+.avatar-colour[aria-pressed="true"] { border-color: var(--site-ground); box-shadow: 0 0 0 var(--site-avatar-ring) var(--site-accent); }
 
 /* Two wordings of one thing, for a wide window and a narrow one (a phone): the page holds both. */
 .site-narrow-only { display: none; }
@@ -641,6 +672,19 @@ a { color: inherit; text-underline-offset: 3px; }
   .library-game-description { font-size: var(--site-button-text-small); }
   .profile-head { gap: var(--site-space-4); }
   .profile-avatar { width: var(--site-avatar-profile-phone); }
+  /* The Avatar's editor, for one thumb: the preview stays at the top of the window while the rows
+     scroll under it, six choices fill a row, and Save is last, the width of the page. */
+  .avatar-editor { display: flex; flex-direction: column; align-items: stretch; gap: var(--site-space-5); }
+  .avatar-side { display: contents; }
+  .avatar-preview { position: sticky; top: 0; z-index: 1; flex-direction: row; align-items: flex-end; background: var(--site-ground); margin-inline: calc(-1 * var(--site-narrow-pad)); padding: var(--site-space-3) var(--site-narrow-pad); border-bottom: var(--site-thin) solid var(--site-line); }
+  .avatar-preview-big { width: var(--site-avatar-preview-phone); flex: none; }
+  .avatar-sizes > :is(.site-avatar:first-child, .page-quiet) { display: none; }
+  .avatar-save { order: 1; }
+  .avatar-save > .page-button { align-self: stretch; }
+  .avatar-choices { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--site-space-2); }
+  .avatar-choice { box-sizing: border-box; width: auto; height: auto; aspect-ratio: 1; }
+  .avatar-choices:has(.avatar-colour) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--site-space-3); }
+  .avatar-colour { aspect-ratio: auto; height: var(--site-avatar-swatch); }
   .library-game-facts li { flex: 1 1 40%; min-width: 0; }
   .library-vote .page-button { width: 100%; }
   .my-version { grid-template-columns: var(--site-space-6) minmax(0, 1fr); gap: var(--site-space-4); }

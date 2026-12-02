@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import { DeleteAccountStep } from "./AccountPage.js";
 
-const ME = { id: "a", email: "ada@purdue.edu", displayName: "Ada", description: "" };
+const ME = { id: "a", email: "ada@purdue.edu", displayName: "Ada", description: "", avatar: { head: 2, eyes: 1, mouth: 0, brows: 3, nose: 1, face: 5, background: 2 } };
 const step = (games: number | undefined) => renderToStaticMarkup(<DeleteAccountStep me={ME} games={games} onKeep={() => undefined} onDeleted={() => undefined} />);
 
 test("before the confirmation, the step says the Games go too and that the backups keep the data up to 60 days", () => {

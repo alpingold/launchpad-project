@@ -4,6 +4,8 @@
  * (site.ts, onlyFromTheSite). The browser adds the Origin header and the session cookie itself.
  */
 
+import type { Avatar } from "../avatar/Avatar.js";
+
 /** The signed-in account, as the server tells it to that account. */
 export interface Me {
   readonly id: string;
@@ -11,6 +13,8 @@ export interface Me {
   readonly displayName: string | null;
   /** What they wrote for their Profile; "" until they write one. */
   readonly description: string;
+  /** Their Avatar's seven choices (avatar/Avatar.tsx). */
+  readonly avatar: Avatar;
 }
 
 /** What a request came back with: its JSON when it worked, or the server's words when it didn't. */
@@ -74,3 +78,6 @@ export const signOut = (): Promise<Answer<unknown>> => post("/api/sign-out", {})
 
 /** Deletes the signed-in account and everything of it. `email` is what was typed to confirm: the account's own address. */
 export const deleteAccount = (email: string): Promise<Answer<unknown>> => del("/api/me", { email });
+
+/** Saves the signed-in account's Avatar: its seven choices, which the server checks again. */
+export const saveAvatar = (avatar: Avatar): Promise<Answer<{ account: Me }>> => post("/api/me/avatar", { avatar });

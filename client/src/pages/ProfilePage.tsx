@@ -1,12 +1,13 @@
-// /profile/<display name>: a Creator's public page. Their name, the description they wrote and
+// /profile/<display name>: a Creator's public page. Their Avatar, their name, the description they wrote and
 // their published Games, each in the Library's row. Nothing private is here: the server's answer
 // holds none (server/src/profiles.ts). No links and no pictures: the description is written as
 // text, and an address in it stays text.
 //
-// A Creator looking at their own Profile also gets the button that leads to where the name and
-// description are edited (/account).
+// A Creator looking at their own Profile also gets the buttons that lead to where the Avatar is
+// changed (/account/avatar) and where the name and description are edited (/account).
 import { useEffect, useState } from "react";
 import { whoIsSignedIn } from "../account/account-api.js";
+import { AvatarDrawn } from "../avatar/Avatar.js";
 import { profile as fetchProfile, type Profile } from "../library/library-api.js";
 import { LibraryRow } from "./LibraryPage.js";
 import { Notice } from "./Notice.js";
@@ -38,8 +39,10 @@ export function ProfileShown({ profile, own }: { profile: Profile; own: boolean 
   return (
     <>
       <div className="profile-head">
-        {/* The Avatar's place. Empty, it takes no room; what is put in it is drawn at the size pages.css gives it. */}
-        <div className="profile-avatar" />
+        {/* The Avatar, drawn at the size pages.css gives its place. */}
+        <div className="profile-avatar">
+          <AvatarDrawn avatar={profile.avatar} label={`${profile.name}'s Avatar`} />
+        </div>
         <div className="profile-words">
           <p className="site-label">{own ? "Creator, and this is you" : "Creator"}</p>
           <h1>{profile.name}</h1>
@@ -47,6 +50,9 @@ export function ProfileShown({ profile, own }: { profile: Profile; own: boolean 
           {profile.description === "" ? null : <p className="profile-description">{profile.description}</p>}
           {own ? (
             <p className="page-actions profile-own">
+              <a className="page-button page-button-small" href="/account/avatar">
+                Change your Avatar
+              </a>
               <a className="page-button page-button-small page-button-quiet" href="/account">
                 Edit name and description
               </a>

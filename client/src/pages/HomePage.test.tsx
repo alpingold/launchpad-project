@@ -11,6 +11,7 @@ const game = (title: string, extra: Partial<LibraryEntry> = {}): LibraryEntry =>
   players: { min: 3, max: 8 },
   description: "",
   creator: null,
+  creatorAvatar: null,
   madeBy: "Official",
   publishedAt: null,
   votes: 0,
@@ -39,7 +40,7 @@ test("the shelf says how many Games the Library has, on its link to the rest", (
 
 test("each Game on the shelf links to its page and says who made it, how, and for how many", () => {
   const html = renderToStaticMarkup(
-    <Shelf entries={[game("Allotments"), game("Liar's Lecture", { creator: "Wren Halloway", madeBy: "AI-made", players: { min: 4, max: 10 } }), game("Dorm Detective", { creator: "quietkazoo", madeBy: "Uploaded" })]} />,
+    <Shelf entries={[game("Allotments"), game("Liar's Lecture", { creator: "Wren Halloway", creatorAvatar: { head: 2, eyes: 1, mouth: 0, brows: 3, nose: 1, face: 5, background: 2 }, madeBy: "AI-made", players: { min: 4, max: 10 } }), game("Dorm Detective", { creator: "quietkazoo", creatorAvatar: { head: 2, eyes: 1, mouth: 0, brows: 3, nose: 1, face: 5, background: 2 }, madeBy: "Uploaded" })]} />,
   );
   expect(html).toContain('href="/library/allotments"');
   const said = words(html);

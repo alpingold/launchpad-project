@@ -5,6 +5,7 @@
  */
 import type { Look } from "@boilergames/sdk/v1";
 import { del, get, put, type Answer } from "../account/account-api.js";
+import type { Avatar } from "../avatar/Avatar.js";
 
 /** One Game in the Library, named by its Game id (an Official game by its name). */
 export interface LibraryEntry {
@@ -18,6 +19,8 @@ export interface LibraryEntry {
   readonly description: string;
   /** The Creator's display name, which their Profile is found by (profileAddress); null for an Official game. */
   readonly creator: string | null;
+  /** The Creator's Avatar, drawn beside their name; null for an Official game. */
+  readonly creatorAvatar: Avatar | null;
   readonly madeBy: "Official" | "Uploaded" | "AI-made";
   /** Seconds since 1970; null for an Official game. */
   readonly publishedAt: number | null;
@@ -33,6 +36,7 @@ export const libraryEntry = (id: string) => get<LibraryEntry>(`/api/library/${en
 export interface Profile {
   readonly name: string;
   readonly description: string;
+  readonly avatar: Avatar;
   /** Their published Games, newest first. */
   readonly games: readonly LibraryEntry[];
 }

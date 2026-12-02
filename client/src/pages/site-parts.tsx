@@ -3,6 +3,7 @@
 // a Room Code is typed into. How each looks is in pages.css.
 import type { CSSProperties, ReactNode } from "react";
 import { SignedInLine } from "../account/SignedInLine.js";
+import { AvatarDrawn, type Avatar } from "../avatar/Avatar.js";
 import { profileAddress, type LibraryEntry } from "../library/library-api.js";
 import { seatColour } from "./seat-colour.js";
 
@@ -37,13 +38,18 @@ export function ReportProblem({ game }: { game?: Pick<LibraryEntry, "id" | "titl
 }
 
 /**
- * Who made a Game: the Creator's display name, as a link to their Profile; "BoilerGames", and no
- * link, for an Official game. A name is a stranger's text: React writes it as text. (The Creator's
- * Avatar has its place before the name when it is built.)
+ * Who made a Game: the Creator's Avatar and display name, as a link to their Profile; "BoilerGames",
+ * with no Avatar and no link, for an Official game. A name is a stranger's text: React writes it as
+ * text. The Avatar says nothing a screen reader needs: the name beside it does.
  */
-export function CreatorName({ creator }: { creator: string | null }) {
+export function CreatorName({ creator, avatar }: { creator: string | null; avatar?: Avatar | null }) {
   if (creator === null) return <>BoilerGames</>;
-  return <a href={profileAddress(creator)}>{creator}</a>;
+  return (
+    <a className="site-creator" href={profileAddress(creator)}>
+      {avatar === undefined || avatar === null ? null : <AvatarDrawn avatar={avatar} />}
+      {creator}
+    </a>
+  );
 }
 
 /** The top of a page:the site's name, the Library, and who is signed in. */

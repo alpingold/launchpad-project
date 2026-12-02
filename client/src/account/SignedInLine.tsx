@@ -1,6 +1,7 @@
-// The line at the top of a page (site-parts.tsx, SiteNav): who is signed in (the name leads to /account), with sign out; or a way to sign in.
+// The line at the top of a page (site-parts.tsx, SiteNav): who is signed in (their Avatar and name lead to /account), with sign out; or a way to sign in.
 // An account that has no display name yet is sent to pick one.
 import { useEffect, useState } from "react";
+import { AvatarDrawn } from "../avatar/Avatar.js";
 import { signOut, whoIsSignedIn, type Me } from "./account-api.js";
 
 const NAME_PAGE = "/sign-in/name";
@@ -28,7 +29,8 @@ export function SignedInLine() {
   return (
     <p className="account-line">
       Signed in as{" "}
-      <a href="/account">
+      <a className="site-creator" href="/account">
+        <AvatarDrawn avatar={me.avatar} />
         <strong>{me.displayName}</strong>
       </a>{" "}
       <a href="/my/games">My Games</a>{" "}

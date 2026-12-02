@@ -86,7 +86,6 @@ export function LibraryPage() {
  * One Game's row: its title, what it is, who made it and how, for how many, its Votes and its
  * counted plays. A title, a description and a Creator's name are a stranger's text: React writes
  * them as text. The Creator's name leads to their Profile, which lists its Games in this same row.
- * (Its Creator's Avatar has its place here when it is built.)
  */
 export function LibraryRow({ game }: { game: LibraryEntry }) {
   const players = playersFact(game.players);
@@ -102,7 +101,7 @@ export function LibraryRow({ game }: { game: LibraryEntry }) {
         <p className="site-madeby">
           made by{" "}
           <b>
-            <CreatorName creator={game.creator} />
+            <CreatorName creator={game.creator} avatar={game.creatorAvatar} />
           </b>
         </p>
       </div>

@@ -15,6 +15,7 @@ const GAME: LibraryEntry = {
   players: { min: 3, max: 8 },
   description: "",
   creator: "ada",
+  creatorAvatar: { head: 2, eyes: 1, mouth: 0, brows: 3, nose: 1, face: 5, background: 2 },
   madeBy: "Uploaded",
   publishedAt: 1,
   votes: 0,

@@ -3,7 +3,7 @@ import { aboutPlays, playerCount, votesFact, type LibraryEntry } from "./library
 import { howMany, LIBRARY_ORDER, shown, type LibraryChoice } from "./shown.js";
 
 function entry(id: string, change: Partial<LibraryEntry> = {}): LibraryEntry {
-  return { id, playId: id, title: id, players: { min: 2, max: 6 }, description: "", creator: "Ada", madeBy: "Uploaded", publishedAt: 100, votes: 0, plays: 0, ...change };
+  return { id, playId: id, title: id, players: { min: 2, max: 6 }, description: "", creator: "Ada", creatorAvatar: { head: 2, eyes: 1, mouth: 0, brows: 3, nose: 1, face: 5, background: 2 }, madeBy: "Uploaded", publishedAt: 100, votes: 0, plays: 0, ...change };
 }
 
 const ANY: LibraryChoice = { search: "", people: null, sort: "az" };

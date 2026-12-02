@@ -8,7 +8,7 @@ import type { Profile } from "./fixtures.js";
  * server's answers and the client's code, which don't differ between browsers, so they run in
  * Chromium only.
  */
-const CHROMIUM_ONLY = ["creator", "generation", "home", "key", "library", "make", "privacy"].map((name) => `**/${name}.spec.ts`);
+const CHROMIUM_ONLY = ["avatar", "creator", "generation", "home", "key", "library", "make", "privacy"].map((name) => `**/${name}.spec.ts`);
 
 /**
  * What a saved profile can change: the walls around a Game, the Game frame (its page comes from the

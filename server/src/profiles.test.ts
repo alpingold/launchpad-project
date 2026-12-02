@@ -191,7 +191,7 @@ test("the name the Library gives as a Game's Creator is the name their Profile i
 });
 
 test("the Profile's and the account's pages are served, and the site tells the pages how long a description may be", async () => {
-  for (const path of ["/profile/Ada", "/profile/Wren%20%2F%20Halloway", "/account"]) {
+  for (const path of ["/profile/Ada", "/profile/Wren%20%2F%20Halloway", "/account", "/account/avatar"]) {
     const response = await fetch(`${base}${path}`);
     expect(response.status, path).toBe(200);
     expect(await response.text()).toContain("<title>BoilerGames</title>");

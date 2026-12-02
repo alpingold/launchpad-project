@@ -84,7 +84,7 @@ export function GameShown({ game, children }: { game: LibraryEntry; children?: R
           {game.creator === null ? null : (
             <>
               {" "}
-              <CreatorName creator={game.creator} />
+              <CreatorName creator={game.creator} avatar={game.creatorAvatar} />
             </>
           )}
         </span>
