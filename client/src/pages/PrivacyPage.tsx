@@ -77,7 +77,7 @@ export function PrivacyPage() {
       <section>
         <h2>Network addresses</h2>
         <p>
-          To stop floods, the server counts how often things come from each network address: sign-in emails asked for in the last hour, sign-in links that didn't work and
+          To stop floods, the server counts how often things come from each network address: sign-in emails asked for in the last hour and in the last 24 hours, sign-in links that didn't work and
           wrong Room Codes in the last minute, Rooms opened in the last minute and Rooms and connections open now, and counted plays in the last 24 hours. It counts sign-in
           emails to each email address for 15 minutes too.
         </p>

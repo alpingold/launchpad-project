@@ -292,7 +292,7 @@ function ConceptReview(props: {
             <textarea rows={3} maxLength={noteMax} value={note} onChange={(event) => setNote(event.target.value)} />
           </label>
           <p className="page-quiet">
-            The AI may be asked {props.asksLeft} more times for this Game. A new draft can take up to 3, and writing the Game needs the rest.
+            The AI may be asked {props.asksLeft} more times for this Game. A new draft uses some of them, and writing the Game needs the rest.
           </p>
           <button type="submit" className="page-button page-button-quiet" disabled={props.busy || note.trim() === ""}>
             Ask for a new draft
