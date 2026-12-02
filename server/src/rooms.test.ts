@@ -269,6 +269,30 @@ describe("phones coming and going", () => {
   });
 });
 
+describe("how many Rooms are open (what a release waits on)", () => {
+  test("none before the first Room, one for each Room open, one fewer once a Host closes theirs", () => {
+    const h = harness();
+    expect(h.rooms.openRooms()).toBe(0);
+    const { screen } = h.openRoom();
+    expect(h.rooms.openRooms()).toBe(1);
+    h.openRoom("10.9.0.2");
+    expect(h.rooms.openRooms()).toBe(2);
+    h.say(screen, { type: "closeRoom" });
+    expect(h.rooms.openRooms()).toBe(1);
+  });
+
+  test("a Room whose Screen dropped still counts while it waits for the Screen, and no longer once it closes", () => {
+    const h = harness();
+    const { screen, code } = h.openRoom();
+    h.join(code, "Ada");
+    h.rooms.disconnected(screen);
+    h.clock.advance(SCREEN_GRACE_MS - 1);
+    expect(h.rooms.openRooms()).toBe(1);
+    h.clock.advance(1);
+    expect(h.rooms.openRooms()).toBe(0);
+  });
+});
+
 describe("the Screen coming and going", () => {
   test(`a Screen that drops leaves the Room open for ${SCREEN_GRACE_MS / 60_000} minutes, then it closes with screenGone`, () => {
     const h = harness();

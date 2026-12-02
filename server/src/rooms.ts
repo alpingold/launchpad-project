@@ -225,6 +225,15 @@ export class Rooms {
     return this.#connections.get(id)?.side;
   }
 
+  /**
+   * How many Rooms are open now. A new release waits until this is 0 (deploy/check-release.sh):
+   * installing one restarts the server, and Rooms live only in its memory. A Room whose Screen has
+   * dropped still counts until its wait for the Screen runs out, since its Host may be coming back.
+   */
+  openRooms(): number {
+    return this.#rooms.size;
+  }
+
   /** A socket sent a message. */
   received(id: ConnectionId, incoming: Incoming): void {
     const connection = this.#connections.get(id);
