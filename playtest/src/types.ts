@@ -160,7 +160,7 @@ export async function checkTypes(source: string, folder: string, form: SdkForm, 
   await writeFile(join(folder, "tsconfig.json"), JSON.stringify(settings(form), null, 2));
   const ran = await run(compilerPath(), ["-p", join(folder, "tsconfig.json"), "--pretty", "false"], folder, timeoutMs);
   // Out of time: the compiler and the SDK's types are the same for every Game, so what took too long
-  // is this Game's own types. A problem its author can fix, never "the check itself failed".
+  // is this Game's own types. A problem its Creator can fix, never "the check itself failed".
   if (ran === "timedOut") {
     const seconds = timeoutMs / 1000;
     return [
