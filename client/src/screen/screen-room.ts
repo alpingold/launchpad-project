@@ -40,6 +40,10 @@ interface Saved {
 /** What the Screen says when a Game's code is refused: only its Creator may load an unpublished Version. */
 export const CODE_REFUSED = "This Game's code can't be loaded: it has been unpublished, or it's an unpublished Version and only its Creator, signed in on this browser, can play it.";
 
+/** What the Screen says when, before a Room is open, the site can't be reached or answers with an error. */
+export const SITE_SILENT = "The site didn't answer, so no Room could be opened. Check this device's connection, then try again.";
+export const SITE_ERROR = "The site answered with an error, so no Room could be opened. Wait a minute, then try again.";
+
 const SAVED = "boilergames.screen";
 
 export interface ScreenState {
@@ -53,13 +57,17 @@ export interface ScreenState {
   readonly trying: GameListing | null;
   /** Something to tell the Host, such as why a Game couldn't start. */
   readonly notice: string | null;
+  /** Why no Room could be opened, when the site didn't give what opening one needs. `begin` tries again. */
+  readonly cantOpen: string | null;
   /** Why this page's Room is over, when phase is gone. */
   readonly gone: string | null;
   readonly match: { readonly title: string; readonly look: Look | undefined; readonly view: ScreenView | null; readonly timerEndsAt: number | null } | null;
 }
 
 export class ScreenRoom {
-  state: ScreenState = { phase: "connecting", room: null, online: false, games: [], trying: null, notice: null, gone: null, match: null };
+  state: ScreenState = { phase: "connecting", room: null, online: false, games: [], trying: null, notice: null, cantOpen: null, gone: null, match: null };
+  /** The page is done with this object (see `close`). */
+  #done = false;
   readonly #listeners = new Set<() => void>();
   readonly #frameContainer: HTMLElement;
   #frameUrl = "";
@@ -92,15 +100,27 @@ export class ScreenRoom {
     return () => this.#listeners.delete(listener);
   }
 
-  /** Learns where the frame and the Games are, then opens (or takes back) the Room. */
+  /**
+   * Learns where the frame and the Games are, then opens (or takes back) the Room. If the site
+   * doesn't give them, `state.cantOpen` says why, and calling this again tries again.
+   */
   async begin(): Promise<void> {
-    const [config, games] = await Promise.all([fetch("/api/config").then((r) => r.json()), fetch("/api/games").then((r) => r.json())]);
-    this.#frameUrl = (config as { frameUrl: string }).frameUrl;
-    this.#set({ games: games as GameListing[] });
-    if (this.#play !== null) {
-      const response = await fetch(`/api/games/${encodeURIComponent(this.#play)}`);
-      if (response.ok) this.#set({ trying: (await response.json()) as GameListing });
-      else this.#set({ notice: CODE_REFUSED });
+    this.#set({ cantOpen: null });
+    try {
+      const [config, games] = await Promise.all([fromSite("/api/config"), fromSite("/api/games")]);
+      let trying: GameListing | null = null;
+      let notice: string | null = null;
+      if (this.#play !== null) {
+        const response = await fetch(`/api/games/${encodeURIComponent(this.#play)}`);
+        if (response.ok) trying = (await response.json()) as GameListing;
+        else notice = CODE_REFUSED;
+      }
+      if (this.#done) return;
+      this.#frameUrl = (config as { frameUrl: string }).frameUrl;
+      this.#set({ games: games as GameListing[], trying, notice });
+    } catch (error) {
+      if (!this.#done) this.#set({ cantOpen: error instanceof SiteError ? SITE_ERROR : SITE_SILENT });
+      return;
     }
     this.#connection = new Connection({
       schema: serverToScreen,
@@ -108,6 +128,17 @@ export class ScreenRoom {
       onMessage: (message) => this.#receive(message),
       onStatus: (online) => this.#set({ online }),
     });
+  }
+
+  /**
+   * The page is done with this object: it lets go of its socket and its frame, and a `begin` still
+   * waiting for the site opens nothing. The Room itself stays, for the next page to take back.
+   */
+  close(): void {
+    this.#done = true;
+    this.#connection?.stop();
+    this.#frame?.destroy();
+    this.#frame = undefined;
   }
 
   /** Starts a Match of `gameId` with everyone in the Room. */
@@ -354,6 +385,20 @@ async function codeOf(gameId: string): Promise<string | undefined> {
     return response.ok ? await response.text() : undefined;
   } catch {
     return undefined;
+  }
+}
+
+/** The site answered, but not with what was asked for. */
+class SiteError extends Error {}
+
+/** What the site answers a GET with, as JSON; a SiteError if it answers with an error or something unreadable. */
+async function fromSite(path: string): Promise<unknown> {
+  const response = await fetch(path);
+  if (!response.ok) throw new SiteError(path);
+  try {
+    return (await response.json()) as unknown;
+  } catch {
+    throw new SiteError(path);
   }
 }
 
