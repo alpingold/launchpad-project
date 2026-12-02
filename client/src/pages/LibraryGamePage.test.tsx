@@ -54,5 +54,5 @@ test("the Look's own colours, typeface and corners are the page's, with words on
 
 test("everything the page says about the Game is inside its Look, the link back included", () => {
   const { rest } = lookArea(renderToStaticMarkup(<GameShown game={game()} />));
-  for (const said of ['href="/library"', "Signal Lost", "Host this Game", "Finish the warning", "AI-made by noodlearm", "2 to 6", "About 90"]) expect(rest).toContain(said);
+  for (const said of ['href="/library"', "Signal Lost", "Host this Game", "Finish the warning", "AI-made by noodlearm", "2 to 6", "About 90", "Report a problem with this Game"]) expect(rest).toContain(said);
 });

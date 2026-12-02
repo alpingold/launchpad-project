@@ -1,9 +1,7 @@
 // /privacy: what BoilerGames keeps, where, and for how long. Every sentence here was
 // checked against the code or deploy/ when it was written. Change the site, and this page may have to change with it.
 import { PageShell } from "./PageShell.js";
-
-/** The address people write to, forwarded to the owner. */
-export const CONTACT = "hello@boilergames.party";
+import { CONTACT } from "./site-parts.js";
 
 export function PrivacyPage() {
   return (
@@ -113,6 +111,11 @@ export function PrivacyPage() {
         </p>
         <p>BoilerGames never asks for a password or an email address inside a Game. If a Game asks you for one, that isn't BoilerGames asking.</p>
         <p>An admin can take any Game down.</p>
+        <p>
+          If a Game is broken or offensive, or anything else is wrong, use "Report a problem" on the Game's page or at the foot of any page. It opens an email to {CONTACT} in
+          your own mail program, and needs no account. The site keeps nothing about a report: the report is the email you send, which the owner reads, with the address you
+          sent it from.
+        </p>
       </section>
 
       <section>
