@@ -5,7 +5,37 @@
  * Kept in memory, like the Room limits: a restart forgets them. That lets someone who knew when the
  * server restarts send one more burst, which is acceptable for limits whose job is to stop a flood.
  */
+import { isIPv6 } from "node:net";
 import type { Clock } from "./rooms.js";
+
+/**
+ * How many of an IPv6 address's eight groups name the connection it belongs to: the first four,
+ * its /64 block. An internet provider hands one home or phone a whole /64 (18 billion billion
+ * addresses), and a device may pick a new one whenever it likes. Counted one by one, every
+ * per-address limit would be no limit at all for anyone on IPv6.
+ */
+export const IPV6_BLOCK_GROUPS = 4;
+
+/**
+ * What the per-address limits count a network address as. An IPv6 address becomes its /64 block,
+ * written one way ("2001:db8:1:2::/64") however the address itself was written. Anything else is
+ * returned as it came: an IPv4 address is one visitor (or one shared campus address) already, and
+ * so is an IPv4 address written inside an IPv6 one ("::ffff:203.0.113.9"), which is how Node shows
+ * an IPv4 visitor on a socket that takes both.
+ */
+export function addressBlock(address: string): string {
+  // "fe80::1%eth0": the part after % names a network card, not the address.
+  const bare = address.split("%")[0] ?? address;
+  if (!isIPv6(bare) || bare.includes(".")) return address;
+  // "::" stands for as many zero groups as it takes to make eight.
+  const [head = "", tail] = bare.split("::");
+  const front = head === "" ? [] : head.split(":");
+  const back = tail === undefined || tail === "" ? [] : tail.split(":");
+  const groups = (tail === undefined ? front : [...front, ...Array<string>(8 - front.length - back.length).fill("0"), ...back]).map((group) => parseInt(group, 16));
+  // The same IPv4-inside-IPv6 address with its last part in hex ("::ffff:cb00:7109").
+  if (groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff) return address;
+  return `${groups.slice(0, IPV6_BLOCK_GROUPS).map((group) => group.toString(16)).join(":")}::/64`;
+}
 
 export class WindowLimit {
   readonly #events = new Map<string, number[]>();

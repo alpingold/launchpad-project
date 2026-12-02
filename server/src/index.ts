@@ -7,6 +7,7 @@ import type { PlaytestRunner } from "@boilergames/playtest/client";
 import type { KeySecret } from "./generations/key-secret.js";
 import type { Model } from "./generations/model.js";
 import { IN_MEMORY, openDatabase, type Database } from "./db/database.js";
+import { addressBlock } from "./limits.js";
 import { RecordedMail, type Mail } from "./mail.js";
 import type { Clock } from "./rooms.js";
 import { createSite, type SiteOptions } from "./site.js";
@@ -62,7 +63,10 @@ export function createServer(options: ServerOptions): RunningServer {
   const ownDatabase = options.database === undefined;
   const database = options.database ?? openDatabase({ file: IN_MEMORY, log: () => undefined });
   const clock = options.clock ?? realClock;
-  const addressOf = options.addressOf ?? ((request: IncomingMessage) => request.socket.remoteAddress ?? "unknown");
+  // Who a request counts as, for every per-address limit (sockets, sign-in emails, uploads...): an
+  // IPv6 address is counted by its /64 block, an IPv4 address as itself (limits.ts).
+  const rawAddressOf = options.addressOf ?? ((request: IncomingMessage) => request.socket.remoteAddress ?? "unknown");
+  const addressOf = (request: IncomingMessage) => addressBlock(rawAddressOf(request));
   const site = createSite({ ...options, database, clock, addressOf, mail: options.mail ?? new RecordedMail(), playtest: options.playtest ?? null, model: options.model ?? null, keySecret: options.keySecret ?? null });
   const http = createHttpServer(site.app);
   const { stop } = attachRooms(http, {

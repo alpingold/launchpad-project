@@ -3,12 +3,14 @@
 // but its owner.
 import { MAX_SEATS, PHONE_MESSAGES_PER_SECOND, SCREEN_MESSAGES_PER_SECOND, serverToPhone, serverToScreen, type PhoneToServer, type Room, type ScreenToServer } from "@boilergames/protocol";
 import { describe, expect, test, vi } from "vitest";
+import { checkDrawing, MAX_DRAWING_POINTS, MAX_STROKES } from "@boilergames/sdk/v1/check";
 import { MAX_VIEW_BYTES } from "@boilergames/sdk/v1/engine";
 import {
   CLOSE_AT_TIMES_THE_LIMIT,
   DEFAULT_MAX_ROOMS,
   FAILED_TRIES_PER_MINUTE,
   FIRST_MESSAGE_MS,
+  MAX_ACTION_BYTES,
   ROOMS_OPENED_PER_MINUTE,
   EMPTY_ROOM_GRACE_MS,
   MAX_OPEN_ROOMS_PER_ADDRESS,
@@ -582,6 +584,27 @@ describe("limits", () => {
     expect(h.openRoom("198.51.100.1").code).toMatch(/^[A-Z]{4}$/);
   });
 
+  test("IPv6 addresses in one /64 block are one address to every per-address limit: a home connection has the whole block", () => {
+    const h = harness();
+    // Five Rooms, each from another address of the same block, written in different ways.
+    const sameBlock = ["2001:db8:1:2::1", "2001:db8:1:2::2", "2001:0db8:0001:0002:aaaa:bbbb:cccc:dddd", "2001:DB8:1:2:ffff:ffff:ffff:ffff", "2001:db8:1:2:0:0:0:9"];
+    expect(sameBlock).toHaveLength(ROOMS_OPENED_PER_MINUTE);
+    for (const address of sameBlock) expect(h.openRoom(address).code).toMatch(/^[A-Z]{4}$/);
+    const screen = h.connect("screen", "2001:db8:1:2::abcd");
+    h.say(screen, { type: "openRoom", v: 1 });
+    expect(h.messages(screen)).toEqual([{ type: "refused", reason: "tooFast" }]);
+    // The block beside it is somebody else.
+    expect(h.openRoom("2001:db8:1:3::1").code).toMatch(/^[A-Z]{4}$/);
+  });
+
+  test("IPv4 addresses are each their own, however close, and so is one written inside an IPv6 address", () => {
+    const h = harness();
+    for (let i = 0; i < ROOMS_OPENED_PER_MINUTE; i++) expect(h.openRoom("198.51.100.1").code).toMatch(/^[A-Z]{4}$/);
+    expect(h.openRoom("198.51.100.2").code).toMatch(/^[A-Z]{4}$/);
+    expect(h.openRoom("::ffff:198.51.100.3").code).toMatch(/^[A-Z]{4}$/);
+    expect(h.openRoom("::ffff:198.51.100.4").code).toMatch(/^[A-Z]{4}$/);
+  });
+
   test(`at most ${MAX_OPEN_ROOMS_PER_ADDRESS} Rooms opened from one address open at once: the next is refused with tooManyRoomsHere and closed`, () => {
     const h = harness();
     for (let i = 0; i < MAX_OPEN_ROOMS_PER_ADDRESS; i++) {
@@ -632,6 +655,51 @@ describe("limits", () => {
     expect(h.last(ben.phone)).toEqual({ type: "view", view: { ok: true }, timerMs: null });
     h.rooms.disconnected(ada.phone);
     expect(h.messages(h.rejoin(code, ada.seatToken)).some((m) => m.type === "view")).toBe(false);
+  });
+
+  test("an Action over 64 KB is refused with badMessage to its phone and never reaches the Screen; the Seat stays and its next Action goes through", () => {
+    expect(MAX_ACTION_BYTES).toBe(64 * 1024);
+    const h = harness();
+    const { screen, code } = h.openRoom();
+    const ada = h.join(code, "Ada");
+    h.say(screen, { type: "startMatch", match: MATCH });
+    // {"pad":"xxx...x"} with 64 KB of x: just over, by the ten bytes around it.
+    h.say(ada.phone, { type: "action", action: { pad: "x".repeat(64 * 1024) } });
+    expect(h.messages(screen).some((m) => m.type === "action")).toBe(false);
+    expect(h.last(ada.phone)).toEqual({ type: "refused", reason: "badMessage" });
+    expect(h.closed.has(ada.phone)).toBe(false);
+    expect(h.lastRoom(screen).seats).toEqual([{ id: ada.seatId, name: "Ada", connected: true }]);
+    h.say(ada.phone, { type: "action", action: { type: "tap" } });
+    expect(h.last(screen)).toEqual({ type: "action", seatId: ada.seatId, action: { type: "tap" } });
+  });
+
+  test("an Action is measured as a View is, in UTF-8 bytes of its JSON: exactly 64 KB goes through, and 64 KB of two-byte letters doesn't", () => {
+    const h = harness();
+    const { screen, code } = h.openRoom();
+    const ada = h.join(code, "Ada");
+    h.say(screen, { type: "startMatch", match: MATCH });
+    const exactly = { pad: "x".repeat(64 * 1024 - '{"pad":""}'.length) };
+    h.say(ada.phone, { type: "action", action: exactly });
+    expect(h.last(screen)).toEqual({ type: "action", seatId: ada.seatId, action: exactly });
+    // 40,000 characters, 80,000 bytes.
+    h.say(ada.phone, { type: "action", action: { pad: "é".repeat(40_000) } });
+    expect(h.messages(screen).filter((m) => m.type === "action")).toHaveLength(1);
+    expect(h.last(ada.phone)).toEqual({ type: "refused", reason: "badMessage" });
+  });
+
+  test("the largest Drawing a drawing pad may send still fits in an Action", () => {
+    // Every stroke and every point the Kit allows, each number as long as it can be written.
+    const strokes = Array.from({ length: MAX_STROKES }, () => ({ color: "#ffffff", width: 1000, points: Array((MAX_DRAWING_POINTS / MAX_STROKES) * 2).fill(1000) as number[] }));
+    const drawing = { strokes };
+    expect(checkDrawing(drawing).ok).toBe(true);
+    expect(checkDrawing({ strokes: [...strokes, strokes[0]] }).ok).toBe(false);
+    const h = harness();
+    const { screen, code } = h.openRoom();
+    const ada = h.join(code, "Ada");
+    h.say(screen, { type: "startMatch", match: MATCH });
+    const action = { type: "submitDrawing", drawing };
+    h.say(ada.phone, { type: "action", action });
+    expect(h.last(screen)).toEqual({ type: "action", seatId: ada.seatId, action });
   });
 });
 
