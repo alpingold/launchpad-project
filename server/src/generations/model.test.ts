@@ -88,6 +88,31 @@ describe("asking the model", () => {
     expect(await client(base).complete(KEY, MESSAGES)).toEqual({ ok: false, failure: "rateLimited" });
   });
 
+  test("an answer cut off for length (finish_reason length) says so, with what there is of it", async () => {
+    const { base } = await stand(json(200, { choices: [{ message: { role: "assistant", content: "```ts\nconst half = " }, finish_reason: "length" }] }));
+    expect(await client(base).complete(KEY, MESSAGES)).toEqual({ ok: true, text: "```ts\nconst half = ", cutOff: true });
+  });
+
+  test("how much of its room an answer used is logged: the numbers the model reports and why it stopped, never the key or anything else it wrote", async () => {
+    const lines: string[] = [];
+    const { base } = await stand(
+      json(200, {
+        choices: [{ message: { role: "assistant", content: "Here is a Game." }, finish_reason: "stop" }],
+        // A number is logged; anything else in a usage field is not (here, the key sent back).
+        usage: { prompt_tokens: 1200, completion_tokens: 345, total_tokens: 1545, note: KEY, extra_tokens: KEY },
+      }),
+    );
+    expect(await genaiModel({ baseUrl: base, model: "test-model", log: (line) => lines.push(line) }).complete(KEY, MESSAGES)).toEqual({ ok: true, text: "Here is a Game." });
+    expect(lines).toEqual(["GenAI Studio answered: finish_reason stop, prompt_tokens 1200, completion_tokens 345, total_tokens 1545"]);
+  });
+
+  test("an answer that reports no usage and no reason is still logged, saying so; a reason that isn't a plain word isn't written out", async () => {
+    const lines: string[] = [];
+    const { base } = await stand(json(200, { choices: [{ message: { content: "Hi." }, finish_reason: `stop ${KEY}` }] }));
+    await genaiModel({ baseUrl: base, model: "test-model", log: (line) => lines.push(line) }).complete(KEY, MESSAGES);
+    expect(lines).toEqual(["GenAI Studio answered: finish_reason not given, usage not given"]);
+  });
+
   test("a web page with status 200: unavailable", async () => {
     const { base } = await stand((_request, response) => {
       response.writeHead(200, { "content-type": "text/html" });

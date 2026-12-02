@@ -3,7 +3,7 @@
 // each cap ending it with a reason; and the skeleton type-checking against the SDK.
 import { childProcessRunner, readExpect, type RunResult } from "@boilergames/playtest/client";
 import { describe, expect, test } from "vitest";
-import { buildGame, buildMessages, expectOf, generationContext, skeleton, type BuildProgress, type BuildStep } from "./build.js";
+import { buildGame, buildMessages, expectOf, fixMessages, generationContext, skeleton, type BuildProgress, type BuildStep } from "./build.js";
 import { CONCEPT_LIMITS, type Concept } from "./concept.js";
 import { ScriptedModel, type ScriptedReply } from "./fake-model.js";
 import { longestCodeBlock, type ChatMessage } from "./model.js";
@@ -99,7 +99,7 @@ describe("the Build", () => {
     expect(fix.map((message) => message.role)).toEqual(["system", "user"]);
     expect(fix[1]?.content).toContain(`"title": "Tap Vote"`);
     expect(fix[1]?.content).toContain(`const count: number = "three";`);
-    expect(fix[1]?.content).toMatch(/- types, line 2: Type 'string' is not assignable to type 'number'\./);
+    expect(fix[1]?.content).toMatch(/- types, line 2 \(.*\): Type 'string' is not assignable to type 'number'\./);
   });
 
   test("a play failure uses up a Build, and goes back with the Concept's problem", async () => {
@@ -126,7 +126,7 @@ describe("type fixes and Builds together", () => {
     expect(await run).toMatchObject({ ok: true, builds: 1, typeFixes: 2 });
     const third = model.calls[2]?.messages[1]?.content ?? "";
     expect(third).toContain(`const count: number = "three";`);
-    expect(third).toMatch(/- types, line 2: Type 'string' is not assignable to type 'number'\.\n- source: The answer has no code block\./);
+    expect(third).toMatch(/- types, line 2 \(.*\): Type 'string' is not assignable to type 'number'\.\n- source: The answer has no code block\./);
   });
 
   test("a play failure starts a new Build, with its type fixes counted afresh", async () => {
@@ -174,6 +174,73 @@ describe("carrying on from saved progress (a restart)", () => {
     });
     expect(result).toMatchObject({ ok: true, builds: 2, typeFixes: 0 });
     expect(model.calls).toHaveLength(0);
+  });
+});
+
+describe("what goes back to the model", () => {
+  const options = { playtest, first: buildMessages(CONCEPT), context: generationContext(CONCEPT), expect: expectOf(CONCEPT) };
+  const asking = (model: ScriptedModel) => (messages: readonly ChatMessage[]) => model.complete("key", messages);
+
+  test("a problem carries the text of the line it is about: the model is shown the file without line numbers", async () => {
+    const model = new ScriptedModel([TYPE_ERROR, GOOD]);
+    expect(await buildGame({ ...options, ask: asking(model) })).toMatchObject({ ok: true });
+    expect(model.calls[1]?.messages[1]?.content).toContain("- types, line 2 (`const count: number = \"three\";`): Type 'string' is not assignable to type 'number'.");
+  });
+
+  test("a line is quoted without its indent and cut short when long; a problem with no line, or a line the file doesn't have, is quoted nothing", () => {
+    const file = `const a = 1;\n    const long = "${"x".repeat(300)}";\n\n`;
+    const [, user] = fixMessages("The context.", file, [
+      { stage: "types", message: "Too long.", line: 2 },
+      { stage: "types", message: "No such line.", line: 9 },
+      { stage: "types", message: "An empty line.", line: 3 },
+      { stage: "play", message: "It never ends." },
+    ]);
+    expect(user?.content).toContain(`- types, line 2 (\`const long = "${"x".repeat(106)}...\`): Too long.`);
+    expect(user?.content).toContain("- types, line 9: No such line.");
+    expect(user?.content).toContain("- types, line 3: An empty line.");
+    expect(user?.content).toContain("- play: It never ends.");
+  });
+
+  test("after a restart, a second answer with no code is told so once: the note is known by what it says, not by being the same object", async () => {
+    const code = longestCodeBlock(TYPE_ERROR) ?? "";
+    // As the pipeline reads it back from its rows: what the file's check found, then the no-code note, as copies.
+    const from: BuildProgress = {
+      builds: 1,
+      typeFixes: 1,
+      lastFile: code,
+      problems: [
+        { stage: "types", message: "Type 'string' is not assignable to type 'number'.", line: 2 },
+        { stage: "source", message: "The answer has no code block. Answer with the whole file, in one TypeScript code block." },
+      ],
+    };
+    const model = new ScriptedModel(["Still no code.", GOOD]);
+    expect(await buildGame({ ...options, ask: asking(model), from })).toMatchObject({ ok: true });
+    const second = model.calls[1]?.messages[1]?.content ?? "";
+    expect(second.split("The answer has no code block.").length - 1).toBe(1);
+    expect(second).toContain("Type 'string' is not assignable to type 'number'.");
+  });
+
+  test("an answer cut off for length goes back saying so, not as an answer with no code block, and costs a type fix", async () => {
+    const half = GOOD.slice(0, 400);
+    const model = new ScriptedModel([{ text: half, cutOff: true }, GOOD]);
+    expect(await buildGame({ ...options, ask: asking(model) })).toMatchObject({ ok: true, source: longestCodeBlock(GOOD) });
+    const second = model.calls[1]?.messages.at(-1)?.content ?? "";
+    expect(second).toContain("was cut off");
+    expect(second).not.toContain("no code block");
+  });
+
+  test("an answer cut off after a file goes back with what that file's check found, and that it was cut off", async () => {
+    const model = new ScriptedModel([TYPE_ERROR, { text: GOOD.slice(0, 400), cutOff: true }, GOOD]);
+    expect(await buildGame({ ...options, ask: asking(model) })).toMatchObject({ ok: true });
+    const third = model.calls[2]?.messages[1]?.content ?? "";
+    expect(third).toMatch(/Type 'string' is not assignable to type 'number'\.\n- source: The answer was cut off/);
+    expect(third).not.toContain("no code block");
+  });
+
+  test("an answer cut off only after its whole file is checked as it is", async () => {
+    const model = new ScriptedModel([{ text: `${GOOD}\nThis Game works because`, cutOff: true }]);
+    expect(await buildGame({ ...options, ask: asking(model) })).toMatchObject({ ok: true, source: longestCodeBlock(GOOD) });
+    expect(model.calls).toHaveLength(1);
   });
 });
 
@@ -235,6 +302,10 @@ describe("the skeleton and the prompt", () => {
     const [system, user] = buildMessages(CONCEPT);
     expect(system?.content).toContain("function defineGame<State, Action");
     expect(system?.content).toContain("checks that every one of the Concept's phases is reached");
+    // The rule a first Game most often breaks, in words: every phase in every Match, random Players, an end whatever they do.
+    expect(system?.content).toContain("Every phase must happen in every Match");
+    expect(system?.content).toContain("Players who act at random");
+    expect(system?.content).toContain("must end whatever the Players do");
     expect(user?.content).toContain(JSON.stringify(CONCEPT, null, 2));
     expect(user?.content).toContain(skeleton(CONCEPT));
     const everything = `${system?.content}\n${user?.content}`;

@@ -25,7 +25,7 @@ import type { Clock } from "../rooms.js";
 import { keySecretFromBytes, SECRET_BYTES } from "./key-secret.js";
 import type { Model } from "./model.js";
 import { SUGGESTED_BASE_URL, SUGGESTED_MODEL } from "./numbers.js";
-import { Pipeline, REASONS } from "./pipeline.js";
+import { Pipeline } from "./pipeline.js";
 
 /** Varied on purpose: drawing, words, bluffing, a board, speed, co-operative, no scoring, and more. One or two sentences each. */
 export const EVAL_IDEAS: readonly string[] = [
@@ -133,8 +133,13 @@ const systemClock: Clock = {
   },
 };
 
-/** The reasons that say GenAI Studio itself can't be used now: the run stops, rather than spend calls on the rest. */
-const STOPS_THE_RUN: readonly string[] = [REASONS.keyRejected, REASONS.unavailable];
+/**
+ * How a call to the model came out (its step's outcome, a code) when GenAI Studio itself can't be
+ * used now. A Generation that failed with one of these as its last call's outcome stops the run,
+ * rather than spend calls on the rest. Codes, not the reason's sentence: rewording what a Creator is
+ * told must never change when a live run stops.
+ */
+const STOPS_THE_RUN: readonly string[] = ["keyRejected", "unavailable", "rateLimited", "timedOut"];
 
 /** Runs each idea through the pipeline, one at a time, in a database of its own in memory. */
 export async function runEval(options: EvalOptions): Promise<EvalReport> {
@@ -184,7 +189,9 @@ export async function runEval(options: EvalOptions): Promise<EvalReport> {
         steps,
       });
       log(`Idea ${n + 1}: ${done?.state === "ready" ? "passed" : `failed (${reports.at(-1)?.reason ?? "?"})`}`);
-      if (done?.reason !== null && done?.reason !== undefined && STOPS_THE_RUN.includes(done.reason)) stoppedBecause = done.reason;
+      // A failed call always ends its Generation, so it is then the last call made.
+      const lastCall = steps.filter((step) => step.kind !== "playtest").at(-1)?.outcome ?? null;
+      if (done?.state === "failed" && lastCall !== null && STOPS_THE_RUN.includes(lastCall)) stoppedBecause = done.reason ?? lastCall;
       options.onIdea?.(report());
       if (stoppedBecause !== null) {
         log(`Stopped: ${stoppedBecause}`);

@@ -26,9 +26,11 @@ export type ModelFailure = "keyRejected" | "rateLimited" | "unavailable";
 
 /**
  * The whole answer, or how the call failed. `timedOut`: it failed (as unavailable) because its time
- * ran out, not at once: such a call isn't made again (the pipeline).
+ * ran out, not at once: such a call isn't made again (the pipeline). `cutOff`: the model stopped
+ * because its answer reached the longest it may write (`finish_reason: "length"`), so the text ends
+ * mid-way: its own outcome, since "write it shorter" is what fixes it, not "add a code block".
  */
-export type Completion = { readonly ok: true; readonly text: string } | { readonly ok: false; readonly failure: ModelFailure; readonly timedOut?: true };
+export type Completion = { readonly ok: true; readonly text: string; readonly cutOff?: true } | { readonly ok: false; readonly failure: ModelFailure; readonly timedOut?: true };
 
 export interface CompleteOptions {
   /** Gives the call up (a cancelled Generation): it then fails as unavailable, at once. */
@@ -53,6 +55,21 @@ export interface GenaiOptions {
   readonly completionTimeoutMs?: number;
   /** KEY_CHECK_TIMEOUT_MS unless a test wants less. */
   readonly keyCheckTimeoutMs?: number;
+  /** Where each answer's usage is written (the server's log unless given): numbers only, never a key. */
+  readonly log?: (line: string) => void;
+}
+
+/**
+ * One line for the log about an answer: why the model stopped and the token counts it reports, so
+ * the first live calls show how much room an answer has. Only a plain word and whole numbers are
+ * written out: nothing else from the answer, and nothing from the request (so never the key).
+ */
+function usageLine(answer: unknown): string {
+  const body = answer as { choices?: { finish_reason?: unknown }[]; usage?: unknown };
+  const reason = body.choices?.[0]?.finish_reason;
+  const usage = typeof body.usage === "object" && body.usage !== null ? (body.usage as Record<string, unknown>) : {};
+  const counts = ["prompt_tokens", "completion_tokens", "total_tokens"].flatMap((name) => (Number.isSafeInteger(usage[name]) ? [`${name} ${String(usage[name])}`] : []));
+  return `GenAI Studio answered: finish_reason ${typeof reason === "string" && /^[a-z_]{1,30}$/.test(reason) ? reason : "not given"}, ${counts.length > 0 ? counts.join(", ") : "usage not given"}`;
 }
 
 type Answer = { readonly status: number; readonly body: string } | { readonly failed: true; readonly timedOut?: true };
@@ -148,6 +165,7 @@ function parseJson(text: string): { ok: true; value: unknown } | { ok: false } {
 /** The real client, for GenAI Studio's OpenAI-style API. */
 export function genaiModel(options: GenaiOptions): Model {
   const base = options.baseUrl.replace(/\/+$/, "");
+  const log = options.log ?? ((line: string) => console.error(line));
   return {
     async complete(key, messages, call = {}) {
       const body = JSON.stringify({ model: options.model, messages, stream: false });
@@ -159,9 +177,11 @@ export function genaiModel(options: GenaiOptions): Model {
       if (!parsed.ok) return { ok: false, failure: "unavailable" };
       // GenAI Studio answers a busy key with a body of `null` and status 200.
       if (parsed.value === null) return { ok: false, failure: "rateLimited" };
-      const content = (parsed.value as { choices?: { message?: { content?: unknown } }[] }).choices?.[0]?.message?.content;
+      const choice = (parsed.value as { choices?: { message?: { content?: unknown }; finish_reason?: unknown }[] }).choices?.[0];
+      const content = choice?.message?.content;
       if (typeof content !== "string") return { ok: false, failure: "unavailable" };
-      return { ok: true, text: content };
+      log(usageLine(parsed.value));
+      return choice?.finish_reason === "length" ? { ok: true, text: content, cutOff: true } : { ok: true, text: content };
     },
     async checkKey(key) {
       const answer = await send(new URL(`${base}/models`), "GET", key, undefined, options.keyCheckTimeoutMs ?? KEY_CHECK_TIMEOUT_MS);

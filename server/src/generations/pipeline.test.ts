@@ -231,6 +231,29 @@ describe("a whole Generation", () => {
     expect(uploadTimesSince(db, ada, 0)).toEqual([]);
   });
 
+  test("an answer cut off for length is its own outcome on the Track, for a Concept and for a file, and goes back saying so", async () => {
+    const ada = account("ada");
+    const model = new GatedModel([{ text: CONCEPT_ANSWER.slice(0, 80), cutOff: true }, CONCEPT_ANSWER, { text: "```ts\n// half the Ga", cutOff: true }, CODE_ANSWER]);
+    const pipe = pipeline(model);
+    const id = started(pipe.start(ada, "A game where everyone taps."));
+    await until(() => stateOf(id) === "review", "the Concept");
+    expect(pipe.approve(ada, id)).toEqual({ ok: true });
+    await until(() => stateOf(id) === "ready" || stateOf(id) === "failed", "the Build");
+    expect(generation(id)).toMatchObject({ state: "ready", asks: 4 });
+    expect(stepsOf(db, id).map((step) => [step.kind, step.outcome])).toEqual([
+      ["concept", "cutOff"],
+      ["concept", "valid"],
+      ["build", "cutOff"],
+      ["typeFix", "answered"],
+      ["playtest", "passed"],
+    ]);
+    for (const call of [1, 3]) {
+      const back = model.calls[call]?.messages.at(-1)?.content ?? "";
+      expect(back).toContain("was cut off");
+      expect(back).not.toMatch(/no code block|JSON can't be read/);
+    }
+  });
+
   test("each ask is counted and written down before its call is made", async () => {
     const ada = account("ada");
     const seen: number[] = [];
@@ -1024,6 +1047,19 @@ describe("a restart carries each Generation on from the start of its stage", () 
     const asked = next.calls[0]?.messages[1]?.content ?? "";
     expect(asked).toContain("// the last file");
     expect(asked).toContain("- types, line 7: Cannot find name 'tap'.\n- source: The answer has no code block.");
+  });
+
+  test("in build, after an answer cut off for length: what the last file's check found goes back too", async () => {
+    const ada = account("ada");
+    const id = inReview(ada, "g1");
+    moveGeneration(db, id, ["review"], "build", { code: "// the last file", builds: 1, typeFixes: 2 }, 1);
+    endStep(db, id, beginStep(db, id, "playtest", 1), "problems", [{ stage: "types", message: "Cannot find name 'tap'.", line: 1 }], 1);
+    endStep(db, id, beginStep(db, id, "typeFix", 1), "cutOff", [{ stage: "source", message: "The answer was cut off." }], 1);
+    const next = new GatedModel([CODE_ANSWER]);
+    pipeline(next);
+    await until(() => stateOf(id) === "ready");
+    const asked = next.calls[0]?.messages[1]?.content ?? "";
+    expect(asked).toContain("- types, line 1 (`// the last file`): Cannot find name 'tap'.\n- source: The answer was cut off.");
   });
 
   test("a Build carried on after its Creator reached the most Games ends before spending a call", async () => {

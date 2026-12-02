@@ -3,7 +3,7 @@
  * the server uses one in development and the browser tests (GENAI_BASE_URL=fake, which production
  * refuses).
  *
- * A reply is either text, a failure, or a function that looks at what was asked and decides. The
+ * A reply is either text, text cut off for length, a failure, or a function that looks at what was asked and decides. The
  * replies are used in order; with none left, `respond` (if given) answers, or the call fails as
  * unavailable. Every call is recorded, with its key, so a test can see what was sent.
  */
@@ -11,7 +11,9 @@ import type { ChatMessage, CompleteOptions, Completion, Model, ModelFailure } fr
 
 /** A failure; `timedOut` as when the call's time ran out. */
 export type ScriptedFailure = { readonly failure: ModelFailure; readonly timedOut?: true };
-export type ScriptedReply = string | ScriptedFailure | ((messages: readonly ChatMessage[]) => string | ScriptedFailure);
+/** An answer cut off for length: what there was of it. */
+export type ScriptedCutOff = { readonly text: string; readonly cutOff: true };
+export type ScriptedReply = string | ScriptedFailure | ScriptedCutOff | ((messages: readonly ChatMessage[]) => string | ScriptedFailure | ScriptedCutOff);
 
 export interface ScriptedModelOptions {
   /** Answers once the script has run out. */
@@ -57,6 +59,7 @@ export class ScriptedModel implements Model {
     if (next === undefined) return { ok: false, failure: "unavailable" };
     const reply = typeof next === "function" ? next(messages) : next;
     if (typeof reply === "string") return { ok: true, text: reply };
+    if ("text" in reply) return { ok: true, text: reply.text, cutOff: true };
     return reply.timedOut === true ? { ok: false, failure: reply.failure, timedOut: true } : { ok: false, failure: reply.failure };
   }
 
