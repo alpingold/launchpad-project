@@ -4,7 +4,8 @@
 #
 # It installs Node and Caddy, creates the site's own user, and installs the service, its settings,
 # the release scripts and the once-a-minute check for a new release. It does not install a release:
-# the check does that within a minute, or run `boilergames-install-release <commit id>`.
+# the check does that within a minute (later if a Room is open: see check-release.sh), or run
+# `boilergames-install-release <commit id>`.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 here=$(cd "$(dirname "$0")" && pwd)

@@ -11,7 +11,9 @@
 # To go back to an earlier release by hand, run this with its id: releases already on disk are not
 # downloaded again.
 #
-# Restarting the site closes every open Room: Rooms live in the server's memory.
+# Restarting the site closes every open Room: Rooms live in the server's memory. This script never
+# waits for them: it installs at once, which is what the owner running it by hand wants. The
+# once-a-minute check (check-release.sh) is what waits until no Room is open before calling it.
 set -euo pipefail
 
 REPO=https://github.com/alpingold/launchpad-project
