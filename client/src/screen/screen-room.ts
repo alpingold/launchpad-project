@@ -5,7 +5,7 @@
  * The Screen is the referee: it runs the Game in the frame, and after every result it draws the
  * Screen's View, sends each phone its own View (only those that changed), and saves the Match.
  */
-import { serverToScreen, type Room, type ServerToScreen } from "@boilergames/protocol";
+import { PROTOCOL_VERSION, serverToScreen, type Room, type ServerToScreen } from "@boilergames/protocol";
 import type { Look, Player, ScreenView } from "@boilergames/sdk/v1";
 import { Connection } from "../net/connection.js";
 import { packViews } from "../net/pack-views.js";
@@ -140,7 +140,7 @@ export class ScreenRoom {
     }
     this.#connection = new Connection({
       schema: serverToScreen,
-      hello: () => (this.#saved === undefined ? { type: "openRoom", v: 2 } : { type: "resumeRoom", v: 2, code: this.#saved.code, hostToken: this.#saved.hostToken }),
+      hello: () => (this.#saved === undefined ? { type: "openRoom", v: PROTOCOL_VERSION } : { type: "resumeRoom", v: PROTOCOL_VERSION, code: this.#saved.code, hostToken: this.#saved.hostToken }),
       onMessage: (message) => this.#receive(message),
       onStatus: (online) => this.#set({ online }),
     });

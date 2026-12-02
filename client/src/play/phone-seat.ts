@@ -2,7 +2,7 @@
  * A phone's side of a Room, without React: the socket, its Seat (kept in localStorage so a reload
  * keeps it), and its latest View, checked with the SDK's checker before anything draws it.
  */
-import { serverToPhone, type Room, type ServerToPhone } from "@boilergames/protocol";
+import { PROTOCOL_VERSION, serverToPhone, type Room, type ServerToPhone } from "@boilergames/protocol";
 import type { ControllerView } from "@boilergames/sdk/v1";
 import { checkControllerView } from "@boilergames/sdk/v1/check";
 import { Connection } from "../net/connection.js";
@@ -84,9 +84,9 @@ export class PhoneSeat {
       schema: serverToPhone,
       hello: () =>
         this.#saved !== undefined
-          ? { type: "rejoin", v: 2, code: this.#saved.code, seatToken: this.#saved.seatToken }
+          ? { type: "rejoin", v: PROTOCOL_VERSION, code: this.#saved.code, seatToken: this.#saved.seatToken }
           : this.#joining !== undefined
-            ? { type: "join", v: 2, code: this.#joining.code, name: this.#joining.name }
+            ? { type: "join", v: PROTOCOL_VERSION, code: this.#joining.code, name: this.#joining.name }
             : undefined,
       onMessage: (message) => this.#receive(message),
       onStatus: (online) => this.#set({ online }),

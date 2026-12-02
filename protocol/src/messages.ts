@@ -161,8 +161,8 @@ export const screenToServer = z.discriminatedUnion("type", [
   }),
   /**
    * The Host picked a Game in the Lobby (or, with null, has none picked). Kept on the Room and sent
-   * to everyone in it. The Screen says it again each time its Room opens, so the server's copy
-   * follows a reload. Only the Screen can send this: a phone's messages have no such type.
+   * to everyone in it. Taken only in the Lobby. A reloaded Screen reads it back from the Room and
+   * says again only what it has chosen itself. Only the Screen can send this: a phone's messages have no such type.
    */
   z.strictObject({ type: z.literal("chooseGame"), title: gameTitle.nullable() }),
   /** The Host removed a Player. Their phone is told and their Seat is gone. */
