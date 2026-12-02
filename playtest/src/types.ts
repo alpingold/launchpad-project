@@ -153,25 +153,44 @@ function referenceLines(source: string): Problem[] {
 }
 
 /** Writes the source and its settings into `folder` (empty, private to this Playtest) and type-checks it. */
-export async function checkTypes(source: string, folder: string, form: SdkForm): Promise<Problem[]> {
+export async function checkTypes(source: string, folder: string, form: SdkForm, timeoutMs: number = TYPES_MS): Promise<Problem[]> {
   const references = referenceLines(source);
   if (references.length > 0) return references;
   await writeFile(join(folder, GAME_FILE), source);
   await writeFile(join(folder, "tsconfig.json"), JSON.stringify(settings(form), null, 2));
-  const { code, output } = await run(compilerPath(), ["-p", join(folder, "tsconfig.json"), "--pretty", "false"], folder);
+  const ran = await run(compilerPath(), ["-p", join(folder, "tsconfig.json"), "--pretty", "false"], folder, timeoutMs);
+  // Out of time: the compiler and the SDK's types are the same for every Game, so what took too long
+  // is this Game's own types. A problem its author can fix, never "the check itself failed".
+  if (ran === "timedOut") {
+    const seconds = timeoutMs / 1000;
+    return [
+      {
+        stage: "types",
+        message: `The type check didn't finish within ${seconds} second${seconds === 1 ? "" : "s"}: the Game's types take too long to check. Make them simpler: no type that refers to itself, and no deeply nested generic or conditional types.`,
+      },
+    ];
+  }
+  const { code, output } = ran;
   if (code === 0) return [];
   const problems = parseCompilerOutput(output);
   // tsc failed without saying why in a way read above: say what it said.
   return problems.length > 0 ? problems : [{ stage: "types", message: `The type check failed: ${output.trim().slice(0, 500) || `tsc exited with ${String(code)}`}` }];
 }
 
-function run(program: string, args: string[], cwd: string): Promise<{ code: number | null; output: string }> {
+/** Runs the compiler: how it ended and what it wrote, or "timedOut" if it was stopped at its time limit. */
+function run(program: string, args: string[], cwd: string, timeoutMs: number): Promise<{ code: number | null; output: string } | "timedOut"> {
   return new Promise((resolve, reject) => {
-    const child = spawn(program, args, { cwd, stdio: ["ignore", "pipe", "pipe"], timeout: TYPES_MS, killSignal: "SIGKILL" });
+    const child = spawn(program, args, { cwd, stdio: ["ignore", "pipe", "pipe"], timeout: timeoutMs, killSignal: "SIGKILL" });
     let output = "";
     child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString("utf8")));
     child.stderr.on("data", (chunk: Buffer) => (output += chunk.toString("utf8")));
     child.on("error", reject);
-    child.on("close", (code, signal) => (signal === "SIGKILL" ? reject(new Error(`tsc took longer than ${TYPES_MS / 1000} seconds`)) : resolve({ code, output })));
+    child.on("close", (code, signal) => {
+      if (signal !== "SIGKILL") return resolve({ code, output });
+      // `killed` is true only when the time limit above stopped it. Killed by anything else (the
+      // service's memory cap, say) says nothing about the Game: that is the check itself failing.
+      if (child.killed) resolve("timedOut");
+      else reject(new Error("tsc was killed before it finished"));
+    });
   });
 }

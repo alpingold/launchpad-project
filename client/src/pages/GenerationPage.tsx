@@ -34,6 +34,7 @@ const OUTCOMES: Readonly<Record<string, string>> = {
   invalid: "not usable",
   answered: "written",
   noCode: "the answer had no code",
+  cutOff: "the answer was too long, and was cut off",
   passed: "passed",
   problems: "found problems",
   checkFailed: "the check itself failed",

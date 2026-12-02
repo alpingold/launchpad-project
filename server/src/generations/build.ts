@@ -9,7 +9,7 @@
  *   the file, the Concept and the skeleton. It asks for the whole file in one code block. No example
  *   Game: an example is what every Game then copies (the owner's rule).
  * - **A failed check goes back** as the Concept, the model's last file and every problem with its
- *   line. Only the latest attempt is sent, so the conversation stays within what the model remembers.
+ *   line and that line's text (the file is sent without line numbers). Only the latest attempt is sent, so the conversation stays within what the model remembers.
  * - **Two kinds of failure.** Problems from the source, type or bundle stages are a *type fix*:
  *   cheap, and they don't use up a Build. Problems from playing are a *Build*. Both have a cap, and so
  *   has the whole Generation's count of asks (numbers.ts).
@@ -17,7 +17,7 @@
  * Only the Playtest runs the code the model writes, in its walled runner: this file only passes text.
  */
 import type { Expect, PlaytestRunner, RunResult } from "@boilergames/playtest/client";
-import type { Concept } from "./concept.js";
+import { EVERY_PHASE_RULE, type Concept } from "./concept.js";
 import type { ChatMessage, Completion, ModelFailure } from "./model.js";
 import { longestCodeBlock } from "./model.js";
 import { MAX_BUILDS, MAX_TYPE_FIXES_PER_BUILD } from "./numbers.js";
@@ -89,7 +89,12 @@ function systemText(withConcept = true): string {
     "What the site's Playtest does with the file:",
     playtestText(),
     ...(withConcept
-      ? ["For this Game it also checks that every one of the Concept's phases is reached (state.phase), that state.phase is never anything else, that scores move when the Concept has scoring, and that about.players is the Concept's."]
+      ? [
+          "For this Game it also checks that every one of the Concept's phases is reached (state.phase), that state.phase is never anything else, that scores move when the Concept has scoring, and that about.players is the Concept's.",
+          "",
+          // The same words as the Concept's prompt (concept.ts): the rule a first file most often breaks.
+          EVERY_PHASE_RULE,
+        ]
       : []),
     "",
     'The SDK\'s types, everything "@boilergames/sdk/v1" offers. Use only these:',
@@ -119,18 +124,29 @@ function fenced(code: string): string {
   return `\`\`\`ts\n${code}${code.endsWith("\n") ? "" : "\n"}\`\`\``;
 }
 
-/** One problem, as the model is told it: its stage and line, then what is wrong. */
-function problemLine(problem: { readonly stage: string; readonly message: string; readonly line?: number }): string {
-  return `- ${problem.stage}${problem.line === undefined ? "" : `, line ${problem.line}`}: ${problem.message}`;
+/** The longest a quoted line is, in characters: enough to find it in the file. */
+const MAX_QUOTED_LINE = 120;
+
+/**
+ * One problem, as the model is told it: its stage and line, the text of that line, then what is
+ * wrong. The model is shown the file without line numbers, and counts lines badly: the line's own
+ * text is what lets it find the place. `lines` is the file the problem is about, line by line.
+ */
+function problemLine(problem: { readonly stage: string; readonly message: string; readonly line?: number }, lines: readonly string[]): string {
+  if (problem.line === undefined) return `- ${problem.stage}: ${problem.message}`;
+  const text = (lines[problem.line - 1] ?? "").trim();
+  const quoted = text === "" ? "" : ` (\`${text.length > MAX_QUOTED_LINE ? `${text.slice(0, MAX_QUOTED_LINE)}...` : text}\`)`;
+  return `- ${problem.stage}, line ${problem.line}${quoted}: ${problem.message}`;
 }
 
 /** A failed check: the Concept (or the Revision's own context), the last file, and every problem. Only the latest attempt. */
 export function fixMessages(context: string, lastFile: string, problems: readonly { readonly stage: string; readonly message: string; readonly line?: number }[], withConcept = true): ChatMessage[] {
+  const lines = lastFile.split(/\r?\n/);
   return [
     { role: "system", content: systemText(withConcept) },
     {
       role: "user",
-      content: `${context}\n\nThis is the file as it stands:\n\n${fenced(lastFile)}\n\nThe site's check found these problems. Fix every one, and answer with the whole corrected file in one TypeScript code block:\n${problems.map(problemLine).join("\n")}`,
+      content: `${context}\n\nThis is the file as it stands:\n\n${fenced(lastFile)}\n\nThe site's check found these problems. Fix every one, and answer with the whole corrected file in one TypeScript code block:\n${problems.map((problem) => problemLine(problem, lines)).join("\n")}`,
     },
   ];
 }
@@ -187,13 +203,27 @@ export interface BuildOptions {
   readonly onProgress?: (stage: "build" | "playtest", progress: BuildProgress) => void | Promise<void>;
 }
 
-const NO_CODE = { stage: "source", message: "The answer has no code block. Answer with the whole file, in one TypeScript code block." } as const;
+/** The two problems of an answer that holds no file. They are about the answer, not about any file's lines. */
+export const NO_CODE = { stage: "source", message: "The answer has no code block. Answer with the whole file, in one TypeScript code block." } as const;
+/** The model stopped for length before the file's end: its own problem, since "write it shorter" is what fixes it. */
+export const CUT_OFF = {
+  stage: "source",
+  message: "The answer was cut off before the file's end: it was longer than one answer may be. Answer with the whole file again, in one TypeScript code block, and make it fit: think only briefly first, write nothing outside the code block, and keep the code and its comments short.",
+} as const;
+
+/**
+ * Whether a problem is one of those two. By what it says, never by being the same object: after a
+ * restart the problems are read back from the database, as copies.
+ */
+const noFile = (problem: CheckProblem) => problem.stage === "source" && (problem.message === NO_CODE.message || problem.message === CUT_OFF.message);
 
 /** What goes to the model next: the first messages, or the last file with what its check found. */
 function messagesFor(options: BuildOptions, progress: BuildProgress): readonly ChatMessage[] {
   if (progress.lastFile !== undefined) return fixMessages(options.context, progress.lastFile, progress.problems ?? [], options.expect !== undefined);
   // No file yet: the first messages, and if an answer came back with no code, a note saying so.
-  return progress.problems === undefined ? options.first : withNote(options.first, "Answer with the whole file, in one TypeScript code block.");
+  if (progress.problems === undefined) return options.first;
+  const cutOff = progress.problems.at(-1)?.message === CUT_OFF.message;
+  return withNote(options.first, cutOff ? `Your last answer couldn't be used. ${CUT_OFF.message}` : "Your last answer had no code block. Answer with the whole file, in one TypeScript code block.");
 }
 
 /** Builds until the Playtest passes, or a cap ends it. */
@@ -216,6 +246,8 @@ export async function buildGame(options: BuildOptions): Promise<BuildResult> {
       if (!answer.ok) return ended("GenAI Studio didn't answer.", answer.failure);
       const code = longestCodeBlock(answer.text);
       if (code !== undefined) progress = { builds: progress.builds, typeFixes: progress.typeFixes, lastFile: code, toCheck: code };
+      // No file, because the model stopped for length: said as that, not as "no code block".
+      else if (answer.cutOff === true) problems = [CUT_OFF];
     }
     if (progress.toCheck !== undefined) {
       const code = progress.toCheck;
@@ -226,8 +258,10 @@ export async function buildGame(options: BuildOptions): Promise<BuildResult> {
       problems = result.problems;
     }
     // Problems from playing use up a Build; the rest are a type fix, which doesn't. An answer with no
-    // code is a type fix, and what the last file's check found still goes back with it.
-    const sent = problems.length === 1 && problems[0] === NO_CODE ? [...(progress.problems ?? []).filter((problem) => problem !== NO_CODE), NO_CODE] : problems;
+    // file (no code block, or cut off) is a type fix, and what the last file's check found still goes
+    // back with it, with the latest such note alone.
+    const [only] = problems;
+    const sent = problems.length === 1 && only !== undefined && noFile(only) ? [...(progress.problems ?? []).filter((problem) => !noFile(problem)), only] : problems;
     const base = { ...(progress.lastFile === undefined ? {} : { lastFile: progress.lastFile }), problems: sent };
     if (problems.some((problem) => problem.stage === "play")) {
       if (progress.builds >= MAX_BUILDS) return ended(`The Game still failed its check after ${MAX_BUILDS} Builds.`);
@@ -243,7 +277,7 @@ export async function buildGame(options: BuildOptions): Promise<BuildResult> {
 function withNote(messages: readonly ChatMessage[], note: string): ChatMessage[] {
   const last = messages.at(-1);
   if (last === undefined) return [];
-  return [...messages.slice(0, -1), { ...last, content: `${last.content}\n\nYour last answer had no code block. ${note}` }];
+  return [...messages.slice(0, -1), { ...last, content: `${last.content}\n\n${note}` }];
 }
 
 // --- A Revision ------------------------------------------------------------------------------------

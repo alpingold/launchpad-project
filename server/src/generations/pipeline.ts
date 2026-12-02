@@ -50,7 +50,7 @@ import {
 } from "../db/generations.js";
 import { GAMES_PER_ACCOUNT, VERSIONS_PER_GAME } from "../games.js";
 import type { Clock } from "../rooms.js";
-import { buildGame, buildMessages, expectOf, generationContext, revisionContext, revisionMessages, type BuildProgress } from "./build.js";
+import { buildGame, buildMessages, CUT_OFF, expectOf, generationContext, NO_CODE, revisionContext, revisionMessages, type BuildProgress } from "./build.js";
 import { checkConcept, draftConcept, invalidConceptsReason, readConcept, type Concept } from "./concept.js";
 import type { KeySecret } from "./key-secret.js";
 import { longestCodeBlock, type ChatMessage, type Completion, type Model, type ModelFailure } from "./model.js";
@@ -509,11 +509,11 @@ export class Pipeline {
     const base = { builds: Math.max(1, generation.builds), typeFixes: generation.typeFixes };
     if (generation.state === "playtest" && generation.code !== null) return { ...base, lastFile: generation.code, toCheck: generation.code };
     // In build: the last file, and what the last step that found problems found, to send back.
-    // After answers with no code, what the last file's check found goes back too (build.ts does the same).
+    // After answers with no file (no code block, or cut off), what the last file's check found goes back too (build.ts does the same).
     const found = stepsOf(this.#db, generation.id).filter((step) => step.kind !== "concept" && step.problems !== null && step.problems.length > 0);
     const last = found.at(-1);
     const checked = found.filter((step) => step.kind === "playtest").at(-1)?.problems ?? [];
-    const lastProblems = last === undefined ? undefined : last.outcome === "noCode" ? [...checked, ...(last.problems ?? [])] : (last.problems ?? undefined);
+    const lastProblems = last === undefined ? undefined : last.outcome === "noCode" || last.outcome === "cutOff" ? [...checked, ...(last.problems ?? [])] : (last.problems ?? undefined);
     return { ...base, ...(generation.code === null ? {} : { lastFile: generation.code }), ...(lastProblems === undefined ? {} : { problems: lastProblems }) };
   }
 
@@ -538,7 +538,7 @@ export class Pipeline {
     kind: StepKind,
     messages: readonly ChatMessage[],
     signal: AbortSignal,
-    judge: (text: string) => { readonly outcome: string; readonly problems: readonly { readonly stage: string; readonly message: string }[] | null },
+    judge: (text: string, cutOff: boolean) => { readonly outcome: string; readonly problems: readonly { readonly stage: string; readonly message: string }[] | null },
   ): Promise<Completion | undefined> {
     const id = generation.id;
     for (let tries = 0; ; tries += 1) {
@@ -561,7 +561,7 @@ export class Pipeline {
       const judged = signal.aborted
         ? { outcome: "interrupted", problems: null }
         : answer.ok
-          ? judge(answer.text)
+          ? judge(answer.text, answer.cutOff === true)
           : { outcome: answer.timedOut === true ? "timedOut" : answer.failure, problems: null };
       endStep(this.#db, id, step, judged.outcome, judged.problems, this.#seconds());
       this.#stillWorking(id, signal);
@@ -630,17 +630,16 @@ function failureReason(failure: ModelFailure): string {
   return failure === "keyRejected" ? REASONS.keyRejected : REASONS.unavailable;
 }
 
-/** A Concept draft's answer, for its step's row: valid, or invalid with its problems. */
-function conceptOutcome(text: string) {
-  const read = readConcept(text);
-  return read.ok ? { outcome: "valid", problems: null } : { outcome: "invalid", problems: read.problems.map((message) => ({ stage: "concept", message })) };
+/** A Concept draft's answer, for its step's row: valid; or cut off for length, or invalid, with its problems. */
+function conceptOutcome(text: string, cutOff: boolean) {
+  const read = readConcept(text, cutOff);
+  return read.ok ? { outcome: "valid", problems: null } : { outcome: cutOff ? "cutOff" : "invalid", problems: read.problems.map((message) => ({ stage: "concept", message })) };
 }
 
-/** A Build's answer, for its step's row: a file, or no code block (a problem that goes back). */
-function buildOutcome(text: string) {
-  return longestCodeBlock(text) === undefined
-    ? { outcome: "noCode", problems: [{ stage: "source", message: "The answer has no code block. Answer with the whole file, in one TypeScript code block." }] }
-    : { outcome: "answered", problems: null };
+/** A Build's answer, for its step's row: a file; or none, cut off for length or with no code block (a problem that goes back). */
+function buildOutcome(text: string, cutOff: boolean) {
+  if (longestCodeBlock(text) !== undefined) return { outcome: "answered", problems: null };
+  return cutOff ? { outcome: "cutOff", problems: [CUT_OFF] } : { outcome: "noCode", problems: [NO_CODE] };
 }
 
 export type { Concept, GenerationState };

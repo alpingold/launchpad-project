@@ -71,7 +71,7 @@ describe("checking a Concept, field by field", () => {
     expect(problemsOf(withPhase({ screen: "x".repeat(301) }))[0]).toMatch(/^phases\[0\]\.screen must be at most 300/);
     expect(problemsOf(withPhase({ phone: "" }))).toEqual(["phases[0].phone must be text, and not empty."]);
     expect(problemsOf(withPhase({ ends: "x".repeat(201) }))[0]).toMatch(/^phases\[0\]\.ends must be at most 200/);
-    expect(problemsOf(withPhase({ colour: "red" }))).toEqual(['phases[0]."colour" is not a field of a phase: leave it out.']);
+    expect(problemsOf(withPhase({ colour: "red" }))).toEqual([]);
     expect(problemsOf({ ...GOOD, phases: ["vote", GOOD.phases[1]] })).toEqual(["phases[0] must be an object with the fields id, name, screen, phone and ends."]);
   });
 
@@ -90,8 +90,8 @@ describe("checking a Concept, field by field", () => {
     expect(problemsOf(withField("look", {}))).toEqual([]);
   });
 
-  test("every problem at once, and fields it doesn't know named", () => {
-    expect(problemsOf({ ...GOOD, title: "", length: "", tags: ["x"] })).toEqual(['"tags" is not a field of a Concept: leave it out.', "title must be text, and not empty.", "length must be text, and not empty."]);
+  test("every problem at once, and nothing said about a field it doesn't know", () => {
+    expect(problemsOf({ ...GOOD, title: "", length: "", tags: ["x"] })).toEqual(["title must be text, and not empty.", "length must be text, and not empty."]);
     expect(problemsOf([GOOD])).toEqual(["The Concept must be one JSON object with the fields title, pitch, players, phases, scoring, length and look."]);
   });
 
@@ -100,11 +100,30 @@ describe("checking a Concept, field by field", () => {
     expect(problemsOf(withField("pitch", "🎲".repeat(CONCEPT_LIMITS.pitch + 1)))).toEqual([`pitch must be at most ${CONCEPT_LIMITS.pitch} characters (it is ${CONCEPT_LIMITS.pitch + 1}).`]);
   });
 
-  test("a missing Look is refused (the SDK's checkLook), and fields inside players or scoring it doesn't know are named, not dropped", () => {
+  test("a missing Look is refused (the SDK's checkLook)", () => {
     const { look: _look, ...noLook } = GOOD;
     expect(problemsOf(noLook)[0]).toMatch(/^look/);
-    expect(problemsOf(withField("players", { min: 3, max: 8, ideal: 5 }))).toEqual(['players."ideal" is not a field of players: leave it out.']);
-    expect(problemsOf(withField("scoring", { kind: "points", how: "x", points: 3 }))).toEqual(['scoring."points" is not a field of scoring: leave it out.']);
+  });
+
+  test("fields it doesn't know are dropped, not refused: in the Concept, its players, its scoring and each phase", () => {
+    const extras = {
+      ...GOOD,
+      tags: ["party"],
+      notes: "The model's own remarks.",
+      players: { ...GOOD.players, ideal: 5 },
+      scoring: { ...GOOD.scoring, points: 3 },
+      phases: GOOD.phases.map((phase) => ({ ...phase, duration: "30 seconds" })),
+    };
+    // Exactly the Concept, with none of the extras kept: what is saved and shown is only its own fields.
+    expect(checkConcept(extras)).toEqual({ ok: true, concept: GOOD });
+  });
+
+  test("the Look's fields it doesn't know are dropped too, before the SDK's check, which refuses them; what it does know is still checked", () => {
+    const look = { ...GOOD.look, mood: "cosy", colors: { ...GOOD.look.colors, primary: "#ff0000" } };
+    expect(checkConcept(withField("look", look))).toEqual({ ok: true, concept: GOOD });
+    expect(problemsOf(withField("look", { ...look, font: "comic" }))[0]).toMatch(/^look\.font/);
+    expect(problemsOf(withField("look", "dark"))[0]).toMatch(/^look/);
+    expect(problemsOf(withField("look", { colors: "dark" }))[0]).toMatch(/^look/);
   });
 
   test("one answer can fix everything: a bad scoring kind and a bad how, too many phases and a bad phase, all listed at once", () => {
@@ -114,10 +133,10 @@ describe("checking a Concept, field by field", () => {
   });
 
   test("an answer full of junk gets a short list back", () => {
-    const junk = Object.fromEntries(Array.from({ length: 80 }, (_, n) => [`junk${n}`, n]));
-    const problems = problemsOf({ ...GOOD, ...junk });
+    // Twelve empty phases: too many (1 problem), and 5 problems each (60).
+    const problems = problemsOf({ ...GOOD, phases: Array.from({ length: 12 }, () => ({})) });
     expect(problems).toHaveLength(50);
-    expect(problems.at(-1)).toBe("...and 31 more problems. Fix these first.");
+    expect(problems.at(-1)).toBe("...and 12 more problems. Fix these first.");
   });
 
   test("an edit that breaks a rule is refused with the rule named", () => {
@@ -182,6 +201,36 @@ describe("drafting", () => {
     expect(messages.at(-1)?.content).toContain("Make it shorter, two rounds.");
     expect(messages.at(-1)?.content).toContain('"title": "Night Market"');
   });
+
+  test("a redraft is one message from the Creator's side, the idea first: never two in a row, which some models refuse or merge their own way", () => {
+    const messages = conceptMessages("A night market game", { previous: GOOD, note: "Make it shorter, two rounds." });
+    expect(messages.map((message) => message.role)).toEqual(["system", "user"]);
+    const said = messages[1]?.content ?? "";
+    expect(said.indexOf("A night market game")).toBeGreaterThanOrEqual(0);
+    expect(said.indexOf("A night market game")).toBeLessThan(said.indexOf('"title": "Night Market"'));
+    expect(said.indexOf('"title": "Night Market"')).toBeLessThan(said.indexOf("Make it shorter, two rounds."));
+  });
+
+  test("an answer with fields of its own is a valid Concept at once: one ask, not a second to take them out", async () => {
+    const model = new ScriptedModel([JSON.stringify({ ...GOOD, tagline: "Lanterns!", phases: GOOD.phases.map((phase) => ({ ...phase, order: 1 })) })]);
+    expect(await draftConcept(ask(model), "A night market game")).toEqual({ kind: "valid", concept: GOOD });
+    expect(model.calls).toHaveLength(1);
+  });
+
+  test("an answer cut off for length goes back saying so, not as JSON that can't be read", async () => {
+    const half = JSON.stringify(GOOD).slice(0, 200);
+    const model = new ScriptedModel([{ text: `<think>${"thinking ".repeat(40)}</think>${half}`, cutOff: true }, JSON.stringify(GOOD)]);
+    expect(await draftConcept(ask(model), "A night market game")).toEqual({ kind: "valid", concept: GOOD });
+    const back = model.calls[1]?.messages.at(-1)?.content ?? "";
+    expect(back).toContain("was cut off");
+    expect(back).not.toContain("JSON can't be read");
+    expect(back).not.toContain("holds no JSON object");
+  });
+
+  test("an answer cut off only after its whole Concept is used as it is", async () => {
+    const model = new ScriptedModel([{ text: `${JSON.stringify(GOOD)}\n\nThis Concept works because`, cutOff: true }]);
+    expect(await draftConcept(ask(model), "A night market game")).toEqual({ kind: "valid", concept: GOOD });
+  });
 });
 
 describe("the prompt", () => {
@@ -210,6 +259,13 @@ describe("the prompt", () => {
     expect(system).toContain('A colour as hex: "#1d3557" or "#fa3".');
     expect(system).toContain("at least 4.5 to 1");
     expect(system).not.toContain("export type LookColor");
+  });
+
+  test("says, in words, that every phase happens in every Match, that the test's Players act at random, and that a Match ends whatever they do", () => {
+    const system = conceptMessages("An idea")[0]?.content ?? "";
+    expect(system).toContain("Every phase must happen in every Match");
+    expect(system).toContain("Players who act at random");
+    expect(system).toContain("must end whatever the Players do");
   });
 
   test("holds no example Concept and no example Game", () => {
