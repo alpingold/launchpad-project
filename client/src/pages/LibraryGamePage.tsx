@@ -1,9 +1,12 @@
 // /library/<id>: one Game's page, by its Game id (an Official game by its name): Host this Game,
 // which opens a Screen offering it, its Votes with the button that gives or takes back the
-// visitor's own, and Report a problem with this Game, which opens an email to the owner. In the
-// site's own style for now: wearing the Game's Look and its Creator's Avatar each have a place here
-// when they are built.
+// visitor's own, and Report a problem with this Game, which opens an email to the owner. Between
+// the site's top bar and its foot the page is drawn in the Game's own Look, filled in the way a
+// Match fills it (kit/look-style.ts): its colours, its typeface, its corners. Its Creator's Avatar
+// has a place here when it is built.
 import { useEffect, useState, type ReactNode } from "react";
+import "../kit/fonts.css";
+import { lookStyle } from "../kit/look-style.js";
 import { giveVote, hostAddress, libraryEntry, madeBy, playersFact, playsFact, takeBackVote, votesFact, yourVote, type LibraryEntry, type YourVote } from "../library/library-api.js";
 import { Notice } from "./Notice.js";
 import { PageShell } from "./PageShell.js";
@@ -38,7 +41,7 @@ export function LibraryGamePage({ id }: { id: string }) {
   };
 
   return (
-    <PageShell nav name="library-game" back={{ to: "/library", label: "Back to the Library" }}>
+    <PageShell nav name="library-game" back={game === null ? BACK : undefined}>
       <Notice role="alert">{error}</Notice>
       {game === null ? null : (
         <GameShown game={game}>
@@ -49,13 +52,24 @@ export function LibraryGamePage({ id }: { id: string }) {
   );
 }
 
-/** What the page shows of a Game once it has loaded. `children` is the Vote button's line, under the facts. */
+/** The way back. In the site's style until the Game is known, then in the Game's Look with the rest. */
+const BACK = { to: "/library", label: "Back to the Library" };
+
+/**
+ * The Game, in its own Look. Only the Look's own pairs of colours are used, the ones the Playtest
+ * checked can be read: its text on its background and on its surface, and black or white on its
+ * accent. Nothing is dimmed, and none of the site's colours come in here. `children` is the Vote
+ * button's line, under the facts.
+ */
 export function GameShown({ game, children }: { game: LibraryEntry; children?: ReactNode }) {
   const players = playersFact(game.players);
   const votes = votesFact(game.votes);
   const plays = playsFact(game.plays);
   return (
-    <>
+    <div className="library-game-look" style={lookStyle(game.look)}>
+      <p className="page-back">
+        <a href={BACK.to}>{BACK.label}</a>
+      </p>
       <h1>{game.title}</h1>
       {/* Straight under the title: on a phone, a long description mustn't push the one thing to do off the screen. */}
       <p className="page-actions">
@@ -83,14 +97,15 @@ export function GameShown({ game, children }: { game: LibraryEntry; children?: R
       <p className="library-game-report">
         <ReportProblem game={game} />
       </p>
-    </>
+    </div>
   );
 }
 
 /**
  * The Vote button, in the one of its four states the visitor is in: give it, take it back, sign in
  * first, or (the Creator's own Game) no button. There is no vote against a Game, so there is only
- * ever one button. Nothing is drawn until the site has said which state it is.
+ * ever one button. Nothing is drawn until the site has said which state it is. It is drawn in the
+ * Game's Look, with the rest of the page.
  */
 export function VoteLine({ gameId, yours, busy, onGive, onTakeBack }: { gameId: string; yours: YourVote | null; busy: boolean; onGive: () => void; onTakeBack: () => void }) {
   if (yours === null) return null;

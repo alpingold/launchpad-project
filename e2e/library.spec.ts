@@ -172,6 +172,87 @@ test("a signed-in member gives a Game their Vote, still has it after a reload, a
   await expect(give).toBeVisible();
 });
 
+/** Best Word's own Look, as its source writes it. */
+const BEST_WORD_LOOK = 'look: { colors: { background: "#14213d", accent: "#fca311" }, font: "poster", corners: "round" },';
+
+/**
+ * How a Game's page is drawn: the colours and typeface of its Look's area, and the least contrast of
+ * any words in it against what they are drawn on (WCAG's ratio, 1 to 21), measured from what the
+ * browser actually painted. The site's bar and foot are reported too: they must not be in the area.
+ */
+function drawn(page: Page) {
+  return page.evaluate(() => {
+    const channels = (colour: string) => (colour.match(/[\d.]+/g) ?? []).map(Number);
+    const luminance = (colour: string) => {
+      const [r = 0, g = 0, b = 0] = channels(colour).map((channel) => (channel / 255 <= 0.04045 ? channel / 255 / 12.92 : ((channel / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a: string, b: string) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+    const painted = (colour: string) => channels(colour).length === 3 || channels(colour)[3] !== 0;
+    const behind = (element: Element): string => {
+      for (let at: Element | null = element; at !== null; at = at.parentElement) {
+        const colour = getComputedStyle(at).backgroundColor;
+        if (painted(colour)) return colour;
+      }
+      return "rgb(255, 255, 255)";
+    };
+    const area = document.querySelector(".library-game-look");
+    if (area === null) throw new Error("the page has no area in the Game's Look");
+    const withWords = [...area.querySelectorAll("*")].filter((element) => [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== ""));
+    const style = getComputedStyle(area);
+    const colourOf = (selector: string) => getComputedStyle(document.querySelector(selector) ?? document.body).color;
+    return {
+      background: style.backgroundColor,
+      text: style.color,
+      font: style.fontFamily,
+      pieces: withWords.length,
+      leastContrast: Math.min(...withWords.map((element) => contrast(getComputedStyle(element).color, behind(element)))),
+      opacity: Math.min(...withWords.map((element) => Number(getComputedStyle(element).opacity))),
+      siteInside: area.querySelector(".site-nav, .site-foot") !== null || area.closest(".site-nav, .site-foot") !== null,
+      site: `${colourOf(".site-nav a")} ${colourOf(".site-foot")} ${getComputedStyle(document.body).backgroundColor}`,
+    };
+  });
+}
+
+test("each Game's page is drawn in its own Look and can be read, and the site's bar and foot stay the site's", async ({ context, signedIn }) => {
+  const tag = freshTag();
+  await context.addCookies(signedIn.cookies);
+  const page = context.pages()[0] ?? (await context.newPage());
+  expect(BEST_WORD).toContain(BEST_WORD_LOOK);
+  // One Game with no Look at all, and one whose Look is only a background colour, a mid-bright blue
+  // on which the default accent can't be seen.
+  const plainId = await publishGame(page, bestWordAs(`Plain ${tag}`, { min: 3, max: 8 }).replace(BEST_WORD_LOOK, ""), `No Look, ${tag}.`);
+  const blueId = await publishGame(page, bestWordAs(`Blue ${tag}`, { min: 3, max: 8 }).replace(BEST_WORD_LOOK, 'look: { colors: { background: "#3a86ff" } },'), `Only a background, ${tag}.`);
+
+  const pages = new Map<string, Awaited<ReturnType<typeof drawn>>>();
+  for (const id of ["sum-it-up", "scribble-pick", "allotments", plainId, blueId]) {
+    await page.goto(`${APP}/library/${id}`);
+    await expect(page.getByRole("link", { name: "Host this Game" })).toBeVisible();
+    const shown = await drawn(page);
+    pages.set(id, shown);
+    // The title, the link back, the button, who made it and the facts are all in the Look.
+    expect(shown.pieces, id).toBeGreaterThanOrEqual(6);
+    // What the Playtest demands of a Look's text: 4.5 to 1, and nothing dimmed below it.
+    expect(shown.leastContrast, id).toBeGreaterThanOrEqual(4.5);
+    expect(shown.opacity, id).toBe(1);
+    expect(shown.siteInside, id).toBe(false);
+  }
+  const of = (id: string) => pages.get(id)!;
+  // Each in its Game's own colours and typeface.
+  expect(of("sum-it-up").background).toBe("rgb(255, 243, 176)");
+  expect(of("sum-it-up").text).toBe("rgb(51, 92, 103)");
+  expect(of("scribble-pick").background).toBe("rgb(29, 26, 47)");
+  expect(of("scribble-pick").text).toBe("rgb(255, 255, 255)");
+  expect(of("sum-it-up").font).toContain("Anton");
+  expect(of("scribble-pick").font).toContain("Patrick Hand");
+  expect(new Set([...pages.values()].map((shown) => shown.background)).size).toBe(pages.size);
+  // No Look: the default. Only a background: that colour, and black words, which can be read on it.
+  expect(of(plainId)).toMatchObject({ background: "rgb(244, 244, 241)", text: "rgb(0, 0, 0)" });
+  expect(of(blueId)).toMatchObject({ background: "rgb(58, 134, 255)", text: "rgb(0, 0, 0)" });
+  // The site's own bar, foot and ground are the same on every Game's page.
+  expect(new Set([...pages.values()].map((shown) => shown.site)).size).toBe(1);
+});
+
 test("a Game nobody can see has no page: the same answer as one that never existed", async ({ context }) => {
   const page = context.pages()[0] ?? (await context.newPage());
   for (const id of ["no-such-game", "x".repeat(22)]) {
