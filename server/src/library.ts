@@ -25,7 +25,8 @@ import { votesOf } from "./db/votes.js";
 import type { Listing, OfficialGames } from "./games.js";
 
 /**
- * The most published Games the Library lists. The browser holds the whole list and searches it
+ * The most published Games the Library lists: the first this many in the Library's own order, so
+ * a Game with many Votes stays however old it is. The browser holds the whole list and searches it
  * itself: with a few hundred Games that is one small response and no search code on the server. If
  * the Library ever nears this cap, searching moves to the server.
  */
@@ -104,9 +105,15 @@ export const NO_SUCH_GAME = "There's no such Game in the Library.";
 /** One fixed language and rule for titles: the one the Library page sorts them by. */
 const titles = new Intl.Collator("en", { sensitivity: "base", numeric: true });
 
-/** The Library's own order. */
-function inLibraryOrder(entries: LibraryEntry[]): LibraryEntry[] {
-  return entries.sort((a, b) => b.votes - a.votes || b.plays - a.plays || titles.compare(a.title, b.title) || a.id.localeCompare(b.id));
+/**
+ * The Library's list: every Game in the Library's own order, then cut to MAX_LIBRARY_GAMES published
+ * Games. Sorted first and cut second, here and nowhere else, so what the cap leaves out is the end
+ * of the order. The Official games are few and all stay.
+ */
+function libraryList(entries: LibraryEntry[]): LibraryEntry[] {
+  entries.sort((a, b) => b.votes - a.votes || b.plays - a.plays || titles.compare(a.title, b.title) || a.id.localeCompare(b.id));
+  let published = 0;
+  return entries.filter((entry) => entry.madeBy === "Official" || ++published <= MAX_LIBRARY_GAMES);
 }
 
 export function libraryRoutes(options: LibraryOptions): Router {
@@ -116,7 +123,7 @@ export function libraryRoutes(options: LibraryOptions): Router {
   // Asked again every time: a Game can be published, unpublished or taken down at any moment.
   router.get("/api/library", (_request, response) => {
     response.setHeader("Cache-Control", "no-cache");
-    response.json(inLibraryOrder([...official.listing.map((listing) => officialEntry(database, official, listing)), ...libraryGames(database, MAX_LIBRARY_GAMES).map(uploadedEntry)]));
+    response.json(libraryList([...official.listing.map((listing) => officialEntry(database, official, listing)), ...libraryGames(database).map(uploadedEntry)]));
   });
 
   const notFound = (response: Response) => {

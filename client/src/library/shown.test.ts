@@ -58,16 +58,21 @@ describe("sorting", () => {
     expect(ids(shown(entries, { ...ANY, sort: "played" }))).toEqual(["o1", "u2", "u1", "u4", "u3"]);
   });
 
-  test("most Votes, the order the Library opens in: by Votes; a tie by counted plays; still level, by title", () => {
-    const voted = [
-      entry("o1", { title: "Sum It Up", madeBy: "Official", creator: null, publishedAt: null, votes: 2, plays: 40 }),
-      entry("u1", { title: "apple race", votes: 0, plays: 99 }),
+  test("most Votes, the order the Library opens in, is the order the site sent the list in: it is kept, searched or not", () => {
+    // As the site sends it (server/src/library.ts sorts it; its own test says how).
+    const sent = [
       entry("u2", { title: "Zebra", votes: 5, plays: 0 }),
       entry("u3", { title: "Level 10", votes: 2, plays: 41 }),
       entry("u4", { title: "Level 9", votes: 2, plays: 40 }),
+      entry("o1", { title: "Sum It Up", madeBy: "Official", creator: null, publishedAt: null, votes: 2, plays: 40 }),
+      entry("u1", { title: "apple race", votes: 0, plays: 99 }),
     ];
     expect(LIBRARY_ORDER).toBe("votes");
-    expect(ids(shown(voted, { ...ANY, sort: "votes" }))).toEqual(["u2", "u3", "u4", "o1", "u1"]);
+    expect(ids(shown(sent, { ...ANY, sort: "votes" }))).toEqual(["u2", "u3", "u4", "o1", "u1"]);
+    expect(ids(shown(sent, { ...ANY, sort: "votes", search: "level" }))).toEqual(["u3", "u4"]);
+    // And back to it after another order: the list it was given is never changed.
+    shown(sent, { ...ANY, sort: "az" });
+    expect(ids(shown(sent, { ...ANY, sort: "votes" }))).toEqual(["u2", "u3", "u4", "o1", "u1"]);
   });
 
   test("the list it was given is left alone", () => {

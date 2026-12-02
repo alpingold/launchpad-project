@@ -24,11 +24,11 @@ const words = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " 
 /** The titles on the shelf, in the order shown. */
 const titles = (html: string) => [...html.matchAll(/class="home-card-title"[^>]*>([^<]+)</g)].map((found) => found[1]);
 
-test("the shelf shows the first four Games in the Library's order, whatever order the list arrived in", () => {
+test("the shelf shows the first four Games in the Library's order, which is the order the site sends the list in", () => {
+  // As the site sends it: most Votes, then most counted plays, then A to Z (server/src/library.ts).
   const html = renderToStaticMarkup(
-    <Shelf entries={[game("Quips"), game("Allotments"), game("Zinnia", { votes: 3 }), game("Best Word"), game("Sum It Up", { plays: 2 }), game("Doodles", { votes: 3, plays: 1 })]} />,
+    <Shelf entries={[game("Doodles", { votes: 3, plays: 1 }), game("Zinnia", { votes: 3 }), game("Sum It Up", { plays: 2 }), game("Allotments"), game("Best Word"), game("Quips")]} />,
   );
-  // The Library's own order is most Votes, then most counted plays, then A to Z (library/shown.ts).
   expect(titles(html)).toEqual(["Doodles", "Zinnia", "Sum It Up", "Allotments"]);
 });
 

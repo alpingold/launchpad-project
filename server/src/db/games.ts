@@ -342,9 +342,9 @@ const LIBRARY_SELECT = `SELECT games.id AS game_id, versions.id AS version_id, v
   LEFT JOIN plays ON plays.subject = games.id
   WHERE versions.state = 'ready'`;
 
-/** The newest `most` published Games, by when their published Version was made, newest first. */
-export function libraryGames(db: Database, most: number): LibraryRow[] {
-  return all(libraryRow, db.prepare(`${LIBRARY_SELECT} ORDER BY versions.created_at DESC, games.id LIMIT ?`).all(most));
+/** Every published Game, in no order: the Library sorts them, then cuts the list (library.ts). */
+export function libraryGames(db: Database): LibraryRow[] {
+  return all(libraryRow, db.prepare(LIBRARY_SELECT).all());
 }
 
 /** One Creator's published Games, newest first: what their Profile lists. */

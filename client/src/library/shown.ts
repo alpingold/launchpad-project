@@ -9,10 +9,12 @@ export type LibrarySort = "votes" | "played" | "newest" | "az";
 
 /**
  * The Library's own order: how its list is sorted before a visitor picks another. The home page's
- * shelf shows the first few Games in this order, so the two change together. The site sends the
- * list in this same order (server/src/library.ts), which is the order the Screen's Lobby shows.
+ * shelf shows the first few Games in this order, so the two change together. It is the order the
+ * site sends the list in (most Votes, then most Counted plays, then title: server/src/library.ts,
+ * the one place that says so), which the Screen's Lobby shows too. So for this order the list is
+ * kept as it came.
  */
-export const LIBRARY_ORDER: LibrarySort = "votes";
+export const LIBRARY_ORDER = "votes" satisfies LibrarySort;
 
 export interface LibraryChoice {
   /** Words to find in a title, a description or a Creator's name; empty for every Game. */
@@ -37,9 +39,7 @@ function matches(entry: LibraryEntry, words: readonly string[]): boolean {
 
 const byTitle = (a: LibraryEntry, b: LibraryEntry) => titles.compare(a.title, b.title) || a.id.localeCompare(b.id);
 
-const ORDERS: Readonly<Record<LibrarySort, (a: LibraryEntry, b: LibraryEntry) => number>> = {
-  // Official games are ranked like any other Game.
-  votes: (a, b) => b.votes - a.votes || b.plays - a.plays || byTitle(a, b),
+const ORDERS: Readonly<Record<Exclude<LibrarySort, typeof LIBRARY_ORDER>, (a: LibraryEntry, b: LibraryEntry) => number>> = {
   az: byTitle,
   // An Official game has no date: they came with the site, so they are the oldest.
   newest: (a, b) => (b.publishedAt ?? -Infinity) - (a.publishedAt ?? -Infinity) || byTitle(a, b),
@@ -49,10 +49,8 @@ const ORDERS: Readonly<Record<LibrarySort, (a: LibraryEntry, b: LibraryEntry) =>
 export function shown(entries: readonly LibraryEntry[], choice: LibraryChoice): LibraryEntry[] {
   const words = plain(choice.search).split(/\s+/).filter((word) => word !== "");
   const people = choice.people;
-  return entries
-    .filter((entry) => matches(entry, words))
-    .filter((entry) => people === null || (entry.players.min <= people && people <= entry.players.max))
-    .sort(ORDERS[choice.sort]);
+  const found = entries.filter((entry) => matches(entry, words)).filter((entry) => people === null || (entry.players.min <= people && people <= entry.players.max));
+  return choice.sort === LIBRARY_ORDER ? found : found.sort(ORDERS[choice.sort]);
 }
 
 /**

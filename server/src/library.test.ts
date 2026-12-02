@@ -10,6 +10,7 @@ import { createAccount, setDisplayName } from "./db/accounts.js";
 import { IN_MEMORY, openDatabase, type Database } from "./db/database.js";
 import { createGame, createVersion, finishCheck, publish, setDescription, takeDown } from "./db/games.js";
 import { addPlay } from "./db/plays.js";
+import { giveVote } from "./db/votes.js";
 import { createServer, type RunningServer } from "./index.js";
 import { MAX_LIBRARY_GAMES } from "./library.js";
 
@@ -121,7 +122,7 @@ test("there is one list of Games, the Library's: the older list is gone, and one
   expect(await (await fetch(`${base}/api/games/newer-v2`)).json()).toEqual({ id: "newer-v2", title: "New One", players: { min: 2, max: 5 }, creator: "Ada", uploaded: true });
 });
 
-test(`the Library lists at most ${MAX_LIBRARY_GAMES} published Games, the newest`, async () => {
+test(`the Library lists at most ${MAX_LIBRARY_GAMES} published Games: the first in its own order, so the oldest Game is still there, and first, if it has the most Votes`, async () => {
   // Its own database and server, so the other tests' Games are not counted.
   const many = openDatabase({ file: IN_MEMORY, log: () => undefined });
   createAccount(many, { id: "a1", email: EMAIL, createdAt: 1 });
@@ -133,16 +134,22 @@ test(`the Library lists at most ${MAX_LIBRARY_GAMES} published Games, the newest
     finishCheck(many, `g${n}-v1`, { ok: true, bundle: "//", about: { title: `Game ${n}`, players: { min: 1, max: 4 } } }, n);
     publish(many, `g${n}`, `g${n}-v1`);
   }
+  // The oldest Game has a Vote, and the second newest two plays: the rest are level, so they go by title.
+  giveVote(many, "a1", { gameId: "g1" });
+  addPlay(many, { gameId: `g${total - 1}` });
+  addPlay(many, { gameId: `g${total - 1}` });
   const listing = createServer({ clientDist: join(root, "client"), gamesDist: join(root, "games"), siteOrigin: SITE, frameUrl: "https://play.test/v1/", database: many });
   await new Promise<void>((resolve) => listing.http.listen(0, "127.0.0.1", resolve));
   try {
     const list = (await (await fetch(`http://127.0.0.1:${(listing.http.address() as AddressInfo).port}/api/library`)).json()) as { id: string; madeBy: string }[];
     const uploaded = list.filter((entry) => entry.madeBy === "Uploaded");
     expect(uploaded).toHaveLength(MAX_LIBRARY_GAMES);
-    // Whatever order they come in: the newest, so the first five made are the ones left out.
-    const numbers = uploaded.map((entry) => Number(entry.id.slice(1))).sort((a, b) => a - b);
-    expect(numbers[0]).toBe(total - MAX_LIBRARY_GAMES + 1);
-    expect(numbers.at(-1)).toBe(total);
+    // Sorted, then cut: the most Votes, then the most plays, then by title ("Game 2" before "Game 10").
+    expect(list.slice(0, 4).map((entry) => entry.id)).toEqual(["g1", `g${total - 1}`, "demo", "g2"]);
+    // The ones left out are the last in that order, not the oldest.
+    const kept = new Set(uploaded.map((entry) => entry.id));
+    const leftOut = Array.from({ length: total }, (_, index) => `g${index + 1}`).filter((id) => !kept.has(id));
+    expect(leftOut).toEqual([`g${total - 5}`, `g${total - 4}`, `g${total - 3}`, `g${total - 2}`, `g${total}`]);
     expect(list.filter((entry) => entry.madeBy === "Official")).toHaveLength(1);
   } finally {
     await listing.close();
