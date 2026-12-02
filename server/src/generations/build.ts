@@ -139,17 +139,6 @@ export function fixMessages(context: string, lastFile: string, problems: readonl
 
 type CheckProblem = { readonly stage: string; readonly message: string; readonly line?: number };
 
-/** One thing the Build did, as it ends. */
-export interface BuildStep {
-  /** A Build (the first file, or one after a play failure) or a type fix. */
-  readonly kind: "build" | "typeFix";
-  /** Which Build it belongs to, from 1. */
-  readonly build: number;
-  /** How it came out. */
-  readonly outcome: "passed" | "problems" | "noCode" | "modelFailed" | "checkFailed";
-  readonly problems: readonly CheckProblem[];
-}
-
 /**
  * Where a Build stands: what the pipeline writes down (generations: builds, type_fixes, code) so a
  * restart carries on from the start of the stage it was in.
@@ -168,7 +157,7 @@ export interface BuildProgress {
 }
 
 export type BuildResult =
-  | { readonly ok: true; readonly source: string; readonly bundle: string; readonly about: Extract<RunResult, { ok: true }>["about"]; readonly builds: number; readonly typeFixes: number }
+  | { readonly ok: true; readonly source: string; readonly bundle: string; readonly about: Extract<RunResult, { ok: true }>["about"] }
   | {
       readonly ok: false;
       readonly reason: string;
@@ -176,18 +165,15 @@ export type BuildResult =
       readonly failure?: ModelFailure;
       /** True if the site's own check failed (the Playtest, not the Game). */
       readonly checkFailed?: true;
-      readonly lastFile?: string;
-      readonly builds: number;
-      readonly typeFixes: number;
     };
 
 export interface BuildOptions {
   /**
-   * How the Build asks the model, for a Build or a type fix. The pipeline counts the ask and writes
-   * it down before making it, and answers `undefined` instead when the Generation has used all its
-   * asks.
+   * How the Build asks the model, for a Build (the first file, or one after a play failure) or a
+   * type fix. The pipeline counts the ask and writes it down before making it, and answers
+   * `undefined` instead when the Generation has used all its asks.
    */
-  readonly ask: (messages: readonly ChatMessage[], kind: BuildStep["kind"]) => Promise<Completion | undefined>;
+  readonly ask: (messages: readonly ChatMessage[], kind: "build" | "typeFix") => Promise<Completion | undefined>;
   readonly playtest: PlaytestRunner;
   /** The first messages: buildMessages(concept), or a Revision's. */
   readonly first: readonly ChatMessage[];
@@ -199,8 +185,6 @@ export interface BuildOptions {
   readonly from?: BuildProgress;
   /** Hears where the Build stands before each call to the model ("build") and each Playtest ("playtest"). */
   readonly onProgress?: (stage: "build" | "playtest", progress: BuildProgress) => void | Promise<void>;
-  /** Hears each step, as it ends. */
-  readonly onStep?: (step: BuildStep) => void | Promise<void>;
 }
 
 const NO_CODE = { stage: "source", message: "The answer has no code block. Answer with the whole file, in one TypeScript code block." } as const;
@@ -217,49 +201,29 @@ export async function buildGame(options: BuildOptions): Promise<BuildResult> {
   const from = options.from ?? { builds: 1, typeFixes: 0 };
   // A file waiting for its check is also the last file the model wrote.
   let progress: BuildProgress = from.toCheck !== undefined && from.lastFile === undefined ? { ...from, lastFile: from.toCheck } : from;
-  const kindOf = (at: BuildProgress): BuildStep["kind"] => (at.typeFixes === 0 ? "build" : "typeFix");
   const ended = (reason: string, cause?: ModelFailure | "checkFailed"): BuildResult => ({
     ok: false,
     reason,
-    builds: progress.builds,
-    typeFixes: progress.typeFixes,
     ...(cause === undefined ? {} : cause === "checkFailed" ? { checkFailed: true } : { failure: cause }),
-    ...(progress.lastFile === undefined ? {} : { lastFile: progress.lastFile }),
   });
   for (;;) {
-    const kind = kindOf(progress);
     // No code in the answer, unless a check below finds otherwise.
     let problems: readonly CheckProblem[] = [NO_CODE];
     if (progress.toCheck === undefined) {
       await options.onProgress?.("build", progress);
-      const answer = await options.ask(messagesFor(options, progress), kind);
+      const answer = await options.ask(messagesFor(options, progress), progress.typeFixes === 0 ? "build" : "typeFix");
       if (answer === undefined) return ended("The Generation used all the asks of the AI it may make, before the Game passed its check.");
-      if (!answer.ok) {
-        await options.onStep?.({ kind, build: progress.builds, outcome: "modelFailed", problems: [] });
-        return ended("GenAI Studio didn't answer.", answer.failure);
-      }
+      if (!answer.ok) return ended("GenAI Studio didn't answer.", answer.failure);
       const code = longestCodeBlock(answer.text);
-      if (code === undefined) {
-        problems = [NO_CODE];
-        await options.onStep?.({ kind, build: progress.builds, outcome: "noCode", problems });
-      } else {
-        progress = { builds: progress.builds, typeFixes: progress.typeFixes, lastFile: code, toCheck: code };
-      }
+      if (code !== undefined) progress = { builds: progress.builds, typeFixes: progress.typeFixes, lastFile: code, toCheck: code };
     }
     if (progress.toCheck !== undefined) {
       const code = progress.toCheck;
       await options.onProgress?.("playtest", progress);
       const result = await options.playtest.run(code, options.expect === undefined ? {} : { expect: options.expect });
-      if (result.ok) {
-        await options.onStep?.({ kind, build: progress.builds, outcome: "passed", problems: [] });
-        return { ok: true, source: code, bundle: result.bundle, about: result.about, builds: progress.builds, typeFixes: progress.typeFixes };
-      }
-      if ("checkFailed" in result) {
-        await options.onStep?.({ kind, build: progress.builds, outcome: "checkFailed", problems: result.problems });
-        return ended("The site's check itself failed, not the Game.", "checkFailed");
-      }
+      if (result.ok) return { ok: true, source: code, bundle: result.bundle, about: result.about };
+      if ("checkFailed" in result) return ended("The site's check itself failed, not the Game.", "checkFailed");
       problems = result.problems;
-      await options.onStep?.({ kind, build: progress.builds, outcome: "problems", problems });
     }
     // Problems from playing use up a Build; the rest are a type fix, which doesn't. An answer with no
     // code is a type fix, and what the last file's check found still goes back with it.

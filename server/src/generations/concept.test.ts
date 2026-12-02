@@ -142,9 +142,12 @@ describe("drafting", () => {
 
   test("invalid twice, then valid: each invalid answer goes back with its problems, and only the latest", async () => {
     const model = new ScriptedModel([JSON.stringify({ ...GOOD, title: "" }), JSON.stringify({ ...GOOD, players: { min: 4, max: 2 } }), JSON.stringify(GOOD)]);
-    const heard: (readonly string[])[] = [];
-    expect(await draftConcept(ask(model), "A night market game", { onAttempt: (problems) => heard.push(problems) })).toEqual({ kind: "valid", concept: GOOD });
-    expect(heard).toEqual([["title must be text, and not empty."], ["players.min must not be more than players.max."], []]);
+    expect(await draftConcept(ask(model), "A night market game")).toEqual({ kind: "valid", concept: GOOD });
+    expect(model.calls).toHaveLength(3);
+    // Each invalid answer's problems, all of them and nothing else, in what goes back.
+    const sentBack = (call: number) => (model.calls[call]?.messages.at(-1)?.content ?? "").split("\n").filter((line) => line.startsWith("- "));
+    expect(sentBack(1)).toEqual(["- title must be text, and not empty."]);
+    expect(sentBack(2)).toEqual(["- players.min must not be more than players.max."]);
     const third = model.calls[2]?.messages ?? [];
     expect(third.at(-1)?.content).toContain("- players.min must not be more than players.max.");
     // Only the latest answer and its problems: not the first answer, nor its problems.

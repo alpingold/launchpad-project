@@ -3,7 +3,7 @@
 // each cap ending it with a reason; and the skeleton type-checking against the SDK.
 import { childProcessRunner, readExpect, type RunResult } from "@boilergames/playtest/client";
 import { describe, expect, test } from "vitest";
-import { buildGame, buildMessages, expectOf, generationContext, skeleton, type BuildProgress, type BuildStep } from "./build.js";
+import { buildGame, buildMessages, expectOf, generationContext, skeleton, type BuildProgress } from "./build.js";
 import { CONCEPT_LIMITS, type Concept } from "./concept.js";
 import { ScriptedModel, type ScriptedReply } from "./fake-model.js";
 import { longestCodeBlock, type ChatMessage } from "./model.js";
@@ -61,39 +61,54 @@ const TYPE_ERROR = answer({ top: `const count: number = "three";` });
 /** Never reaches the vote: a problem only playing finds, against the Concept. */
 const PLAY_FAILURE = answer({ second: `"write"` });
 
-/** A Build with the scripted model, every call counted against `calls` (the Generation's cap), every step heard. */
+/** Where a Build said it stood, as the pipeline writes it in the Generation's row: the stage, which Build, its type fixes. */
+const stood = (heard: readonly (readonly [string, BuildProgress])[]) => heard.map(([stage, progress]) => [stage, progress.builds, progress.typeFixes]);
+
+/**
+ * A Build with the scripted model, every call counted against `calls` (the Generation's cap). What
+ * the pipeline would write down is kept: `asked`, what each ask was for (its step's kind), and
+ * `heard`, where the Build stood before each ask and each check (the Generation's row).
+ */
 function build(script: readonly ScriptedReply[], calls = 100) {
   const model = new ScriptedModel(script);
-  const steps: BuildStep[] = [];
+  const asked: string[] = [];
+  const heard: [string, BuildProgress][] = [];
   const run = buildGame({
-    ask: async (messages: readonly ChatMessage[]) => (model.calls.length >= calls ? undefined : model.complete("key", messages)),
+    ask: async (messages: readonly ChatMessage[], kind) => (model.calls.length >= calls ? undefined : (asked.push(kind), model.complete("key", messages))),
     playtest,
     first: buildMessages(CONCEPT),
     context: generationContext(CONCEPT),
     expect: expectOf(CONCEPT),
-    onStep: (step) => void steps.push(step),
+    onProgress: (stage, progress) => void heard.push([stage, progress]),
   });
-  return { model, steps, run };
+  return { model, asked, heard, run };
 }
 
 describe("the Build", () => {
   test("passes first time: one call, one Build, the Playtest's bundle and about", async () => {
-    const { model, steps, run } = build([GOOD]);
+    const { model, asked, heard, run } = build([GOOD]);
     const result = await run;
     if (!result.ok) throw new Error(result.reason);
-    expect(result).toMatchObject({ builds: 1, typeFixes: 0, about: { title: "Tap Vote", players: { min: 2, max: 4 } } });
+    expect(result).toMatchObject({ source: longestCodeBlock(GOOD), about: { title: "Tap Vote", players: { min: 2, max: 4 } } });
     expect(result.bundle).toMatch(/^var BoilerGamesGame = /);
     expect(model.calls).toHaveLength(1);
-    expect(steps).toEqual([{ kind: "build", build: 1, outcome: "passed", problems: [] }]);
+    expect(asked).toEqual(["build"]);
+    expect(stood(heard)).toEqual([
+      ["build", 1, 0],
+      ["playtest", 1, 0],
+    ]);
   });
 
   test("type errors are fixed without using up a Build, the problem going back with its line and the last file", async () => {
-    const { model, steps, run } = build([TYPE_ERROR, GOOD]);
+    const { model, asked, heard, run } = build([TYPE_ERROR, GOOD]);
     const result = await run;
-    expect(result).toMatchObject({ ok: true, builds: 1, typeFixes: 1 });
-    expect(steps.map((step) => [step.kind, step.build, step.outcome])).toEqual([
-      ["build", 1, "problems"],
-      ["typeFix", 1, "passed"],
+    expect(result).toMatchObject({ ok: true, source: longestCodeBlock(GOOD) });
+    expect(asked).toEqual(["build", "typeFix"]);
+    expect(stood(heard)).toEqual([
+      ["build", 1, 0],
+      ["playtest", 1, 0],
+      ["build", 1, 1],
+      ["playtest", 1, 1],
     ]);
     const fix = model.calls[1]?.messages ?? [];
     expect(fix.map((message) => message.role)).toEqual(["system", "user"]);
@@ -103,40 +118,57 @@ describe("the Build", () => {
   });
 
   test("a play failure uses up a Build, and goes back with the Concept's problem", async () => {
-    const { model, steps, run } = build([PLAY_FAILURE, GOOD]);
+    const { model, asked, heard, run } = build([PLAY_FAILURE, GOOD]);
     const result = await run;
-    expect(result).toMatchObject({ ok: true, builds: 2, typeFixes: 0 });
-    expect(steps.map((step) => [step.kind, step.build, step.outcome])).toEqual([
-      ["build", 1, "problems"],
-      ["build", 2, "passed"],
+    expect(result).toMatchObject({ ok: true, source: longestCodeBlock(GOOD) });
+    expect(asked).toEqual(["build", "build"]);
+    expect(stood(heard)).toEqual([
+      ["build", 1, 0],
+      ["playtest", 1, 0],
+      ["build", 2, 0],
+      ["playtest", 2, 0],
     ]);
     expect(model.calls[1]?.messages[1]?.content).toContain(`- play: No simulated Match ever reached the phase "vote"`);
   });
 
   test("an answer with no code block goes back as a problem, and costs a type fix", async () => {
-    const { model, run } = build(["I can't write that.", GOOD]);
-    expect(await run).toMatchObject({ ok: true, builds: 1, typeFixes: 1 });
+    const { model, asked, heard, run } = build(["I can't write that.", GOOD]);
+    expect(await run).toMatchObject({ ok: true });
+    expect(asked).toEqual(["build", "typeFix"]);
+    // No file came, so nothing was checked the first time.
+    expect(stood(heard)).toEqual([
+      ["build", 1, 0],
+      ["build", 1, 1],
+      ["playtest", 1, 1],
+    ]);
     expect(model.calls[1]?.messages.at(-1)?.content).toMatch(/Your last answer had no code block\. Answer with the whole file, in one TypeScript code block\.$/);
   });
 });
 
 describe("type fixes and Builds together", () => {
   test("an answer with no code after a file goes back with what that file's check found, and costs a type fix", async () => {
-    const { model, run } = build([TYPE_ERROR, "Here it is, fixed.", GOOD]);
-    expect(await run).toMatchObject({ ok: true, builds: 1, typeFixes: 2 });
+    const { model, asked, heard, run } = build([TYPE_ERROR, "Here it is, fixed.", GOOD]);
+    expect(await run).toMatchObject({ ok: true });
+    expect(asked).toEqual(["build", "typeFix", "typeFix"]);
+    expect(stood(heard).at(-1)).toEqual(["playtest", 1, 2]);
     const third = model.calls[2]?.messages[1]?.content ?? "";
     expect(third).toContain(`const count: number = "three";`);
     expect(third).toMatch(/- types, line 2: Type 'string' is not assignable to type 'number'\.\n- source: The answer has no code block\./);
   });
 
   test("a play failure starts a new Build, with its type fixes counted afresh", async () => {
-    const { steps, run } = build([TYPE_ERROR, PLAY_FAILURE, TYPE_ERROR, GOOD]);
-    expect(await run).toMatchObject({ ok: true, builds: 2, typeFixes: 1 });
-    expect(steps.map((step) => [step.kind, step.build, step.outcome])).toEqual([
-      ["build", 1, "problems"],
-      ["typeFix", 1, "problems"],
-      ["build", 2, "problems"],
-      ["typeFix", 2, "passed"],
+    const { asked, heard, run } = build([TYPE_ERROR, PLAY_FAILURE, TYPE_ERROR, GOOD]);
+    expect(await run).toMatchObject({ ok: true, source: longestCodeBlock(GOOD) });
+    expect(asked).toEqual(["build", "typeFix", "build", "typeFix"]);
+    expect(stood(heard)).toEqual([
+      ["build", 1, 0],
+      ["playtest", 1, 0],
+      ["build", 1, 1],
+      ["playtest", 1, 1],
+      ["build", 2, 0],
+      ["playtest", 2, 0],
+      ["build", 2, 1],
+      ["playtest", 2, 1],
     ]);
   });
 });
@@ -147,7 +179,7 @@ describe("carrying on from saved progress (a restart)", () => {
     const model = new ScriptedModel([TYPE_ERROR, GOOD]);
     const options = { playtest, first: buildMessages(CONCEPT), context: generationContext(CONCEPT), expect: expectOf(CONCEPT) };
     await buildGame({ ...options, ask: (messages) => model.complete("key", messages), onProgress: (stage, progress) => void heard.push([stage, progress]) });
-    expect(heard.map(([stage, progress]) => [stage, progress.builds, progress.typeFixes])).toEqual([
+    expect(stood(heard)).toEqual([
       ["build", 1, 0],
       ["playtest", 1, 0],
       ["build", 1, 1],
@@ -157,13 +189,19 @@ describe("carrying on from saved progress (a restart)", () => {
     const saved = heard[2]?.[1];
     if (saved === undefined) throw new Error("no progress heard");
     const again = new ScriptedModel([GOOD]);
-    const result = await buildGame({ ...options, ask: (messages) => again.complete("key", messages), from: saved });
-    expect(result).toMatchObject({ ok: true, builds: 1, typeFixes: 1 });
+    const after: [string, BuildProgress][] = [];
+    const result = await buildGame({ ...options, ask: (messages) => again.complete("key", messages), from: saved, onProgress: (stage, progress) => void after.push([stage, progress]) });
+    expect(result).toMatchObject({ ok: true, source: longestCodeBlock(GOOD) });
+    expect(stood(after)).toEqual([
+      ["build", 1, 1],
+      ["playtest", 1, 1],
+    ]);
     expect(again.calls[0]?.messages).toEqual(model.calls[1]?.messages);
   });
 
   test("carrying on at a check runs the Playtest on the saved file without asking the model", async () => {
     const model = new ScriptedModel([]);
+    const heard: [string, BuildProgress][] = [];
     const result = await buildGame({
       ask: (messages) => model.complete("key", messages),
       playtest,
@@ -171,26 +209,31 @@ describe("carrying on from saved progress (a restart)", () => {
       context: generationContext(CONCEPT),
       expect: expectOf(CONCEPT),
       from: { builds: 2, typeFixes: 0, toCheck: longestCodeBlock(GOOD) ?? "" },
+      onProgress: (stage, progress) => void heard.push([stage, progress]),
     });
-    expect(result).toMatchObject({ ok: true, builds: 2, typeFixes: 0 });
+    expect(result).toMatchObject({ ok: true, source: longestCodeBlock(GOOD) });
+    expect(stood(heard)).toEqual([["playtest", 2, 0]]);
     expect(model.calls).toHaveLength(0);
   });
 });
 
 describe("each cap ends the Build with a reason", () => {
   test(`${MAX_BUILDS} Builds that fail in play`, async () => {
-    const { model, run } = build(Array(MAX_BUILDS + 2).fill(PLAY_FAILURE));
+    const { model, heard, run } = build(Array(MAX_BUILDS + 2).fill(PLAY_FAILURE));
     const result = await run;
-    expect(result).toMatchObject({ ok: false, reason: `The Game still failed its check after ${MAX_BUILDS} Builds.`, builds: MAX_BUILDS });
+    expect(result).toMatchObject({ ok: false, reason: `The Game still failed its check after ${MAX_BUILDS} Builds.` });
     expect(model.calls).toHaveLength(MAX_BUILDS);
-    if (!result.ok) expect(result.lastFile).toContain(`taps >= 3 ? "write"`);
+    // Where it stood at the end, the last file it wrote with it: what the Generation's row keeps.
+    expect(stood(heard).at(-1)).toEqual(["playtest", MAX_BUILDS, 0]);
+    expect(heard.at(-1)?.[1].lastFile).toContain(`taps >= 3 ? "write"`);
   });
 
   test(`${MAX_TYPE_FIXES_PER_BUILD} type fixes in one Build`, async () => {
-    const { model, run } = build(Array(MAX_TYPE_FIXES_PER_BUILD + 3).fill(TYPE_ERROR));
+    const { model, heard, run } = build(Array(MAX_TYPE_FIXES_PER_BUILD + 3).fill(TYPE_ERROR));
     const result = await run;
-    expect(result).toMatchObject({ ok: false, reason: `The Game's code still had type errors after ${MAX_TYPE_FIXES_PER_BUILD} fixes in one Build.`, builds: 1 });
+    expect(result).toMatchObject({ ok: false, reason: `The Game's code still had type errors after ${MAX_TYPE_FIXES_PER_BUILD} fixes in one Build.` });
     expect(model.calls).toHaveLength(1 + MAX_TYPE_FIXES_PER_BUILD);
+    expect(stood(heard).at(-1)).toEqual(["playtest", 1, MAX_TYPE_FIXES_PER_BUILD]);
   });
 
   test("the Generation's asks", async () => {
@@ -200,9 +243,11 @@ describe("each cap ends the Build with a reason", () => {
   });
 
   test("a call that fails ends it, saying how", async () => {
-    const { steps, run } = build([{ failure: "rateLimited" }]);
+    const { asked, heard, run } = build([{ failure: "rateLimited" }]);
     expect(await run).toMatchObject({ ok: false, reason: "GenAI Studio didn't answer.", failure: "rateLimited" });
-    expect(steps).toEqual([{ kind: "build", build: 1, outcome: "modelFailed", problems: [] }]);
+    expect(asked).toEqual(["build"]);
+    // Nothing came to check.
+    expect(stood(heard)).toEqual([["build", 1, 0]]);
   });
 
   test("a check that itself failed ends it without blaming the Game", async () => {
