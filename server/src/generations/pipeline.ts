@@ -37,6 +37,7 @@ import {
   FINAL,
   finishGeneration,
   generationById,
+  generationsOf,
   hasWorking,
   interruptSteps,
   moveGeneration,
@@ -279,6 +280,14 @@ export class Pipeline {
     const generation = this.#owned(accountId, id);
     if (generation === undefined || FINAL.includes(generation.state)) return false;
     return this.#end(id, "cancelled", REASONS.cancelled);
+  }
+
+  /**
+   * Cancels every Generation of the account that isn't over, before the account is deleted: without
+   * this a call to the model under way would run to its end, on a key whose owner has gone.
+   */
+  cancelAll(accountId: string): void {
+    for (const generation of generationsOf(this.#db, accountId)) this.cancel(accountId, generation.id);
   }
 
   /**

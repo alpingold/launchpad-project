@@ -85,6 +85,8 @@ export interface SignInOptions {
   readonly siteOrigin: string;
   /** The visitor's network address, for the per-visitor limits. */
   readonly addressOf: (request: IncomingMessage) => string;
+  /** Run just before an account is deleted: stops the work under way for it (its Generations). */
+  readonly beforeDelete?: (accountId: string) => void;
 }
 
 export interface SignIn {
@@ -320,6 +322,7 @@ export function signInRoutes(options: SignInOptions): SignIn {
     if (!body.success || body.data.email.trim().toLowerCase() !== account.email) {
       return void response.status(400).json({ error: "Type your own email address to delete your account." });
     }
+    options.beforeDelete?.(account.id);
     const files = removeAccountEverywhere(database, account.email);
     // The rows are gone and overwritten either way. Never the address, and not the file's name.
     if (files.some((each) => !each.logEmptied)) {

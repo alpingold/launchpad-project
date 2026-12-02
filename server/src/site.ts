@@ -134,14 +134,6 @@ export function createSite(options: SiteOptions & SiteParts): Site {
   app.post(UPLOAD_PATHS, ...uploadBodies());
   app.use(express.json({ limit: MAX_BODY_BYTES }));
 
-  const signIn = signInRoutes(options);
-  app.use(signIn.router);
-  const games = gameRoutes({ database: options.database, clock: options.clock, playtest: options.playtest, official, signedIn: signIn.signedIn });
-  app.use(games.router);
-  app.use(libraryRoutes({ database: options.database, official }));
-  app.use(profileRoutes({ database: options.database, signedIn: signIn.signedIn }));
-  app.use(voteRoutes({ database: options.database, official, signedIn: signIn.signedIn }));
-  const plays = playCounter({ database: options.database, clock: options.clock, official });
   // The AI maker is on only with a model, a key secret and the Playtest (shared with Uploads):
   // without any of them, a release runs as before, the maker's pages say it isn't available, and its
   // routes refuse (a key can still be seen and deleted).
@@ -149,6 +141,14 @@ export function createSite(options: SiteOptions & SiteParts): Site {
     options.model !== null && options.keySecret !== null && options.playtest !== null
       ? new Pipeline({ database: options.database, model: options.model, keySecret: options.keySecret, playtest: options.playtest, clock: options.clock })
       : null;
+  const signIn = signInRoutes({ ...options, beforeDelete: (accountId) => pipeline?.cancelAll(accountId) });
+  app.use(signIn.router);
+  const games = gameRoutes({ database: options.database, clock: options.clock, playtest: options.playtest, official, signedIn: signIn.signedIn });
+  app.use(games.router);
+  app.use(libraryRoutes({ database: options.database, official }));
+  app.use(profileRoutes({ database: options.database, signedIn: signIn.signedIn }));
+  app.use(voteRoutes({ database: options.database, official, signedIn: signIn.signedIn }));
+  const plays = playCounter({ database: options.database, clock: options.clock, official });
   const aiMaker = pipeline !== null;
   const keys = keyRoutes({ database: options.database, clock: options.clock, model: aiMaker ? options.model : null, keySecret: options.keySecret, signedIn: signIn.signedIn });
   app.use(keys);

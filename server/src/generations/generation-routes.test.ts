@@ -13,6 +13,7 @@ import { createServer, RecordedMail, type RunningServer } from "../index.js";
 import type { Clock } from "../rooms.js";
 import { FAKE_CONCEPT, FAKE_FAIL, fakeAnswer } from "./dev-fake.js";
 import { ScriptedModel } from "./fake-model.js";
+import type { Model } from "./model.js";
 import { GENERATIONS_PATH } from "./generation-routes.js";
 import { KEY_PATH, MAKER_OFF } from "./key-routes.js";
 import { keySecretFromBytes, SECRET_BYTES } from "./key-secret.js";
@@ -51,7 +52,7 @@ afterAll(async () => {
   await rm(root, { recursive: true });
 });
 
-async function start(options: { model?: ScriptedModel | null; runner?: PlaytestRunner | null } = {}): Promise<void> {
+async function start(options: { model?: Model | null; runner?: PlaytestRunner | null } = {}): Promise<void> {
   server = createServer({
     clientDist: join(root, "client"),
     gamesDist: join(root, "games"),
@@ -219,6 +220,40 @@ describe("each Creator's own", () => {
     expect((await call("PUT", `${GENERATIONS_PATH}/${id}/concept`, { body: { concept: FAKE_CONCEPT }, cookie: bo })).status).toBe(404);
     expect((await call("GET", GENERATIONS_PATH, { cookie: bo })).body).toEqual([]);
     expect((await call("GET", GENERATIONS_PATH)).status).toBe(401);
+  });
+});
+
+describe("deleting the account while the AI works on one of its Generations", () => {
+  test("the call to the model is given up at once, as cancelling does, and nothing of the Generation is written afterwards", async () => {
+    // A model whose call stays open until the test lets it answer, and that shows each call's signal.
+    const signals: AbortSignal[] = [];
+    let answer = (): void => undefined;
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    const model: Model = {
+      complete: async (_key, messages, options) => {
+        if (options?.signal !== undefined) signals.push(options.signal);
+        await held;
+        return { ok: true, text: fakeAnswer(messages) as string };
+      },
+      checkKey: async () => "valid",
+    };
+    await server.close();
+    await start({ model });
+    const ada = await creator("ada@purdue.edu");
+    expect((await call("POST", GENERATIONS_PATH, { body: { idea: "A game where everyone taps." }, cookie: ada })).status).toBe(201);
+    for (let i = 0; i < 500 && signals.length === 0; i += 1) await new Promise((go) => setTimeout(go, 5));
+    expect(signals).toHaveLength(1);
+
+    expect((await call("DELETE", "/api/me", { body: { email: "ada@purdue.edu" }, cookie: ada })).status).toBe(200);
+    expect.soft(signals[0]?.aborted).toBe(true);
+
+    // The model answers after all: nothing comes back into the database.
+    answer();
+    await new Promise((go) => setTimeout(go, 50));
+    expect.soft(signals).toHaveLength(1);
+    for (const table of ["generations", "generation_steps", "games", "versions", "accounts"]) {
+      expect.soft(db.prepare(`SELECT count(*) AS n FROM ${table}`).get(), table).toEqual({ n: 0 });
+    }
   });
 });
 
