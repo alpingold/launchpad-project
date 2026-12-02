@@ -40,6 +40,8 @@ export class GameFrame {
   #replyTimeout: ReturnType<typeof setTimeout> | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #deadline: number | null = null;
+  /** The deadline a resumed Match was saved with, to restart its timer when the frame answers the resume. */
+  #savedDeadline: number | null = null;
   /** Ended, broken, failed or couldn't start: nothing more is sent. */
   #over = false;
   /** Whether the frame has said `emptied` for the start or resume being waited on. */
@@ -80,15 +82,8 @@ export class GameFrame {
         if (typeof id === "string") this.#known.add(id);
       }
     }
-    const sent = this.#send({ type: "resume", bundle, snapshot });
-    void sent.then((result) => {
-      if (result.kind === "result" && result.outcome.status === "running" && result.snapshot.timerRunning && timerDeadline !== null) {
-        // The saved deadline is kept exactly: turned into "ms left" and back, it would drift by
-        // a millisecond whenever the clock ticked in between.
-        this.#setDeadline(timerDeadline);
-      }
-    });
-    return sent;
+    this.#savedDeadline = timerDeadline;
+    return this.#send({ type: "resume", bundle, snapshot });
   }
 
   act(playerId: string, action: unknown): Promise<FrameResult> {
@@ -179,6 +174,11 @@ export class GameFrame {
     if (outcome.status === "running") {
       if (outcome.timer === null) this.#clearTimer();
       else if (outcome.timer !== undefined) this.#setTimer(outcome.timer);
+      // A resumed Match's timer runs on, to the deadline it was saved with. Set here, before anyone
+      // is told the result: the Screen reads `timerDeadline` as it hears of it, to tell the phones
+      // and to save. The saved deadline is kept exactly: turned into "ms left" and back, it would
+      // drift by a millisecond whenever the clock ticked in between.
+      if (sent.type === "resume" && reply.snapshot.timerRunning && this.#savedDeadline !== null) this.#setDeadline(this.#savedDeadline);
     }
     // Over: the frame has nothing more to do, and removing it stops its worker.
     if (outcome.status === "ended" || outcome.status === "broken") this.destroy();

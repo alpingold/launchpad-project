@@ -205,6 +205,45 @@ test("a Step that changes neither a View nor the timer sends nothing", async () 
 });
 
 // ---------------------------------------------------------------------------------------------
+// A reload in the middle of a Match: the page is new, what it saved in localStorage is not.
+
+test("a reloaded Screen carries the Match's timer on: the phones are told the time left, and a second reload still has it", async () => {
+  const kept = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value), removeItem: (key: string) => void kept.delete(key) });
+  await playing();
+  const seats = [{ id: "a", name: "Ada", connected: true }, { id: "b", name: "Ben", connected: true }];
+  const room: Room = { code: "ABCD", seats, screenConnected: true, match: { gameId: "counts", title: "Counts", look: {} }, lastMatch: null };
+
+  /** A new page takes the Room back; the server still has the Match. */
+  async function reload(): Promise<{ screen: ScreenRoom; socket: FakeSocket }> {
+    pageListeners = [];
+    const screen = new ScreenRoom({ append() {} } as unknown as HTMLElement);
+    await screen.begin();
+    const socket = FakeSocket.latest;
+    socket.open();
+    expect(socket.sent).toEqual([{ type: "resumeRoom", v: 1, code: "ABCD", hostToken: "host-token-0123456789" }]);
+    socket.sent.length = 0;
+    socket.say({ type: "roomOpened", hostToken: "host-token-0123456789", room });
+    await settle();
+    return { screen, socket };
+  }
+
+  // The Game's timer was set to 30 seconds at the start; 10 have passed.
+  const endsAt = Date.now() + 30_000;
+  vi.setSystemTime(Date.now() + 10_000);
+  const first = await reload();
+  expect(first.socket.sent).toEqual([{ type: "views", views: { a: phoneView(0), b: phoneView(0) }, timerMs: 20_000 }]);
+  expect(first.screen.state.match?.timerEndsAt).toBe(endsAt);
+  first.screen.close();
+
+  // No Step in between: the second page has only what the first one saved.
+  vi.setSystemTime(Date.now() + 5_000);
+  const second = await reload();
+  expect(second.socket.sent).toEqual([{ type: "views", views: { a: phoneView(0), b: phoneView(0) }, timerMs: 15_000 }]);
+  expect(second.screen.state.match?.timerEndsAt).toBe(endsAt);
+});
+
+// ---------------------------------------------------------------------------------------------
 // Opening the Room: the site may not answer, or answer with an error.
 
 const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
