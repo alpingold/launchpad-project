@@ -36,13 +36,26 @@ export const hostAddress = (entry: LibraryEntry) => `/screen?play=${encodeURICom
  * wording can change in one place if the owner decides it otherwise.
  */
 export function aboutPlays(plays: number): string {
-  if (plays === 0) return "Not played yet";
-  return `About ${plays.toLocaleString("en-US")} ${plays === 1 ? "play" : "plays"}`;
+  const { count, word } = playsFact(plays);
+  return count === null ? word : `${count} ${word}`;
+}
+
+/** The same in two pieces, for a row that sets the number large over its word: "About 410" and "plays". Unplayed, there is no number. */
+export function playsFact(plays: number): { readonly count: string | null; readonly word: string } {
+  if (plays === 0) return { count: null, word: "Not played yet" };
+  return { count: `About ${plays.toLocaleString("en-US")}`, word: plays === 1 ? "play" : "plays" };
 }
 
 /** "2 to 6 players", or "4 players" when it takes exactly that many. */
 export function playerCount(players: LibraryEntry["players"]): string {
-  return players.min === players.max ? `${players.min} ${players.min === 1 ? "player" : "players"}` : `${players.min} to ${players.max} players`;
+  const { count, word } = playersFact(players);
+  return `${count} ${word}`;
+}
+
+/** The same in two pieces: "2 to 6" and "players". */
+export function playersFact(players: LibraryEntry["players"]): { readonly count: string; readonly word: string } {
+  if (players.min === players.max) return { count: `${players.min}`, word: players.min === 1 ? "player" : "players" };
+  return { count: `${players.min} to ${players.max}`, word: "players" };
 }
 
 /** Who made it, and how. */

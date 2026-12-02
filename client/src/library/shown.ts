@@ -51,3 +51,14 @@ export function shown(entries: readonly LibraryEntry[], choice: LibraryChoice): 
     .filter((entry) => people === null || (entry.players.min <= people && people <= entry.players.max))
     .sort(ORDERS[choice.sort]);
 }
+
+/**
+ * How many Games the Library has, in words; or, when it is searched or filtered (`narrowed`), how
+ * many of them match.
+ */
+export function howMany(total: number, matching: number, narrowed: boolean): string {
+  const games = (count: number) => `${count} ${count === 1 ? "Game" : "Games"}`;
+  if (!narrowed) return total === 0 ? "No Games yet" : games(total);
+  if (matching === 0) return "No Game matches";
+  return `${matching} of ${games(total)} ${matching === 1 ? "matches" : "match"}`;
+}

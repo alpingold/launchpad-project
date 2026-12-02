@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { aboutPlays, playerCount, type LibraryEntry } from "./library-api.js";
-import { shown, type LibraryChoice } from "./shown.js";
+import { howMany, shown, type LibraryChoice } from "./shown.js";
 
 function entry(id: string, change: Partial<LibraryEntry> = {}): LibraryEntry {
   return { id, playId: id, title: id, players: { min: 2, max: 6 }, description: "", creator: "Ada", madeBy: "Uploaded", publishedAt: 100, plays: 0, ...change };
@@ -68,4 +68,18 @@ describe("sorting", () => {
 test("the words for plays and Players", () => {
   expect([0, 1, 2, 1234].map(aboutPlays)).toEqual(["Not played yet", "About 1 play", "About 2 plays", "About 1,234 plays"]);
   expect([playerCount({ min: 2, max: 6 }), playerCount({ min: 4, max: 4 }), playerCount({ min: 1, max: 1 })]).toEqual(["2 to 6 players", "4 players", "1 player"]);
+});
+
+test("the Library says how many Games it has, and one Game is not \"1 Games\"", () => {
+  expect(howMany(8, 8, false)).toBe("8 Games");
+  expect(howMany(1, 1, false)).toBe("1 Game");
+  expect(howMany(0, 0, false)).toBe("No Games yet");
+});
+
+test("searched or filtered, it says how many of them match", () => {
+  expect(howMany(8, 3, true)).toBe("3 of 8 Games match");
+  expect(howMany(8, 1, true)).toBe("1 of 8 Games matches");
+  expect(howMany(8, 0, true)).toBe("No Game matches");
+  // A search that still finds every Game is still a search.
+  expect(howMany(2, 2, true)).toBe("2 of 2 Games match");
 });
