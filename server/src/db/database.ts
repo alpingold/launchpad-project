@@ -61,7 +61,6 @@ export function openDatabase(options: OpenOptions): Database {
     // Write-ahead logging: a reader never waits for a writer, and a crash mid-write loses nothing
     // committed. An in-memory database has no log, and says "memory".
     if (options.file !== IN_MEMORY) db.exec("PRAGMA journal_mode = WAL");
-    db.exec("PRAGMA foreign_keys = ON");
     migrate(db, options.file, readMigrations(options.migrations ?? MIGRATIONS), now, log);
     return db;
   } catch (error) {
