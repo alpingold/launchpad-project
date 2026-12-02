@@ -222,12 +222,55 @@ const controls = (page: Page) =>
     }),
   );
 
+/** The files of the site's own three typefaces (client/src/pages/fonts.css): every page may load these. */
+const SITE_FONTS = /^(big-shoulders-display|instrument-sans|permanent-marker)-\d+\.woff2$/;
+
+/** Every font file `page` asks for from now on, from any host, as a full address. */
+function fontRequests(page: Page): string[] {
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "font" || /\.(woff2?|ttf|otf)(\?|$)/.test(request.url())) asked.push(request.url());
+  });
+  return asked;
+}
+
+test("the site's own pages load the site's three typefaces from the site itself, and no Look's", async ({ context, another }) => {
+  const home = await (await another("home")).newPage();
+  const homeAsked = fontRequests(home);
+  await home.goto(APP);
+  await expect.poll(() => loaded(home, "Big Shoulders Display")).toBe(true);
+  await expect.poll(() => loaded(home, "Instrument Sans")).toBe(true);
+
+  const screen = context.pages()[0] ?? (await context.newPage());
+  const screenAsked = fontRequests(screen);
+  const { code } = await openScreen(context);
+  await joinPhone(another, code, "Ada");
+  // A Player's name is the one thing in Permanent Marker.
+  await expect.poll(() => loaded(screen, "Permanent Marker")).toBe(true);
+  expect(await screen.locator(".screen-seat .seat-strip").first().evaluate((strip) => getComputedStyle(strip).fontFamily)).toMatch(/^"?Permanent Marker/);
+  expect(await screen.getByLabel("Room Code").evaluate((letters) => getComputedStyle(letters).fontFamily)).toMatch(/^"?Big Shoulders Display/);
+
+  const library = await (await another("library")).newPage();
+  const libraryAsked = fontRequests(library);
+  await library.goto(`${APP}/library`);
+  await expect.poll(() => loaded(library, "Big Shoulders Display")).toBe(true);
+
+  for (const asked of [homeAsked, screenAsked, libraryAsked]) {
+    expect(asked.length).toBeGreaterThan(0);
+    for (const address of asked) {
+      const { origin, pathname } = new URL(address);
+      expect(origin, address).toBe(APP);
+      expect(pathname.replace("/fonts/", ""), address).toMatch(SITE_FONTS);
+    }
+  }
+});
+
 for (const [title, family, file] of [
   ["Sum It Up", "Anton", "anton-400.woff2"],
   ["Scribble Pick", "Patrick Hand", "patrick-hand-400.woff2"],
   ["Allotments", "Nunito", "nunito-700.woff2"],
 ] as const) {
-  test(`${title}: pages load only their Look's font, show text before it arrives, and the swap moves no button from under a thumb`, async ({ context, another }) => {
+  test(`${title}: pages load only their Look's font on top of the site's own three, show text before it arrives, and the swap moves no button from under a thumb`, async ({ context, another }) => {
     const { screen, code } = await openScreen(context);
     const screenFonts = await holdFonts(screen);
     const phones: Page[] = [];
@@ -258,9 +301,17 @@ for (const [title, family, file] of [
     }
     console.log(`${title}: the largest move of a control when ${family} arrived: ${Math.max(...before.map((old, i) => Math.max(Math.abs(after[i]!.x - old.x), Math.abs(after[i]!.y - old.y)))).toFixed(1)} px`);
 
-    // Only this Look's typeface was asked for, by the phones and by the Screen.
-    for (const h of [...held, screenFonts]) expect(h.requested.every((f) => f.startsWith(file.split("-").slice(0, -1).join("-")))).toBe(true);
+    // Of the six a Look can name, only this Look's typeface was asked for, by the phones and by the
+    // Screen; anything else asked for is one of the site's own three, for what the site draws
+    // around the Game.
+    for (const h of [...held, screenFonts]) expect(h.requested.every((f) => f.startsWith(file.split("-").slice(0, -1).join("-")) || SITE_FONTS.test(f)), h.requested.join(", ")).toBe(true);
     expect(held[0]!.requested).toContain(file);
+    // The Stage and the Controller are drawn in the Look's typeface alone: none of the site's three is on any of their text.
+    for (const p of [phone, screen]) {
+      const families = await p.evaluate(() => [...new Set([...document.querySelectorAll(".kit-view, .kit-view *")].map((element) => getComputedStyle(element).fontFamily))]);
+      expect(families.length).toBeGreaterThan(0);
+      for (const stack of families) expect(stack).not.toMatch(/Big Shoulders Display|Instrument Sans|Permanent Marker/);
+    }
   });
 }
 

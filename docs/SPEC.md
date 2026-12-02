@@ -140,7 +140,13 @@ for the ones they like.
   on the background at least 3 to 1. A Look that isn't is refused, with a problem naming both
   colours, the ratio measured and the ratio needed: the games build refuses an Official game's, and
   the Playtest will refuse a generated one's. A Look's typeface is one of six the site serves from
-  its own origin, each loaded only by a page whose Look uses it. Button text is black or white, chosen by the
+  its own origin, each loaded only by a page whose Look uses it. The site's own pages (home, the
+  Lobby, the Library, a Profile and the rest) have three more typefaces, served the same way: Big
+  Shoulders Display for headings and big labels, Instrument Sans for text, Permanent Marker for a
+  Player's name and nothing else. So a page never asks another host for a font; a page of the site
+  loads only those three, and a Match or a Game's page loads, on top of them, only its Game's Look's
+  typeface. Inside a Match the Stage and the Controller are drawn in the Look's typeface alone; the
+  site's three are for what the site draws around them. Button text is black or white, chosen by the
   site, so it needs no rule. The default Looks and the check live in the SDK, so the checker and the renderer use the same colours.
 - Sizes fit together end to end. A Drawing is at most 2,000 whole-number points (about 32 KB as
   JSON). A Game's state is at most 1 MB, saved only in the Host's browser. Each Controller View is
