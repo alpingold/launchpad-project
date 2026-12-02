@@ -15,7 +15,7 @@ import type { Concept } from "./concept.js";
 import { ScriptedModel, type ScriptedReply } from "./fake-model.js";
 import { keySecretFromBytes, SECRET_BYTES } from "./key-secret.js";
 import type { ChatMessage, CompleteOptions, Completion, Model, ModelFailure } from "./model.js";
-import { ASK_LIMIT_MS, QUICK_FAILURE_MS, CALLS_LEFT_FOR_A_REDRAFT, MAX_BUSY_RETRIES, CHECK_RETRIES, CHECK_RETRY_WAIT_MS, COMPLETION_TIMEOUT_MS, GENERATIONS_PER_DAY, MAX_BUILDS, MAX_MODEL_CALLS, MAX_REQUEST_CHARS, MAX_WAITING_GENERATIONS, REVIEW_EXPIRES_MS, REVISIONS_PER_DAY, UNAVAILABLE_WAITS_MS } from "./numbers.js";
+import { ASKS_LEFT_FOR_A_REDRAFT, CHECK_RETRIES, CHECK_RETRY_WAIT_MS, COMPLETION_TIMEOUT_MS, GENERATIONS_PER_DAY, MAX_ASKS, MAX_BUILDS, MAX_REQUEST_CHARS, MAX_WAITING_GENERATIONS, QUICK_FAILURE_MS, REVISIONS_PER_DAY, UNAVAILABLE_WAITS_MS } from "./numbers.js";
 import { Pipeline, REASONS, redraftReason, restartReason } from "./pipeline.js";
 import { VERSIONS_PER_GAME } from "../games.js";
 
@@ -208,13 +208,13 @@ describe("a whole Generation", () => {
     const pipe = pipeline(model, childProcessRunner());
     const id = started(pipe.start(ada, "  A game where everyone taps.  "));
     await until(() => stateOf(id) === "review", "the Concept");
-    expect(generation(id)).toMatchObject({ idea: "A game where everyone taps.", concept: CONCEPT, modelCalls: 1 });
+    expect(generation(id)).toMatchObject({ idea: "A game where everyone taps.", concept: CONCEPT, asks: 1 });
     expect(pipe.place(id)).toBeUndefined();
 
     expect(pipe.approve(ada, id)).toEqual({ ok: true });
     await until(() => stateOf(id) === "ready" || stateOf(id) === "failed", "the Build");
     const done = generation(id);
-    expect(done).toMatchObject({ state: "ready", modelCalls: 2, builds: 1, typeFixes: 0, reason: null });
+    expect(done).toMatchObject({ state: "ready", asks: 2, builds: 1, typeFixes: 0, reason: null });
     const games = gamesOwnedBy(db, ada);
     expect(games.map((game) => game.id)).toEqual([done.gameId]);
     const versions = db.prepare("SELECT id, number, made_by, state FROM versions WHERE game_id = ?").all(done.gameId);
@@ -231,12 +231,12 @@ describe("a whole Generation", () => {
     expect(uploadTimesSince(db, ada, 0)).toEqual([]);
   });
 
-  test("each call is counted and written down before it is made", async () => {
+  test("each ask is counted and written down before its call is made", async () => {
     const ada = account("ada");
     const seen: number[] = [];
     let id = "";
     const model = new GatedModel([], () => {
-      seen.push(generation(id).modelCalls);
+      seen.push(generation(id).asks);
       return seen.length === 1 ? CONCEPT_ANSWER : CODE_ANSWER;
     });
     const pipe = pipeline(model);
@@ -255,7 +255,7 @@ describe("a whole Generation", () => {
     const id = inReview(ada, "g1");
     pipe.approve(ada, id);
     await until(() => stateOf(id) === "ready");
-    expect(generation(id)).toMatchObject({ builds: 2, modelCalls: 2 });
+    expect(generation(id)).toMatchObject({ builds: 2, asks: 2 });
     expect(model.calls[1]?.messages[1]?.content).toContain("- play: With 2 Players (seed 1): it never ends");
     expect(playtest.runs[0]?.options).toEqual({ expect: { phases: ["write", "vote"], scoring: true, players: { min: 2, max: 4 } } });
   });
@@ -408,7 +408,7 @@ describe("a Revision: a change to a ready Version", () => {
     for (let n = 2; n <= VERSIONS_PER_GAME; n += 1) createVersion(db, { id: `fill-${n}`, gameId, source: "//", createdAt: n });
     playtest.release();
     await until(() => stateOf(revised.generation.id) === "failed");
-    expect(generation(revised.generation.id)).toMatchObject({ reason: REASONS.tooManyVersions, modelCalls: 1 });
+    expect(generation(revised.generation.id)).toMatchObject({ reason: REASONS.tooManyVersions, asks: 1 });
     expect(pipe.revise(ada, gameId, versionId, "Again.")).toEqual({ ok: false, status: 409, error: REASONS.tooManyVersions });
   });
 
@@ -480,7 +480,7 @@ describe("a Concept sent back for a new draft", () => {
     db.prepare("DELETE FROM genai_keys WHERE account_id = ?").run(ada);
     pipe.redraft(ada, id, "Again.");
     await until(() => stateOf(id) !== "concept");
-    expect(generation(id)).toMatchObject({ state: "review", concept: CONCEPT, note: null, reason: redraftReason("noKey"), modelCalls: 0 });
+    expect(generation(id)).toMatchObject({ state: "review", concept: CONCEPT, note: null, reason: redraftReason("noKey"), asks: 0 });
   });
 
   test("the Creator's edits go with the note, so the AI redrafts from them", async () => {
@@ -493,51 +493,47 @@ describe("a Concept sent back for a new draft", () => {
     expect(model.calls[0]?.messages.map((message) => message.content).join("\n")).toContain('"title": "My Edit"');
   });
 
-  test(`a redraft is refused when fewer than ${CALLS_LEFT_FOR_A_REDRAFT} calls are left, too few for a draft and a Build: approve or cancel`, () => {
+  test(`a redraft is refused when fewer than ${ASKS_LEFT_FOR_A_REDRAFT} asks are left, too few for a draft and a Build: approve or cancel`, () => {
     const ada = account("ada");
     const pipe = pipeline(new GatedModel([], () => CONCEPT_ANSWER));
     const id = inReview(ada, "g1");
-    db.prepare("UPDATE generations SET model_calls = ? WHERE id = ?").run(MAX_MODEL_CALLS - CALLS_LEFT_FOR_A_REDRAFT + 1, id);
+    db.prepare("UPDATE generations SET model_calls = ? WHERE id = ?").run(MAX_ASKS - ASKS_LEFT_FOR_A_REDRAFT + 1, id);
     expect(pipe.redraft(ada, id, "Again.")).toEqual({
       ok: false,
       status: 409,
-      error: `Only ${CALLS_LEFT_FOR_A_REDRAFT - 1} model calls are left for this Game: too few for a new draft and then writing the Game. Approve this Concept, or cancel it.`,
+      error: `The AI may be asked only ${ASKS_LEFT_FOR_A_REDRAFT - 1} more times for this Game: too few for a new draft and then writing the Game. Approve this Concept, or cancel it.`,
     });
     expect(generation(id)).toMatchObject({ state: "review", note: null });
-    db.prepare("UPDATE generations SET model_calls = ? WHERE id = ?").run(MAX_MODEL_CALLS - CALLS_LEFT_FOR_A_REDRAFT, id);
+    db.prepare("UPDATE generations SET model_calls = ? WHERE id = ?").run(MAX_ASKS - ASKS_LEFT_FOR_A_REDRAFT, id);
     expect(pipe.redraft(ada, id, "Again.")).toEqual({ ok: true });
   });
 
-  test("a redraft that runs out of calls (calls made again while GenAI Studio is down) goes back to review with the Concept the Creator sent back", async () => {
+  test("a redraft that runs out of asks (restarts repeated them, say) goes back to review with the Concept the Creator sent back", async () => {
     const ada = account("ada");
-    // Down, not busy: a quick `unavailable` may have reached the model, so it stays counted.
-    const down = { failure: "unavailable" } as const;
-    // The first answer after 4 waits (5 calls), the second after 2 (3 calls): then none are left.
-    const model = new GatedModel([down, down, down, down, "no Concept here", down, down, "no Concept here"], () => CONCEPT_ANSWER);
+    const model = new GatedModel(["no Concept here"], () => CONCEPT_ANSWER);
+    model.held = true;
     const pipe = pipeline(model);
     const id = inReview(ada, "g1");
-    db.prepare("UPDATE generations SET model_calls = ? WHERE id = ?").run(MAX_MODEL_CALLS - CALLS_LEFT_FOR_A_REDRAFT, id);
     pipe.redraft(ada, id, "Again.");
-    // A wait after each down answer: the 1st to 4th calls, and the 6th and 7th.
-    for (const calls of [1, 2, 3, 4, 6, 7]) {
-      await until(() => model.calls.length === calls && generation(id).waiting !== null, `the wait after call ${calls}`);
-      clock.advance((generation(id).waiting?.until ?? 0) * 1000 - clock.now());
-    }
-    await until(() => stateOf(id) !== "concept");
-    expect(generation(id).modelCalls).toBe(MAX_MODEL_CALLS);
-    expect(generation(id)).toMatchObject({ state: "review", concept: CONCEPT, note: null, reason: redraftReason("callsUsed") });
-  });
-
-  test("a redraft that GenAI Studio turns away as busy once too often goes back to review with the Concept the Creator sent back", async () => {
-    const ada = account("ada");
-    const model = new GatedModel([{ failure: "rateLimited" }], () => CONCEPT_ANSWER);
-    const pipe = pipeline(model);
-    const id = inReview(ada, "g1");
-    db.prepare("UPDATE generations SET model_calls = 1, busy_retries = ? WHERE id = ?").run(MAX_BUSY_RETRIES, id);
-    pipe.redraft(ada, id, "Again.");
+    await until(() => model.waiting === 1, "the first call, held");
+    // As if restarts had repeated its asks: none is left after the one under way.
+    db.prepare("UPDATE generations SET model_calls = ? WHERE id = ?").run(MAX_ASKS, id);
+    model.release();
     await until(() => stateOf(id) !== "concept");
     expect(model.calls).toHaveLength(1);
-    expect(generation(id)).toMatchObject({ state: "review", concept: CONCEPT, note: null, reason: redraftReason("busy"), busyRetries: MAX_BUSY_RETRIES, modelCalls: 2 });
+    expect(generation(id)).toMatchObject({ state: "review", concept: CONCEPT, note: null, reason: redraftReason("asksUsed"), asks: MAX_ASKS });
+  });
+
+  test("a redraft GenAI Studio is too busy for goes back to review with the Concept the Creator sent back, having used one ask", async () => {
+    const ada = account("ada");
+    const model = new GatedModel([], () => ({ failure: "rateLimited" }));
+    const pipe = pipeline(model);
+    const id = inReview(ada, "g1");
+    pipe.redraft(ada, id, "Again.");
+    await waitOut(model, id, [1, 2, 3, 4]);
+    await until(() => stateOf(id) !== "concept");
+    expect(model.calls).toHaveLength(UNAVAILABLE_WAITS_MS.length + 1);
+    expect(generation(id)).toMatchObject({ state: "review", concept: CONCEPT, note: null, reason: redraftReason("unavailable"), asks: 1 });
   });
 
   test("a redraft cancelled before it is drafted keeps no note", async () => {
@@ -584,7 +580,7 @@ describe("the site's own check failing", () => {
     expect(stepsOf(db, id).map((step) => step.outcome)).toEqual(["answered", ...Array(CHECK_RETRIES).fill("checkFailed"), "passed"]);
   });
 
-  test(`failing ${CHECK_RETRIES + 1} times fails the Generation, saying it can't be tried again and doesn't count`, async () => {
+  test(`failing ${CHECK_RETRIES + 1} times fails the Generation, saying it can't be tried again`, async () => {
     const ada = account("ada");
     playtest.results.push(...Array(CHECK_RETRIES + 1).fill(CHECK_FAILED));
     const pipe = pipeline(new GatedModel([], () => CODE_ANSWER));
@@ -595,7 +591,7 @@ describe("the site's own check failing", () => {
       clock.advance(CHECK_RETRY_WAIT_MS);
     }
     await until(() => stateOf(id) === "failed");
-    expect(generation(id)).toMatchObject({ reason: REASONS.checkFailed, counted: false, gameId: null });
+    expect(generation(id)).toMatchObject({ reason: REASONS.checkFailed, gameId: null });
     expect(REASONS.checkFailed).toContain("can't be tried again");
     // The Playtest's own "try again" message is never shown beside it.
     expect(stepsOf(db, id).filter((step) => step.kind === "playtest").map((step) => [step.outcome, step.problems])).toEqual(Array(CHECK_RETRIES + 1).fill(["checkFailed", null]));
@@ -639,14 +635,14 @@ describe("a failed Generation leaves no Game", () => {
     expect(countGames(db, ada)).toBe(0);
   });
 
-  test("the Generation's model calls, all used", async () => {
+  test("the Generation's asks, all used", async () => {
     const ada = account("ada");
     const pipe = pipeline(new GatedModel([], () => "no code here"));
     const id = inReview(ada, "g1");
-    db.prepare("UPDATE generations SET model_calls = ? WHERE id = ?").run(MAX_MODEL_CALLS - 2, id);
+    db.prepare("UPDATE generations SET model_calls = ? WHERE id = ?").run(MAX_ASKS - 2, id);
     pipe.approve(ada, id);
     await until(() => stateOf(id) === "failed");
-    expect(generation(id)).toMatchObject({ modelCalls: MAX_MODEL_CALLS, reason: "The Generation used all the model calls it may make, before the Game passed its check." });
+    expect(generation(id)).toMatchObject({ asks: MAX_ASKS, reason: "The Generation used all the asks of the AI it may make, before the Game passed its check." });
   });
 });
 
@@ -665,8 +661,9 @@ describe("GenAI Studio busy, down, or refusing the key", () => {
       clock.advance(1);
     }
     await until(() => stateOf(id) === "failed");
-    // Every busy answer came at once, so each was given back: none of the 16 calls is used.
-    expect(generation(id)).toMatchObject({ reason: REASONS.unavailable, waiting: null, modelCalls: 0, busyRetries: UNAVAILABLE_WAITS_MS.length + 1, counted: false });
+    // Five calls, one ask: the calls made again were part of it.
+    expect(model.calls).toHaveLength(UNAVAILABLE_WAITS_MS.length + 1);
+    expect(generation(id)).toMatchObject({ reason: REASONS.unavailable, waiting: null, asks: 1 });
   });
 
   test("down, then back: the notice goes as the call is made again, and the Generation carries on", async () => {
@@ -689,25 +686,9 @@ describe("GenAI Studio busy, down, or refusing the key", () => {
     const pipe = pipeline(model);
     const id = started(pipe.start(ada, "taps"));
     await until(() => stateOf(id) === "failed");
-    expect(generation(id)).toMatchObject({ reason: REASONS.unavailable, modelCalls: 1, waiting: null, counted: false });
+    expect(generation(id)).toMatchObject({ reason: REASONS.unavailable, asks: 1, waiting: null });
     expect(stepsOf(db, id).map((step) => step.outcome)).toEqual(["timedOut"]);
     expect(model.calls[0]?.timeoutMs).toBe(COMPLETION_TIMEOUT_MS);
-  });
-
-  test("a call still unanswered when its time runs out on the site's clock is given up, and not made again", async () => {
-    const ada = account("ada");
-    const model = new GatedModel([], () => CONCEPT_ANSWER);
-    model.held = true;
-    const pipe = pipeline(model);
-    const id = started(pipe.start(ada, "taps"));
-    await until(() => model.waiting === 1);
-    clock.advance(COMPLETION_TIMEOUT_MS - 1);
-    await new Promise((go) => setTimeout(go, 5));
-    expect(stateOf(id)).toBe("concept");
-    clock.advance(1);
-    await until(() => stateOf(id) === "failed");
-    expect(generation(id)).toMatchObject({ reason: REASONS.unavailable, modelCalls: 1 });
-    expect(stepsOf(db, id).map((step) => step.outcome)).toEqual(["timedOut"]);
   });
 
   /** A model whose every call fails as unavailable after `ms` on the test's clock, keeping each call's time limit. */
@@ -726,10 +707,11 @@ describe("GenAI Studio busy, down, or refusing the key", () => {
     const pipe = pipeline(failingAfter(QUICK_FAILURE_MS + 1, limits));
     const id = started(pipe.start(ada, "taps"));
     await until(() => stateOf(id) === "failed");
-    expect(generation(id)).toMatchObject({ reason: REASONS.unavailable, modelCalls: 1, waiting: null, counted: false });
+    expect(limits).toHaveLength(1);
+    expect(generation(id)).toMatchObject({ reason: REASONS.unavailable, asks: 1, waiting: null });
   });
 
-  test(`one ask, waits included, ends by ${ASK_LIMIT_MS / 60_000} minutes: each call gets only the time left`, async () => {
+  test("an ask has no time cap of its own: every call in it gets the whole time one call may take", async () => {
     const ada = account("ada");
     const limits: number[] = [];
     // Each call fails quickly, after 50 seconds, so each is made again after its wait.
@@ -740,69 +722,38 @@ describe("GenAI Studio busy, down, or refusing the key", () => {
       clock.advance(ms);
     }
     await until(() => stateOf(id) === "failed");
-    // Calls of 50 s and waits of 30, 60, 120 and 240 s: the 4th call starts 360 s in and the 5th 650 s in.
-    expect(limits).toEqual([COMPLETION_TIMEOUT_MS, COMPLETION_TIMEOUT_MS, COMPLETION_TIMEOUT_MS, ASK_LIMIT_MS - 360_000, ASK_LIMIT_MS - 650_000]);
-    expect(generation(id)).toMatchObject({ reason: REASONS.unavailable, modelCalls: UNAVAILABLE_WAITS_MS.length + 1, waiting: null });
+    expect(limits).toEqual(Array(UNAVAILABLE_WAITS_MS.length + 1).fill(COMPLETION_TIMEOUT_MS));
+    expect(generation(id)).toMatchObject({ reason: REASONS.unavailable, asks: 1, waiting: null });
   });
 
-  test("busy answers that came at once are given back: a Generation that meets many still has all its calls for real work, and ends ready", async () => {
+  test("calls made again while GenAI Studio is busy or down use no asks: a Generation with two asks left that meets 8 of them still ends ready", async () => {
     const ada = account("ada");
     const busy = { failure: "rateLimited" } as const;
+    const down = { failure: "unavailable" } as const;
     const id = inReview(ada, "g1");
-    // Two calls left: exactly the two Builds' files. Counted, the 8 busy answers would use them up.
-    db.prepare("UPDATE generations SET model_calls = ? WHERE id = ?").run(MAX_MODEL_CALLS - 2, id);
+    // Two asks left: exactly the two Builds' files.
+    db.prepare("UPDATE generations SET model_calls = ? WHERE id = ?").run(MAX_ASKS - 2, id);
     playtest.results.push(PLAY_PROBLEM);
-    const model = new GatedModel([busy, busy, busy, busy, CODE_ANSWER, busy, busy, busy, busy, CODE_ANSWER]);
+    const model = new GatedModel([busy, busy, busy, busy, CODE_ANSWER, down, down, down, down, CODE_ANSWER]);
     const pipe = pipeline(model);
     pipe.approve(ada, id);
     await waitOut(model, id, [1, 2, 3, 4, 6, 7, 8, 9]);
     await until(() => stateOf(id) === "ready" || stateOf(id) === "failed");
-    expect(generation(id)).toMatchObject({ state: "ready", builds: 2, modelCalls: MAX_MODEL_CALLS, busyRetries: 8, waiting: null });
-    expect(stepsOf(db, id).filter((step) => step.outcome === "rateLimited")).toHaveLength(8);
+    expect(generation(id)).toMatchObject({ state: "ready", builds: 2, asks: MAX_ASKS, waiting: null });
+    expect(stepsOf(db, id).filter((step) => step.kind !== "playtest").map((step) => step.outcome)).toEqual([...Array(4).fill("rateLimited"), "answered", ...Array(4).fill("unavailable"), "answered"]);
   });
 
-  test(`the busy answer after ${MAX_BUSY_RETRIES} given back fails the Generation, saying GenAI Studio was busy; it doesn't count against the day`, async () => {
-    const ada = account("ada");
-    const busy = { failure: "rateLimited" } as const;
-    const four = [busy, busy, busy, busy];
-    // 4 busy answers before the Concept, 4 before each of two Builds that fail in play: 12. Then one more.
-    playtest.results.push(PLAY_PROBLEM, PLAY_PROBLEM);
-    const model = new GatedModel([...four, CONCEPT_ANSWER, ...four, CODE_ANSWER, ...four, CODE_ANSWER, busy], ANSWER);
-    const pipe = pipeline(model);
-    const id = started(pipe.start(ada, "taps"));
-    await waitOut(model, id, [1, 2, 3, 4]);
-    await until(() => stateOf(id) === "review");
-    pipe.approve(ada, id);
-    await waitOut(model, id, [6, 7, 8, 9, 11, 12, 13, 14]);
-    await until(() => stateOf(id) === "failed");
-    expect(model.calls).toHaveLength(16);
-    // The 12 given back aren't counted; the one past the cap is, with the Concept's and the two files.
-    expect(generation(id)).toMatchObject({ reason: REASONS.busy, counted: false, busyRetries: MAX_BUSY_RETRIES, modelCalls: 4, waiting: null });
-    expect(REASONS.busy).toContain("doesn't count against your day's limit");
-    expect(countGames(db, ada)).toBe(0);
-  });
-
-  test("a quick down answer (a 502, say) may have reached the model, so it stays counted", async () => {
-    const ada = account("ada");
-    const model = new GatedModel([{ failure: "unavailable" }, CONCEPT_ANSWER]);
-    const pipe = pipeline(model);
-    const id = started(pipe.start(ada, "taps"));
-    await waitOut(model, id, [1]);
-    await until(() => stateOf(id) === "review");
-    expect(generation(id)).toMatchObject({ modelCalls: 2, busyRetries: 0 });
-  });
-
-  test(`a busy answer that came only after more than ${QUICK_FAILURE_MS / 1000} seconds isn't given back, and isn't made again`, async () => {
+  test(`a busy answer that came only after more than ${QUICK_FAILURE_MS / 1000} seconds isn't made again`, async () => {
     const ada = account("ada");
     const limits: number[] = [];
     const pipe = pipeline(failingAfter(QUICK_FAILURE_MS + 1, limits, "rateLimited"));
     const id = started(pipe.start(ada, "taps"));
     await until(() => stateOf(id) === "failed");
     expect(limits).toHaveLength(1);
-    expect(generation(id)).toMatchObject({ reason: REASONS.unavailable, modelCalls: 1, busyRetries: 0, counted: false });
+    expect(generation(id)).toMatchObject({ reason: REASONS.unavailable, asks: 1 });
   });
 
-  test("a restart between counting a call and its answer leaves it counted: never fewer calls than were really made, never more than the cap", async () => {
+  test("a restart in the middle of an ask repeats the ask, counted again: never fewer asks than were really begun, never more than the budget", async () => {
     const ada = account("ada");
     const busy = { failure: "rateLimited" } as const;
     const first = new GatedModel([busy, busy], () => CONCEPT_ANSWER);
@@ -813,20 +764,39 @@ describe("GenAI Studio busy, down, or refusing the key", () => {
     first.held = true;
     clock.advance(UNAVAILABLE_WAITS_MS[1]);
     await until(() => first.waiting === 1, "the third call, held");
-    // Two busy answers given back; the third call counted before it was made.
-    expect(generation(id)).toMatchObject({ modelCalls: 1, busyRetries: 2 });
+    // Three calls so far, all of one ask.
+    expect(generation(id).asks).toBe(1);
     before.stop();
     await before.settled();
-    expect(generation(id)).toMatchObject({ state: "concept", modelCalls: 1, busyRetries: 2 });
+    expect(generation(id)).toMatchObject({ state: "concept", asks: 1 });
 
     const after = new GatedModel([busy, CONCEPT_ANSWER]);
     pipeline(after);
     await waitOut(after, id, [1]);
     await until(() => stateOf(id) === "review");
     expect(stepsOf(db, id).map((step) => step.outcome)).toEqual(["rateLimited", "rateLimited", "interrupted", "rateLimited", "valid"]);
-    // The call cut short and the one that answered: each counted, and no busy answer.
-    expect(generation(id)).toMatchObject({ modelCalls: 2, busyRetries: 3 });
-    expect(generation(id).modelCalls).toBeLessThanOrEqual(MAX_MODEL_CALLS);
+    // The ask cut short, and the one made after the restart.
+    expect(generation(id).asks).toBe(2);
+  });
+
+  test("a restart can't spend past the budget: a Generation cut short in its last ask is not asked again", async () => {
+    const ada = account("ada");
+    const id = inReview(ada, "g1");
+    db.prepare("UPDATE generations SET model_calls = ? WHERE id = ?").run(MAX_ASKS - 1, id);
+    const first = new GatedModel([], () => CODE_ANSWER);
+    first.held = true;
+    const before = pipeline(first);
+    before.approve(ada, id);
+    await until(() => first.waiting === 1, "the last ask, held");
+    before.stop();
+    await before.settled();
+    expect(generation(id)).toMatchObject({ state: "build", asks: MAX_ASKS });
+
+    const after = new GatedModel([], () => CODE_ANSWER);
+    pipeline(after);
+    await until(() => stateOf(id) === "failed");
+    expect(after.calls).toHaveLength(0);
+    expect(generation(id)).toMatchObject({ asks: 16, reason: "The Generation used all the asks of the AI it may make, before the Game passed its check." });
   });
 
   test("a rejected key fails it at once, saying to check the key", async () => {
@@ -835,7 +805,7 @@ describe("GenAI Studio busy, down, or refusing the key", () => {
     const pipe = pipeline(model);
     const id = started(pipe.start(ada, "taps"));
     await until(() => stateOf(id) === "failed");
-    expect(generation(id)).toMatchObject({ reason: REASONS.keyRejected, counted: true });
+    expect(generation(id)).toMatchObject({ reason: REASONS.keyRejected });
     expect(model.calls).toHaveLength(1);
   });
 
@@ -846,7 +816,7 @@ describe("GenAI Studio busy, down, or refusing the key", () => {
     db.prepare("DELETE FROM genai_keys WHERE account_id = ?").run(ada);
     pipe.approve(ada, id);
     await until(() => stateOf(id) === "failed");
-    expect(generation(id)).toMatchObject({ reason: REASONS.noKey, modelCalls: 0 });
+    expect(generation(id)).toMatchObject({ reason: REASONS.noKey, asks: 0 });
     expect(JSON.stringify([logged, generation(id), stepsOf(db, id)])).not.toContain("sk-test");
   });
 });
@@ -901,52 +871,6 @@ describe("the queue", () => {
     expect(pipe.start(ada, "one more")).toMatchObject({ ok: false, status: 429 });
     clock.advance(24 * 60 * 60 * 1000 + 1000);
     expect(pipe.start(ada, "one more").ok).toBe(true);
-  });
-
-  test("one that failed for nothing its Creator did (GenAI Studio busy or down, the site's check or code failing) doesn't count against the day's limit", async () => {
-    const ada = account("ada");
-    const at = Math.floor(clock.now() / 1000);
-    for (let n = 0; n < GENERATIONS_PER_DAY; n += 1) {
-      createGeneration(db, { id: `g${n}`, accountId: ada, kind: "generation", idea: "taps", state: "concept", at });
-      moveGeneration(db, `g${n}`, ["concept"], "failed", { reason: REASONS.unavailable, counted: false }, at);
-    }
-    const game = uploaded(ada, "game");
-    for (let n = 0; n < REVISIONS_PER_DAY; n += 1) {
-      createGeneration(db, { id: `r${n}`, accountId: ada, kind: "revision", revises: game, idea: "longer", state: "build", builds: 1, at });
-      moveGeneration(db, `r${n}`, ["build"], "failed", { reason: REASONS.site, counted: false }, at);
-    }
-    const pipe = pipeline(new GatedModel([], ANSWER));
-    expect(pipe.revise(ada, game.gameId, game.versionId, "Longer.").ok).toBe(true);
-    await pipe.settled();
-    expect(pipe.start(ada, "taps").ok).toBe(true);
-  });
-
-  test("which failures count: a rejected key does; GenAI Studio down, the site's check failing, or the site's own error don't", async () => {
-    const [ada, bo, cy] = ["ada", "bo", "cy"].map(account) as [string, string, string];
-    const rejected = pipeline(new GatedModel([{ failure: "keyRejected" }]));
-    const a = started(rejected.start(ada, "taps"));
-    await until(() => stateOf(a) === "failed");
-    expect(generation(a).counted).toBe(true);
-
-    playtest.results.push(...Array(CHECK_RETRIES + 1).fill(CHECK_FAILED));
-    const checking = pipeline(new GatedModel([], () => CODE_ANSWER));
-    const b = inReview(bo, "b");
-    checking.approve(bo, b);
-    for (let n = 1; n <= CHECK_RETRIES; n += 1) {
-      await until(() => playtest.runs.length === n);
-      clock.advance(CHECK_RETRY_WAIT_MS);
-    }
-    await until(() => stateOf(b) === "failed");
-    expect(generation(b)).toMatchObject({ reason: REASONS.checkFailed, counted: false });
-
-    const broken = pipeline(
-      new GatedModel([], () => {
-        throw new Error("a bug of the site's");
-      }),
-    );
-    const c = started(broken.start(cy, "taps"));
-    await until(() => stateOf(c) === "failed");
-    expect(generation(c)).toMatchObject({ reason: REASONS.site, counted: false });
   });
 
   test("no key saved, an empty idea, or the most Games already: refused before anything is made", () => {
@@ -1020,13 +944,6 @@ describe("cancelling", () => {
     expect(db.prepare("SELECT count(*) AS n FROM games").get()?.["n"]).toBe(0);
   });
 
-  test(`a Concept left waiting ${REVIEW_EXPIRES_MS / 86_400_000} days is cancelled`, async () => {
-    const ada = account("ada");
-    const id = inReview(ada, "old");
-    pipeline(new GatedModel());
-    clock.advance(REVIEW_EXPIRES_MS + 60 * 60 * 1000);
-    expect(generation(id)).toMatchObject({ state: "cancelled", reason: REASONS.expired });
-  });
 });
 
 describe("a restart carries each Generation on from the start of its stage", () => {
@@ -1044,7 +961,7 @@ describe("a restart carries each Generation on from the start of its stage", () 
     pipeline(new GatedModel([CONCEPT_ANSWER]));
     await until(() => stateOf(id) === "review");
     expect(stepsOf(db, id).map((step) => step.outcome)).toEqual(["interrupted", "valid"]);
-    expect(generation(id).modelCalls).toBe(2);
+    expect(generation(id).asks).toBe(2);
   });
 
   test("in review: it just waits", async () => {
@@ -1117,7 +1034,7 @@ describe("a restart carries each Generation on from the start of its stage", () 
     const next = new GatedModel([CODE_ANSWER]);
     pipeline(next);
     await until(() => stateOf(id) === "failed");
-    expect(generation(id)).toMatchObject({ reason: REASONS.tooManyGames, modelCalls: 0 });
+    expect(generation(id)).toMatchObject({ reason: REASONS.tooManyGames, asks: 0 });
     expect(next.calls).toHaveLength(0);
   });
 
@@ -1126,6 +1043,84 @@ describe("a restart carries each Generation on from the start of its stage", () 
     createGeneration(db, { id: "broken", accountId: ada, kind: "generation", idea: "x", state: "concept", at: 1 });
     db.prepare("UPDATE generations SET state = 'build', concept = '{\"not\": \"a Concept\"}', builds = 1 WHERE id = 'broken'").run();
     expect(() => pipeline(new GatedModel())).not.toThrow();
-    expect(generation("broken")).toMatchObject({ state: "failed", reason: restartReason("its Concept can't be read"), counted: false });
+    expect(generation("broken")).toMatchObject({ state: "failed", reason: restartReason("its Concept can't be read") });
+  });
+});
+
+describe("one budget: 16 asks, and every start counts", () => {
+  const TYPE_PROBLEM: RunResult = { ok: false, problems: [{ stage: "types", message: "Type 'string' is not assignable to type 'number'." }] };
+  const DONE = ["review", "ready", "failed", "cancelled"];
+
+  /** Moves the clock past every wait for GenAI Studio, until the Generation leaves the pipeline's hands. */
+  async function throughWaits(id: string): Promise<void> {
+    for (let i = 0; i < 20_000 && !DONE.includes(stateOf(id)); i += 1) {
+      const until = generation(id).waiting?.until;
+      if (until !== undefined) clock.advance(Math.max(0, until * 1000 - clock.now()));
+      await new Promise((go) => setTimeout(go, 0));
+    }
+    if (!DONE.includes(stateOf(id))) throw new Error(`the Generation is still in ${stateOf(id)}`);
+  }
+
+  test("a Generation never makes more than 16 asks: one for its Concept and 15 in its Builds, each tried again 4 times while GenAI Studio is busy, and the 17th is never made", async () => {
+    const ada = account("ada");
+    // GenAI Studio turns away 4 calls of every 5 as busy, at once: each ask gets its answer on its 5th call.
+    let calls = 0;
+    const model = new GatedModel([], (messages) => ((calls += 1) % 5 === 0 ? ANSWER(messages) : { failure: "rateLimited" }));
+    // Each Build: its file and 4 type fixes, the last of which fails in play. 5 asks a Build.
+    for (let build = 0; build < 4; build += 1) playtest.results.push(TYPE_PROBLEM, TYPE_PROBLEM, TYPE_PROBLEM, TYPE_PROBLEM, PLAY_PROBLEM);
+    const pipe = pipeline(model);
+    const id = started(pipe.start(ada, "taps"));
+    await throughWaits(id);
+    expect(stateOf(id)).toBe("review");
+    pipe.approve(ada, id);
+    await throughWaits(id);
+    expect(generation(id)).toMatchObject({ state: "failed", reason: "The Generation used all the asks of the AI it may make, before the Game passed its check.", waiting: null });
+    expect(generation(id).asks).toBe(16);
+    // 16 asks of 5 calls each: the busy answers neither used up asks nor bought more.
+    expect(model.calls).toHaveLength(80);
+    expect(stepsOf(db, id).filter((step) => step.kind !== "playtest")).toHaveLength(80);
+    expect(countGames(db, ada)).toBe(0);
+  });
+
+  test("a Creator whose key GenAI Studio throttles starts 8 Generations in a day and no more: each one that fails as unavailable counts", async () => {
+    const ada = account("ada");
+    const model = new GatedModel([], () => ({ failure: "rateLimited" }));
+    const pipe = pipeline(model);
+    for (let n = 0; n < 8; n += 1) {
+      const id = started(pipe.start(ada, `idea ${n}`));
+      await throughWaits(id);
+      expect(generation(id)).toMatchObject({ state: "failed", reason: REASONS.unavailable });
+      expect(generation(id).asks).toBe(1);
+    }
+    const before = model.calls.length;
+    expect(pipe.start(ada, "one more")).toEqual({ ok: false, status: 429, error: "You can start 8 Generations a day. Try again tomorrow." });
+    await pipe.settled();
+    expect(model.calls).toHaveLength(before);
+    expect(REASONS.unavailable).not.toContain("doesn't count");
+  });
+
+  test("the site's own error counts toward the day too", async () => {
+    const ada = account("ada");
+    const broken = pipeline(
+      new GatedModel([], () => {
+        throw new Error("a bug of the site's");
+      }),
+    );
+    for (let n = 0; n < 8; n += 1) {
+      const id = started(broken.start(ada, `idea ${n}`));
+      await until(() => stateOf(id) === "failed");
+      expect(generation(id).reason).toBe(REASONS.site);
+    }
+    expect(broken.start(ada, "one more")).toMatchObject({ ok: false, status: 429 });
+  });
+
+  test("a Concept waits for its Creator as long as it takes: after 60 days it is still in review, and can be approved", async () => {
+    const ada = account("ada");
+    const id = inReview(ada, "old");
+    const pipe = pipeline(new GatedModel([], () => CODE_ANSWER));
+    for (let day = 0; day < 60; day += 1) clock.advance(24 * 60 * 60 * 1000);
+    expect(generation(id)).toMatchObject({ state: "review", reason: null });
+    expect(pipe.approve(ada, id)).toEqual({ ok: true });
+    await until(() => stateOf(id) === "ready");
   });
 });

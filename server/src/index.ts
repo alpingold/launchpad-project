@@ -7,7 +7,9 @@ import type { PlaytestRunner } from "@boilergames/playtest/client";
 import type { KeySecret } from "./generations/key-secret.js";
 import type { Model } from "./generations/model.js";
 import { IN_MEMORY, openDatabase, type Database } from "./db/database.js";
+import { addressBlock } from "./limits.js";
 import { RecordedMail, type Mail } from "./mail.js";
+import { answerOpenRooms } from "./open-rooms.js";
 import type { Clock } from "./rooms.js";
 import { createSite, type SiteOptions } from "./site.js";
 import { attachRooms } from "./transport.js";
@@ -62,10 +64,16 @@ export function createServer(options: ServerOptions): RunningServer {
   const ownDatabase = options.database === undefined;
   const database = options.database ?? openDatabase({ file: IN_MEMORY, log: () => undefined });
   const clock = options.clock ?? realClock;
-  const addressOf = options.addressOf ?? ((request: IncomingMessage) => request.socket.remoteAddress ?? "unknown");
+  // Who a request counts as, for every per-address limit (sockets, sign-in emails, uploads...): an
+  // IPv6 address is counted by its /64 block, an IPv4 address as itself (limits.ts).
+  const rawAddressOf = options.addressOf ?? ((request: IncomingMessage) => request.socket.remoteAddress ?? "unknown");
+  const addressOf = (request: IncomingMessage) => addressBlock(rawAddressOf(request));
   const site = createSite({ ...options, database, clock, addressOf, mail: options.mail ?? new RecordedMail(), playtest: options.playtest ?? null, model: options.model ?? null, keySecret: options.keySecret ?? null });
-  const http = createHttpServer(site.app);
-  const { stop } = attachRooms(http, {
+  // The release installer's question comes first and never reaches the site's routes (open-rooms.ts).
+  const http = createHttpServer((request, response) => {
+    if (!answerOpenRooms(request, response, () => rooms.openRooms())) site.app(request, response);
+  });
+  const { rooms, stop } = attachRooms(http, {
     clock,
     addressOf,
     siteOrigin: options.siteOrigin,
@@ -101,5 +109,6 @@ export function forwardedAddress(request: IncomingMessage): string {
 export { createFrameServer, frameContentSecurityPolicy, inlineScriptHash, type FrameServerOptions } from "./frame-origin.js";
 export { IN_MEMORY, openDatabase, transaction, type Database } from "./db/database.js";
 export { RecordedMail, type Mail, type Message } from "./mail.js";
+export { OPEN_ROOMS_PATH } from "./open-rooms.js";
 export { DEFAULT_MAX_ROOMS, Rooms, type Clock } from "./rooms.js";
 export { MAX_SOCKETS_PER_ADDRESS, WEBSOCKET_PATH } from "./transport.js";

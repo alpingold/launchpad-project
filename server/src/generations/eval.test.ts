@@ -43,7 +43,7 @@ function tickingClock(): Clock {
 }
 
 describe("the report", () => {
-  test("per idea: passed or why not, Builds, type fixes in every Build, model calls, and every problem from every step; and the totals", async () => {
+  test("per idea: passed or why not, Builds, type fixes in every Build, asks, and every problem from every step; and the totals", async () => {
     const model = new ScriptedModel([
       // Idea 1: a Concept, then a file that passes.
       CONCEPT,
@@ -61,11 +61,11 @@ describe("the report", () => {
     ]);
     const report = await runEval({ model, playtest: playtestOf([PASSED, TYPE_ERROR, PLAY_PROBLEM, TYPE_ERROR, PASSED]), key: KEY, ideas: ["one", "two", "three"] });
 
-    expect(report.ideas.map(({ idea, passed, builds, typeFixes, modelCalls, waits }) => ({ idea, passed, builds, typeFixes, modelCalls, waits }))).toEqual([
-      { idea: "one", passed: true, builds: 1, typeFixes: 0, modelCalls: 2, waits: 0 },
-      { idea: "two", passed: false, builds: 0, typeFixes: 0, modelCalls: 3, waits: 0 },
+    expect(report.ideas.map(({ idea, passed, builds, typeFixes, asks, waits }) => ({ idea, passed, builds, typeFixes, asks, waits }))).toEqual([
+      { idea: "one", passed: true, builds: 1, typeFixes: 0, asks: 2, waits: 0 },
+      { idea: "two", passed: false, builds: 0, typeFixes: 0, asks: 3, waits: 0 },
       // Two type fixes, one in each Build: not only the last Build's.
-      { idea: "three", passed: true, builds: 2, typeFixes: 2, modelCalls: 5, waits: 0 },
+      { idea: "three", passed: true, builds: 2, typeFixes: 2, asks: 5, waits: 0 },
     ]);
     expect(report.ideas[1]?.reason).toMatch(/^The AI couldn't write a usable Concept in 3 tries/);
     expect(report.ideas[1]?.steps.map((step) => step.problems)).toEqual([[{ stage: "concept", message: NO_JSON }], [{ stage: "concept", message: NO_JSON }], [{ stage: "concept", message: NO_JSON }]]);
@@ -81,11 +81,11 @@ describe("the report", () => {
       ["playtest", "passed", 0],
     ]);
     // 3 Concept problems, and the third idea's 3 check problems.
-    expect(report.totals).toEqual({ passed: 2, failed: 1, builds: 3, typeFixes: 2, modelCalls: 10, busyRetries: 0, waits: 0, seconds: expect.any(Number), problems: 6 });
+    expect(report.totals).toEqual({ passed: 2, failed: 1, builds: 3, typeFixes: 2, asks: 10, waits: 0, seconds: expect.any(Number), problems: 6 });
     expect(report.notRun).toEqual({ count: 0, why: null });
 
     const text = reportText(report);
-    expect(text).toMatch(/^Passed 2 of 3\. Builds 3, type fixes 2, model calls 10, busy answers given back 0, waits 0/);
+    expect(text).toMatch(/^Passed 2 of 3\. Builds 3, type fixes 2, asks 10, waits 0/);
     expect(text).toContain("3. PASSED: three");
     expect(text).toContain("     - types, line 4: Cannot find name 'tap'.");
     // The key is the model's to use, never the report's.
@@ -99,32 +99,28 @@ describe("the report", () => {
     expect(report.totals.seconds).toBeGreaterThanOrEqual(report.ideas.reduce((total, idea) => total + idea.seconds, 0));
   });
 
-  test("busy GenAI Studio: each wait is counted, and each busy answer given back is shown apart from the model calls; a rejected key stops the run, saying how many ideas weren't run", async () => {
+  test("busy GenAI Studio: each wait is counted, and a call made again uses no ask; a rejected key stops the run, saying how many ideas weren't run", async () => {
     const model = new ScriptedModel([{ failure: "rateLimited" }, CONCEPT, CODE, { failure: "keyRejected" }]);
     const report = await runEval({ model, playtest: playtestOf([]), key: KEY, ideas: ["one", "two", "three", "four"], clock: tickingClock() });
-    expect(report.ideas.map((idea) => [idea.passed, idea.waits, idea.busyRetries, idea.modelCalls])).toEqual([
-      [true, 1, 1, 2],
-      [false, 0, 0, 1],
+    expect(report.ideas.map((idea) => [idea.passed, idea.waits, idea.asks])).toEqual([
+      [true, 1, 2],
+      [false, 0, 1],
     ]);
-    expect(report.totals).toMatchObject({ modelCalls: 3, busyRetries: 1, waits: 1 });
-    expect(reportText(report)).toContain("model calls 2, busy answers given back 1, waits 1");
+    expect(report.totals).toMatchObject({ asks: 3, waits: 1 });
+    expect(reportText(report)).toContain("asks 2, waits 1");
     expect(report.notRun).toEqual({ count: 2, why: REASONS.keyRejected });
     expect(reportText(report)).toContain(`Stopped early, 2 ideas not run: ${REASONS.keyRejected}`);
   });
 
-  test("GenAI Studio busy too many times stops the run too, rather than spend calls on the ideas left", async () => {
-    const busy = { failure: "rateLimited" } as const;
-    const four = [busy, busy, busy, busy];
-    // 4 busy answers before the Concept, 4 before each of two Builds that fail in play, then the 13th.
-    const model = new ScriptedModel([...four, CONCEPT, ...four, CODE, ...four, CODE, busy]);
-    const report = await runEval({ model, playtest: playtestOf([PLAY_PROBLEM, PLAY_PROBLEM]), key: KEY, ideas: ["one", "two"], clock: tickingClock() });
-    expect(report.ideas.map((idea) => [idea.passed, idea.reason, idea.busyRetries])).toEqual([[false, REASONS.busy, 12]]);
-    expect(report.notRun).toEqual({ count: 1, why: REASONS.busy });
+  test("GenAI Studio busy for a whole ask stops the run too, rather than spend asks on the ideas left", async () => {
+    const report = await runEval({ model: new ScriptedModel([], { respond: () => ({ failure: "rateLimited" }) }), playtest: playtestOf([]), key: KEY, ideas: ["one", "two"], clock: tickingClock() });
+    expect(report.ideas.map((idea) => [idea.passed, idea.reason, idea.asks, idea.waits])).toEqual([[false, REASONS.unavailable, 1, 5]]);
+    expect(report.notRun).toEqual({ count: 1, why: REASONS.unavailable });
   });
 
   test("the whole set passes on the development fake through the real Playtest; and its 12 ideas are different, of one or two sentences", async () => {
     const report = await runEval({ model: devFakeModel(), playtest: childProcessRunner(), key: KEY });
-    expect(report.totals).toMatchObject({ passed: 12, failed: 0, builds: 12, modelCalls: 24 });
+    expect(report.totals).toMatchObject({ passed: 12, failed: 0, builds: 12, asks: 24 });
     expect(new Set(EVAL_IDEAS).size).toBe(12);
     for (const idea of EVAL_IDEAS) expect(idea.split(/[.!?](\s|$)/).filter((part) => part.trim().length > 1).length).toBeLessThanOrEqual(2);
   }, 120_000);

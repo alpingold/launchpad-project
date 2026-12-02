@@ -193,9 +193,9 @@ describe("each cap ends the Build with a reason", () => {
     expect(model.calls).toHaveLength(1 + MAX_TYPE_FIXES_PER_BUILD);
   });
 
-  test("the Generation's model calls", async () => {
+  test("the Generation's asks", async () => {
     const { model, run } = build(Array(10).fill(TYPE_ERROR), 3);
-    expect(await run).toMatchObject({ ok: false, reason: "The Generation used all the model calls it may make, before the Game passed its check." });
+    expect(await run).toMatchObject({ ok: false, reason: "The Generation used all the asks of the AI it may make, before the Game passed its check." });
     expect(model.calls).toHaveLength(3);
   });
 

@@ -1,8 +1,9 @@
 /**
- * Every number the AI maker uses, in one file, each with the reason it has (BUILD-PLAN, "Milestone 3:
- * the AI", "Defaults waiting for the owner's yes"). **None of them is confirmed by the owner yet.** The
- * experiment's numbers behind several of them are weak evidence: it had a different SDK, a Playtest
- * that stopped at the first problem, and an eval that began at Build. The eval set will tell.
+ * Every number the AI maker uses, in one file, each with the reason it has. They are the numbers in
+ * docs/SPEC.md, "Making Games" (and docs/adr/0008, amended 2026-12-01): change one here and there
+ * together. **None is proven yet:** the experiment's numbers behind several of them are weak
+ * evidence (it had a different SDK, a Playtest that stopped at the first problem, and an eval that
+ * began at Build). The eval set against the real model will tell.
  */
 
 const SECOND_MS = 1_000;
@@ -40,33 +41,30 @@ export const CHECK_RETRY_WAIT_MS = 10 * SECOND_MS;
 /** Invalid Concepts per draft before the Generation fails. */
 export const MAX_INVALID_CONCEPTS = 3;
 /**
- * Model calls in all, for one Generation or Revision: so nothing can spend a Creator's key without
- * end. Each is counted before it is made. A call GenAI Studio answers as busy (rateLimited) within
- * QUICK_FAILURE_MS is given back once it ends: it was turned away before the model saw it. It counts
- * against MAX_BUSY_RETRIES instead. Every other call stays counted, a quick `unavailable` (a 502, say)
- * included, since it may have reached the model.
+ * Asks of the model in all, for one Generation or Revision: its one budget, so nothing can spend a
+ * Creator's key without end. An ask is one thing wanted from the model (a Concept, a file, a type
+ * fix), counted and written down before its first call. Calls made again inside it while GenAI
+ * Studio fails quickly (UNAVAILABLE_WAITS_MS) aren't counted apart: at most 1 +
+ * UNAVAILABLE_WAITS_MS.length calls an ask, so at most 80 calls a Generation. 16 is room for a
+ * Concept and three whole Builds (1 + 3 x 5).
  */
-export const MAX_MODEL_CALLS = 16;
+export const MAX_ASKS = 16;
 /**
- * Busy answers given back, for one Generation or Revision, before it fails as busy (not counted
- * against the Creator's day). In the owner's experiment every Concept needed at least one call made
- * again; 12 is three whole asks of waits (UNAVAILABLE_WAITS_MS has 4) and more, without letting a
- * busy GenAI Studio keep one going without end.
- */
-export const MAX_BUSY_RETRIES = 12;
-/**
- * A new draft of the Concept is refused unless this many calls are left: as many as a draft can
+ * A new draft of the Concept is refused unless this many asks are left: as many as a draft can
  * take (MAX_INVALID_CONCEPTS answers, 3) and then one whole Build (its first file and every type fix,
- * 1 + MAX_TYPE_FIXES_PER_BUILD = 5): 8. Busy answers are given back, but calls made again while
- * GenAI Studio is down are counted, so a redraft can still run out (it then goes back to review).
+ * 1 + MAX_TYPE_FIXES_PER_BUILD = 5): 8.
  */
-export const CALLS_LEFT_FOR_A_REDRAFT = MAX_INVALID_CONCEPTS + 1 + MAX_TYPE_FIXES_PER_BUILD;
+export const ASKS_LEFT_FOR_A_REDRAFT = MAX_INVALID_CONCEPTS + 1 + MAX_TYPE_FIXES_PER_BUILD;
 
 // --- The queue and the daily limits (default 3) -------------------------------------------------
 
-/** Generations an account may start in a day. A Generation takes 4 to 14 minutes and holds a Playtest slot. */
-export const GENERATIONS_PER_DAY = 5;
-/** Revisions an account may ask for in a day. */
+/**
+ * Generations an account may start in a day. Every one started counts, whatever stops it (GenAI
+ * Studio down, the site's own failure): counting only some let a Creator with a throttled key hold a
+ * running slot again and again. So it is 8, not fewer: an outage can cost a Creator some of them.
+ */
+export const GENERATIONS_PER_DAY = 8;
+/** Revisions an account may ask for in a day. Every one counts, as for Generations. */
 export const REVISIONS_PER_DAY = 10;
 /** Generations or Revisions running at once on the whole site. */
 export const RUNNING_AT_ONCE = 2;
@@ -74,34 +72,27 @@ export const RUNNING_AT_ONCE = 2;
 export const MAX_WAITING_GENERATIONS = 20;
 
 /**
- * The waits when GenAI Studio is down or busy, before the Generation fails as unavailable. Only a
- * call that failed quickly (within QUICK_FAILURE_MS) is made again: one whose time ran out, or that
- * failed only after minutes (a gateway giving up, say), isn't. A quick busy answer is given back
- * (MAX_MODEL_CALLS); a quick down answer stays counted.
+ * The waits when GenAI Studio is down or busy, inside one ask: after each, the call is made again;
+ * after the last, the Generation fails as unavailable. Only a call that failed quickly (within
+ * QUICK_FAILURE_MS) is made again: one whose time ran out, or that failed only after minutes (a
+ * gateway giving up, say), isn't. So an ask is bounded without a cap of its own: 5 calls of at most
+ * QUICK_FAILURE_MS and these waits, or one call of at most COMPLETION_TIMEOUT_MS.
  */
 export const UNAVAILABLE_WAITS_MS = [30 * SECOND_MS, 60 * SECOND_MS, 120 * SECOND_MS, 240 * SECOND_MS] as const;
-/**
- * The longest one ask of the model may take, its waits and calls made again included: a later call
- * gets only the time left, and no wait runs past it. More than one call's limit
- * (COMPLETION_TIMEOUT_MS), so a slow answer still has its whole time.
- */
-export const ASK_LIMIT_MS = 20 * MINUTE_MS;
-/**
- * A failed call that took longer than this isn't made again, and a busy answer that took longer isn't
- * given back: a refusal or a busy answer comes in seconds.
- */
+/** A failed call that took longer than this isn't made again: a refusal or a busy answer comes in seconds. */
 export const QUICK_FAILURE_MS = MINUTE_MS;
+
+/**
+ * How many of a Creator's Generations and Revisions their list shows, newest first. Concepts wait
+ * for their Creator without expiring, so this is what keeps the list, and its answer, bounded.
+ */
+export const MAX_LISTED_GENERATIONS = 50;
 
 // --- Keys (default 4) --------------------------------------------------------------------------
 
 /** Saving a key: at most this many tries in KEY_SAVES_WINDOW_MS per account. */
 export const KEY_SAVES = 10;
 export const KEY_SAVES_WINDOW_MS = 15 * MINUTE_MS;
-
-// --- Concepts (default 7) -----------------------------------------------------------------------
-
-/** A Concept waiting for its Creator this long is cancelled, so the list doesn't fill with abandoned drafts. */
-export const REVIEW_EXPIRES_MS = 7 * 24 * 60 * MINUTE_MS;
 
 // --- What a Creator types ------------------------------------------------------------------------
 

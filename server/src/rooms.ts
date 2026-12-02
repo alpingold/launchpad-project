@@ -12,6 +12,7 @@
  */
 import { randomBytes as cryptoRandomBytes, timingSafeEqual } from "node:crypto";
 import { MAX_VIEW_BYTES } from "@boilergames/sdk/v1/engine";
+import { addressBlock } from "./limits.js";
 import {
   MAX_SEATS,
   PHONE_MESSAGES_PER_SECOND,
@@ -45,6 +46,13 @@ export const EMPTY_ROOM_GRACE_MS = 60_000;
  * (the 16-Seat cap bounds them). The limit is there to stop guessing Room Codes and tokens.
  */
 export const FAILED_TRIES_PER_MINUTE = 30;
+/**
+ * The largest one Action may be, measured as a View is: UTF-8 bytes of its JSON. Every Action is
+ * passed on to the Screen, which may be on slow Wi-Fi, and a phone may send 20 messages a second:
+ * without this, one Player could push 20 x 256 KB (`MAX_MESSAGE_BYTES`) a second at it. 64 KB is
+ * twice the largest Drawing (about 32 KB), the biggest thing a Controller sends.
+ */
+export const MAX_ACTION_BYTES = 64 * 1024;
 /** How many Rooms one address may open in a minute. */
 export const ROOMS_OPENED_PER_MINUTE = 5;
 /** How many Rooms opened from one address may be open at once. */
@@ -203,7 +211,8 @@ export class Rooms {
 
   /** A socket opened. Its id must be new: the transport never reuses one. */
   connected(id: ConnectionId, address: string): void {
-    const connection: Connection = { id, address, side: undefined, room: undefined, seat: undefined, second: -1, sent: 0, warned: false, cancelFirst: undefined };
+    // Every per-address limit below counts an IPv6 address by its /64 block (limits.ts).
+    const connection: Connection = { id, address: addressBlock(address), side: undefined, room: undefined, seat: undefined, second: -1, sent: 0, warned: false, cancelFirst: undefined };
     this.#connections.set(id, connection);
     // A socket that never says what it is holds a connection open for nothing.
     connection.cancelFirst = this.#options.clock.setTimeout(() => {
@@ -223,6 +232,15 @@ export class Rooms {
   /** What a socket's first message made it, so the transport knows which schema to check it with. */
   sideOf(id: ConnectionId): "screen" | "phone" | undefined {
     return this.#connections.get(id)?.side;
+  }
+
+  /**
+   * How many Rooms are open now. A new release waits until this is 0 (deploy/check-release.sh):
+   * installing one restarts the server, and Rooms live only in its memory. A Room whose Screen has
+   * dropped still counts until its wait for the Screen runs out, since its Host may be coming back.
+   */
+  openRooms(): number {
+    return this.#rooms.size;
   }
 
   /** A socket sent a message. */
@@ -496,8 +514,11 @@ export class Rooms {
       case "action":
         // Only while a Match is running and the Screen is there to check it. Otherwise dropped:
         // the Player still sees their View and can tap again.
-        if (room.match !== null && room.screen !== undefined) this.#send(room.screen, { type: "action", seatId: seat.id, action: message.action });
-        return;
+        if (room.match === null || room.screen === undefined) return;
+        // Measured, never read (the Screen checks what it says): one over MAX_ACTION_BYTES is
+        // refused here, before it is sent on. The Seat stays.
+        if (Buffer.byteLength(JSON.stringify(message.action) ?? "null", "utf8") > MAX_ACTION_BYTES) return this.#send(connection, { type: "refused", reason: "badMessage" });
+        return this.#send(room.screen, { type: "action", seatId: seat.id, action: message.action });
       case "leave":
         return this.#removeSeat(room, seat, "left");
       default:

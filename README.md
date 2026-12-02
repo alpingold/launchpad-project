@@ -36,7 +36,7 @@ npm ci             # install every package's dependencies (npm install to add or
 npm run build      # tsc compiles sdk, protocol and server to dist/; Vite builds the client and the games
 npm run typecheck  # type-check every package, tests included
 npm test           # run every package's tests (Vitest)
-npm run test:e2e   # the browser tests (Playwright): Chromium, Firefox and WebKit, fresh and saved profiles
+npm run test:e2e   # the browser tests (Playwright): Chromium, Firefox and WebKit, fresh and saved profiles (see below)
 npm run dev        # recompile on every change and restart the server (http://localhost:3000)
 npm run dev -- --lan  # the same, reachable from phones on the same Wi-Fi (see "Playing a Room with real phones")
 ```
@@ -49,6 +49,16 @@ The browser tests need the browsers once: `npx playwright install chromium firef
 Linux their system libraries: `sudo npx playwright install-deps`. They build most of what they need
 themselves, into `e2e/.build/`, but not the Playtest's runner, which their uploads run: run
 `npm run build` first.
+
+Not every browser test runs everywhere (`e2e/playwright.config.ts` decides): about 170 runs, where
+running everything six times took about 330.
+
+- The attacks on the walls around a Game (`walls`) run in all three browsers, each in a fresh
+  profile and a saved one: browsers differ in what they let a frame reach, and in what they keep.
+- The saved profiles also run the Game frame's tests and the accounts tests (`frame`, `accounts`),
+  where what a browser has stored matters. Nothing else runs in them.
+- Plain form pages (`creator`, `generation`, `key`, `library`, `make`, `privacy`) run in Chromium
+  only: they check the server's answers and the client's code, which are the same in every browser.
 
 ### Signing in and uploading a Game, on your own computer
 
@@ -196,20 +206,41 @@ A push to `rewrite` deploys itself, without anyone logging in to the server:
 2. If all are green, CI packs the build (`deploy/package-release.sh`) and publishes it as a GitHub
    Release named after the commit.
 3. Once a minute the server asks GitHub for the newest release (`deploy/check-release.sh`). If it
-   isn't the one running, it downloads it, checks its checksum, switches to it, and checks that the
+   isn't the one running, the server asks the site how many Rooms are open, and waits while any is
+   (see below).
+4. Once none is, it downloads the release, checks its checksum, switches to it, and checks that the
    site and the Game frame answer. If they don't, it switches back (`deploy/install-release.sh`).
 
 The server fetches; nothing reaches in. GitHub holds no AWS credentials, the server has no SSH
 port open, and the site's own user can read its code but not change it.
 
-Worth knowing:
-- A deploy restarts the site, which closes every open Room: Rooms live in the server's memory.
-- To go back to an earlier release, run `boilergames-install-release <commit id>` on the server.
-  From a signed-in AWS CLI:
+**A release waits for an empty site.** Installing a release restarts the site, and Rooms live only
+in the server's memory, so a restart ends every game being played. So:
+
+- A new release is installed by the first check, a minute apart, that finds no Room open. On a
+  quiet site that is within a minute of CI finishing, as before.
+- The wait ends at 10:00 UTC (5:00 in the morning at Purdue in winter, 6:00 in summer) whatever is
+  open: at the first 10:00 UTC after the wait began. A Screen left open in a tab overnight keeps
+  its Room open, and without an end it would hold updates back for ever. So a release never waits
+  more than a day, and a newer release that arrives during a wait doesn't start it again.
+- The site answers the question at `/internal/open-rooms`, and only to a program on the server
+  itself: the site refuses any request that came through Caddy, and Caddy refuses `/internal/` too.
+  Visitors get a plain 404.
+- If the site doesn't answer at all, the release is installed: a site that is down has no Rooms to
+  protect, and the new release may be what brings it back.
+- When a wait begins, and when 10:00 UTC ends one, the server's log says so:
+  `journalctl -u boilergames-release`.
+- **To install a release at once**, whatever is open, run `boilergames-install-release <commit id>`
+  on the server: it never waits. From a signed-in AWS CLI:
   `aws ssm send-command --document-name boilergames-deploy --instance-ids <server> --parameters releaseId=<commit id>`.
+  This closes every open Room.
+
+Worth knowing:
+- The same command goes back to an earlier release: give it that release's commit id.
 - A release that fails to install is not retried every minute; fix it with a new commit.
 - The server's settings are `deploy/boilergames.env`, installed as `/etc/boilergames.env`. A changed
-  setting, service file or Caddyfile is not deployed by a push: run `deploy/setup-server.sh` again,
+  setting, service file, Caddyfile or release script (the check that waits is one) is not deployed
+  by a push: run `deploy/setup-server.sh` again,
   then `sudo systemctl restart boilergames`, since the site reads its settings only when it starts.
 - Both domains' DNS records must point straight at the server (at Cloudflare: "DNS only"). Caddy
   needs that to get certificates, and nothing may sit in front of the game domain that could change
