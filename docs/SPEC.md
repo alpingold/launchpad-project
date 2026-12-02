@@ -1,21 +1,17 @@
-# BoilerGames: the rewrite spec
+# BoilerGames: the spec
 
-What the rewritten BoilerGames is, and the decisions it rests on, as of 2026-11-17. Words in bold
-are defined in [GLOSSARY.md](../GLOSSARY.md); lasting decisions are ADRs in [docs/adr/](adr/); the
-order of work is in [BUILD-PLAN.md](BUILD-PLAN.md). This file is the current truth, kept short: when
-a decision changes, change it here rather than adding to a log.
+What BoilerGames is when it is finished, and the decisions it rests on, as of 2026-12-01. Words in
+bold are defined in [GLOSSARY.md](../GLOSSARY.md); lasting decisions are ADRs in
+[docs/adr/](adr/); what is still to be built, in order, is [BUILD-PLAN.md](BUILD-PLAN.md).
+Its sections follow the project's spec template. This file
+is the single truth, kept short: when a decision changes, change it here rather than adding to a log.
 
-## Problem
+## Problem Statement
 
 A group in one room (a club meeting, a dorm, a party) wants to play something together on one
 screen. Party-game kits cost money, need an app or a console, and only have the games someone else
 chose to make. People with an idea for a game of their own can't make it without being a programmer
 and building the networking, the phone controls and the hosting themselves.
-
-The first BoilerGames solved this in plain JavaScript while its design changed under it. Its games
-were free web pages that the AI often got wrong and that could leak what they saw, and its three
-programs shared no types. The rewrite keeps what proved right and redesigns the rest in TypeScript,
-because typed Games turned out to be both safer and easier for the AI to get right.
 
 ## Solution
 
@@ -25,28 +21,9 @@ from their phone's browser with the code and a name. No app, and no account to p
 A **Game** is a small TypeScript module of plain functions over plain data, written against the
 site's SDK. It runs walled off on the Screen with no network at all. It never draws anything: it
 returns **Views** made of the site's own **Kit** of **Parts**, which the site draws on the Screen and
-on each phone. Anyone with a Purdue email can make a Game by describing it; Creators can also
-**Upload** a Game they wrote or **Remix** someone else's. Published Games go into the **Library**.
-
-The first release has bare, working pages. The site's look is designed later.
-
-## Milestones
-
-The rewrite ships in four milestones, each usable on its own. The first is live: the owner chose
-to replace the old site with it on 2026-11-17, before the later milestones, so until milestone 3
-the site has no AI game maker.
-
-1. **Play.** A Room plays a Match of an **Official game** on real phones, on the deployed site.
-   Stories 1–14.
-2. **Uploads.** Accounts, the database, the **Playtest**, and Games that Creators upload, publish
-   and browse. Stories 15–16, 20–22, 29–30, 35–36, 40–42, 45–47. Built in two parts: **2a** is
-   accounts, the database, the Playtest, and uploading, privately playing and publishing a Game;
-   **2b** is the Library and each Game's page with its count of plays, blocked words, the
-   changed-lines view, the page of SDK types for Creators' own AIs, the privacy page and the
-   reminder on the phone. Of story 15, tags and "top voted" wait for milestone 4.
-3. **The AI.** **Generations** and **Revisions**, and the eval set. Stories 24–28, 31–34, 53.
-4. **The community.** Votes, reports, Remixes, the admin page and backups.
-   Stories 17–19, 23, 37–39, 43–44, 48–52, 54.
+on each phone. Anyone with a Purdue email can make a Game by describing it to the site's AI, or
+**Upload** one they wrote. Published Games go into the **Library**, where signed-in people **Vote**
+for the ones they like.
 
 ## User Stories
 
@@ -69,83 +46,78 @@ the site has no AI game maker.
 
 **The Library**
 
-15. As a visitor, I want a Library with search, tags, player counts and sorting (A–Z, newest, top voted, most played), so that I can find something for the group in front of me.
-16. As a visitor, I want a page for each Game, with its description, player count, who made it and how ("AI-made" or "Uploaded"), and how often it was played, so that I know what I'm starting.
-17. As a Purdue-verified member, I want to Vote Games up or down (not my own), so that good Games rise.
-18. As a Player, I want a Game whose Votes reach −5 to drop out of the Library until they recover, so that bad Games disappear without waiting for an Admin.
-19. As a Creator, I want a Profile with a description that lists my published Games, so that people can find what else I made.
+15. As a visitor, I want a Library with search and player counts, sorted by most Votes unless I choose A–Z, newest or most played, so that I can find something for the group in front of me. *(Sorting by Votes: to build.)*
+16. As a visitor, I want a page for each Game, drawn in that Game's own Look, with its description, player count, who made it and how ("AI-made" or "Uploaded"), its Votes and how often it was played, so that I know what I'm starting. *(The Look and the Votes: to build.)*
+17. As a signed-in member, I want to give a Game my Vote and take it back (not for my own Game), so that good Games rise. *(To build.)*
+18. As a Creator, I want a Profile with my name, my Avatar, a description I write and my published Games, so that people can find what else I made. *(To build.)*
+19. As a member, I want to put my Avatar together from the site's shapes and colours (a head, eyes, a mouth, brows, a nose), starting from a random one, so that I have a face on the site without uploading a picture. *(To build.)*
 
 **Accounts**
 
-20. As a visitor, I want to sign in by entering my email and clicking the link I'm sent, so that I never make or forget a password.
-21. As a member, I want to confirm a Purdue email address, so that I can Vote and start Generations.
-22. As a member, I want to stay signed in on my device until I sign out, so that I don't sign in every visit.
-23. As a member, I want to delete my account and everything tied to it, choosing whether my published Games stay up credited to "deleted user", so that I can leave cleanly without taking away Games people enjoy.
+20. As a visitor, I want to sign in by entering my Purdue email and clicking the link I'm sent, so that I never make or forget a password.
+21. As a member, I want to stay signed in on my device until I sign out, so that I don't sign in every visit.
+22. As a member, I want one button that deletes my account and everything tied to it, my Games included, so that I can leave cleanly. *(The button: to build. The owner can already do it from the server.)*
 
-**Making a Game with the site's AI**
+**Making a Game with the site's AI** *(built; switched off until BUILD-PLAN's "Turn the AI maker on")*
 
-24. As a Creator, I want to save my own Purdue GenAI Studio key, stored encrypted and shown only as its last 4 characters, so that I can make Games without the site paying for the AI.
-25. As a Purdue-verified Creator, I want to describe an idea and get a Concept first, which I can read, edit or ask to redraft, so that no code is written for a Game I don't want.
-26. As a Creator, I want the approved Concept built into a Game and Playtested to the end by simulated Players (fewest Players, most Players, Players dropping out, and Players arriving late), with failures sent back to Build automatically, so that what I get works.
-27. As a Creator, I want to follow my Game on a Track that says whether it's waiting on the AI, on me, or failed, and why, so that I always know where it is.
-28. As a Creator, I want to ask for a Revision in plain words, checked the same way, so that I can improve my Game without writing code.
-29. As a Creator, I want every change to make a new Version, with a changed-lines view and the option to go back, so that a bad change never breaks the Game people play.
-30. As a Creator, I want to play my Game with real phones before publishing it, so that I can judge it myself.
-31. As a Creator, I want Generations to wait their turn in a queue when the site is busy, so that the site stays usable.
-32. As a Creator, I want to be told when GenAI Studio is down, so that I know why making Games doesn't work while playing still does.
-33. As a Creator, I want the AI to add a score and a winner only when my idea asks for one, so that Games about the moment don't get a pointless scoreboard.
-34. As a Creator, I want my Game to have its own Look (colours, a typeface, corner style), so that it doesn't look like every other Game.
+23. As a Creator, I want to save my own Purdue GenAI Studio key, stored encrypted and shown only as its last 4 characters, so that I can make Games without the site paying for the AI.
+24. As a Creator, I want to describe an idea and get a Concept first, which I can read, edit or ask to redraft, so that no code is written for a Game I don't want.
+25. As a Creator, I want the approved Concept built into a Game and Playtested to the end by simulated Players (fewest Players, most Players, Players dropping out, and Players arriving late), with failures sent back to Build automatically, so that what I get works.
+26. As a Creator, I want to follow my Game on a Track that says whether it's waiting on the AI, on me, or failed, and why, so that I always know where it is.
+27. As a Creator, I want to ask for a Revision in plain words, checked the same way, so that I can improve my Game without writing code.
+28. As a Creator, I want every change to make a new Version, with a changed-lines view and the option to go back, so that a bad change never breaks the Game people play.
+29. As a Creator, I want to play my Game with real phones before publishing it, so that I can judge it myself.
+30. As a Creator, I want Generations to wait their turn in a queue when the site is busy, so that the site stays usable.
+31. As a Creator, I want to be told when GenAI Studio is down, so that I know why making Games doesn't work while playing still does.
+32. As a Creator, I want the AI to add a score and a winner only when my idea asks for one, so that Games about the moment don't get a pointless scoreboard.
+33. As a Creator, I want my Game to have its own Look (colours, a typeface, corner style), so that it doesn't look like every other Game.
 
-**Uploads and Remixes**
+**Uploads**
 
-35. As a Creator with my own tools, I want to upload a Game's code (TypeScript against the SDK, up to a size limit), checked and Playtested the same way, with no AI or key needed, so that I can bring Games made anywhere.
-36. As a Creator using another AI, I want a page with a ready-made prompt and the SDK's types, so that my AI writes code that fits the site.
-37. As a Creator, I want to Remix any public Game into my own copy, credited to the original, so that I can change a Game I like.
-38. As a Remixer, I want to say what should be different and get a new Concept for my copy, so that a big rework starts from a plan.
-39. As a Creator, I want to turn off Remixing of my Game, so that I control copies of my work.
+34. As a Creator with my own tools, I want to upload a Game's code (TypeScript against the SDK, up to a size limit), checked and Playtested the same way, with no AI or key needed, so that I can bring Games made anywhere.
+35. As a Creator using another AI, I want a page with a ready-made prompt and the SDK's types, so that my AI writes code that fits the site.
 
 **Publishing, trust and safety**
 
-40. As a Creator, I want to publish and unpublish my own Game, so that I don't wait for an Admin.
-41. As the owner, I want publishing to refuse names and descriptions with blocked words (and show which), so that the Library stays clean without a review queue.
-42. As a Player, I want every Game walled off in the Host's browser with no network of any kind, no access to the site's page, cookies or any Seat's token, and no code of its own on my phone, so that a Game made by a stranger can't take over an account or tell anyone what I did in it.
-43. As a Player, I want to send a Game report (broken or offensive), and members to vote and comment on reports of broken Games, so that problems get seen and fixed.
-44. As anyone, I want to send a Site report (broken, idea, other) without an account, so that I can tell the owner something.
-45. As a visitor, I want a privacy page that says what's stored, what's sent to the AI, and that Games aren't reviewed before going public, so that I can decide whether to play.
-46. As a Player, I want to be reminded on my phone that BoilerGames never asks for my password or email in a Game, so that a fake sign-in box in a Game doesn't fool me.
-47. As the owner, I want limits on abuse from the first day (message floods, Room Code guessing, filling the Generation queue, too many Uploads or sign-in emails), so that one person can't break the site for everyone.
+36. As a Creator, I want to publish and unpublish my own Game, so that I don't wait for anyone.
+37. As the owner, I want publishing to refuse names and descriptions with blocked words (and show which), so that the Library stays clean without a review queue.
+38. As a Player, I want every Game walled off in the Host's browser with no network of any kind, no access to the site's page, cookies or any Seat's token, and no code of its own on my phone, so that a Game made by a stranger can't take over an account or tell anyone what I did in it.
+39. As anyone, I want a "Report a problem" link on every Game's page and in the site's footer that opens an email to the owner, so that I can say a Game is broken or offensive, or anything else, without an account. *(To build.)*
+40. As a visitor, I want a privacy page that says what's stored, what's sent to the AI, and that Games aren't reviewed before going public, so that I can decide whether to play.
+41. As a Player, I want to be reminded on my phone that BoilerGames never asks for my password or email in a Game, so that a fake sign-in box in a Game doesn't fool me.
+42. As the owner, I want limits on abuse (message floods, Room Code guessing, filling the Generation queue, too many Uploads or sign-in emails), so that one person can't break the site for everyone. *(Three of them are tightened in BUILD-PLAN's first steps.)*
 
 **Running the site**
 
-48. As an Admin, I want an admin page with every Game, Game reports and Site reports, and the power to unpublish any Game, so that I can act on problems.
-49. As the owner, I want to grant and revoke Admin from the server, so that only people I trust have it.
-50. As the owner, I want to update the live site with one script that builds and tests the new version on a copy of the database, waits until nobody is playing, switches over and rolls back on failure, so that updates don't interrupt game nights.
-51. As the owner, I want nightly database backups kept on the server and copied off it, so that losing the server doesn't lose the data.
-52. As the owner, I want the site's service to run as its own user with only what it needs, so that a bug in it can't reach the rest of the server.
-53. As the owner, I want an eval set I can run on demand that makes a fixed list of Games end to end and reports how many passed, how many Builds they took and how long, so that I know whether a change to the AI's instructions or the Kit helped.
-54. As the owner, I want real groups to play-test the Games, so that difficulty, timers and balance are tuned on people, not bots.
+43. As an Admin, I want to take any Game down so that it stays down until an Admin lifts that, so that a bad Game can be pulled the day it is reported.
+44. As the owner, I want to grant and revoke Admin from the server, so that only people I trust have it.
+45. As the owner, I want a new release to be installed only once no Room is open, or at 10:00 UTC (early morning at Purdue) whatever is open, and rolled back if it doesn't start, so that updates don't interrupt game nights. *(The waiting: to build. Today a release installs within a minute and closes every Room.)*
+46. As the owner, I want nightly database backups kept on the server and copied off it, so that losing the server doesn't lose the data.
+47. As the owner, I want the site's service to run as its own user with only what it needs, so that a bug in it can't reach the rest of the server.
+48. As the owner, I want an eval set I can run on demand that makes a fixed list of Games end to end and reports how many passed, how many Builds they took and how long, so that I know whether a change to the AI's instructions or the Kit helped.
+49. As the owner, I want a real group to play the Games for an evening, so that difficulty, timers and balance are tuned on people, not bots. *(To do.)*
 
-## Decisions
+## Implementation Decisions
 
 **Shape of the system**
 - One repository of npm workspaces, TypeScript throughout (ADR 0001): **sdk** (what Games are
   written against and the Engine that runs a Match; no dependencies, because it is bundled into
   every Game), **protocol** (the room messages, with a Zod schema for each), **server**, **client**,
   **games** (the Official games and their build) and **playtest** (the Playtest, its runner, and the
-  one definition of a Game's bundle, which the games' build uses too). The browser tests live in
-  `e2e/`. A package is split off only when the code demands it.
+  one definition of a Game's bundle, which the games' build uses too). The browser tests sit
+  beside the packages. A package is split off only when the code demands it.
 - One server process in the AWS project (us-east-2), behind Caddy (HTTPS and `wss://`), under
   systemd, as its own user. It serves the built client and the API. Scaling out isn't planned.
 - Stack: Express 5 for the site's HTTP (the game domain's one page is served by plain `node:http`),
   `ws` for WebSockets, Zod for every piece of data that comes from
-  outside, React and Vite for the client, Vitest for tests, Playwright for browser tests. SQLite
-  arrives with milestone 2, through Node's own `node:sqlite` and plain SQL (ADR 0007). New dependencies need the owner's approval.
+  outside, React and Vite for the client, Vitest for tests, Playwright for browser tests. The database
+  is SQLite, through Node's own `node:sqlite` and plain SQL (ADR 0007). New dependencies need the owner's approval.
 
 **Games (ADRs 0003, 0004, 0006)**
 - A Game is one module: `about` (title, Player range, **Look**), logic functions (`start`,
   `onAction`, `onTimer`, `onLeave`, `onJoin`), and two View functions (`screen`, `controller`). The
   logic functions take the state and return a **Step**: the new state, optionally a timer change or
-  the end of the Match. The contract is `sdk/src/v1/game.ts`.
+  the end of the Match. The contract is the SDK's Game interface.
 - Everything a Player can do is one typed **Action**. Each button, text box, drawing pad and
   tappable shape carries the exact Action it sends, so a View and the code that handles it can't
   disagree without failing the type check.
@@ -168,9 +140,8 @@ the site has no AI game maker.
   on the background at least 3 to 1. A Look that isn't is refused, with a problem naming both
   colours, the ratio measured and the ratio needed: the games build refuses an Official game's, and
   the Playtest will refuse a generated one's. A Look's typeface is one of six the site serves from
-  its own origin (`client/public/fonts`), each loaded only by a page whose Look uses it. Button text is black or white, chosen by the
-  site, so it needs no rule. The default Looks and the check live in the SDK
-  (`sdk/src/v1/look.ts`), so the checker and the renderer use the same colours.
+  its own origin, each loaded only by a page whose Look uses it. Button text is black or white, chosen by the
+  site, so it needs no rule. The default Looks and the check live in the SDK, so the checker and the renderer use the same colours.
 - Sizes fit together end to end. A Drawing is at most 2,000 whole-number points (about 32 KB as
   JSON). A Game's state is at most 1 MB, saved only in the Host's browser. Each Controller View is
   at most 128 KB, so it fits in one message to a phone; the Screen splits Views across `views`
@@ -183,7 +154,7 @@ the site has no AI game maker.
   scores into columns, and a drawing or picture keeps its size before lists do (it may be moved
   beside them), so a Game lists everyone rather than splitting a list up. Phone Views are never
   scaled: a short one sits in the middle of the phone, a tall one scrolls.
-- Views are plain data made of Kit Parts (`sdk/src/v1/kit.ts`), written as object literals. The
+- Views are plain data made of Kit Parts, written as object literals. The
   **Picture** Part (shapes at any position, tappable on a phone) is the way out when the ready-made
   Parts aren't enough. There is no Canvas and no Game-written HTML.
 - SDK v1 is for turn- and phase-based Games. Real-time play (a tick, a joystick) is a goal for
@@ -202,6 +173,8 @@ the site has no AI game maker.
   the frame is the next port up, the same site; its sandbox and policy still apply.
 - Every Version records the SDK version it was checked against and runs on that version's frozen
   Engine. The View format is the part phones depend on, so within an SDK version it only grows.
+  SDK v1 is frozen at the play-test night. Until then it may change in place, with the Official
+  games fixed in the same commit: no Game made so far has to keep working.
 - Official games are ordinary Games published by the owner. None of the first site's games is
   carried over; new ones are written for the SDK.
 
@@ -211,7 +184,7 @@ the site has no AI game maker.
   it, and refuses one over 128 KB, so a Room can't make it hold more than it was sized for.
 - Messages are snapshots, never changes: the server sends the whole Room, the Screen sends a phone's
   whole View. The Screen works out who joined or left by comparing Rooms. The contract is
-  `protocol/src/messages.ts`.
+  the protocol package's message schemas.
 - The server remembers each Seat's latest View, so a phone that wakes gets it back at once.
 - A Room and its Match survive the Screen reloading in the same browser: the Screen saves the Match
   in its own browser storage after every Step and keeps the Room's host token there. Without that
@@ -224,11 +197,13 @@ the site has no AI game maker.
   leaving.
 - Actions sent while the Screen is away are dropped. Two Players may share a name; the server shows
   the second as "Ada (2)".
-- Limits (each a named constant in the server): a phone may send 20 messages a second and the
+- Limits (each a named constant in the server): an Action is at most 64 KB (a Drawing is 32 KB);
+  a phone may send 20 messages a second and the
   Screen 100; one address may make 30 wrong guesses a minute (a Room Code or token refused), open 5
   Rooms a minute and have 10 open, and hold 200 sockets; 30 Rooms may be open in all (`MAX_ROOMS`,
   sized for about 256 MB); a socket must say what it is within 10 seconds and answer a ping every
-  30. Joining that succeeds isn't limited per address: a Room's phones share one Wi-Fi, and 16
+  30. An IPv6 address is counted by its /64 block, since one home connection has that many.
+  Joining that succeeds isn't limited per address: a Room's phones share one Wi-Fi, and 16
   Seats bound them.
 - Rooms live in memory. The server's parts: rooms (every rule and limit, given `send`, `close` and
   a clock, no sockets); transport (`ws`: refuses a socket from another origin or over the per-address
@@ -238,7 +213,7 @@ the site has no AI game maker.
 
 **Making Games**
 - A Generation is: Concept → the Creator's approval or edits → Build → Playtest, with failures going
-  back to Build. A Revision is the same without a new Concept, and with no Plan yet: it is checked
+  back to Build. A Revision is the same without a new Concept: it is checked
   against the Game's Concept only when the AI made the Version it changes, and keeps that Version's
   phases and Player count.
 - The Concept's phases are structured data, and the Playtest checks the Game against them (every
@@ -255,8 +230,18 @@ the site has no AI game maker.
   The rest of the pipeline only exchanges text with the model and needs no sandbox.
 - A Generation's progress is rows in the database, resumable at each stage. Creators use their own
   GenAI Studio key, encrypted at rest; a queue runs a few Generations at once.
-- Its design is BUILD-PLAN's "Milestone 3: the AI" and ADR 0008, both proposed: every number in
-  them is a default waiting for the owner's yes.
+- A Generation has one budget: 16 asks of the model. An ask that fails quickly (GenAI Studio busy
+  or briefly down) is tried again inside the same ask, after a wait, a few times. Within the
+  budget: at most 4 Builds, 4 type fixes per Build, 3 invalid Concepts per draft.
+- Every Generation started counts toward its Creator's day, whatever stops it: 8 Generations and
+  10 Revisions a day, one running per account, 2 at once on the site, 20 waiting. Counting only
+  some failures let one Creator with a throttled key hold a running slot again and again.
+- A Concept waits for its Creator as long as it takes; a Creator's list holds 50.
+- The model is `qwen3.8:27b` at Purdue's GenAI Studio. A Creator's key is encrypted with a secret
+  kept in a file on the server, outside the database and its backups, so a stolen backup can't
+  reveal a key. A Game is labelled "AI-made" once any Version of it came from the AI.
+- Every number here is a starting point until the eval set has run against the real model
+  (ADR 0008, proposed until then). *(The one budget and counting every start: to build.)*
 
 **Accounts**
 - Sign-in is passwordless: an emailed link, sent through SES. The link opens a page with a button,
@@ -269,15 +254,58 @@ the site has no AI game maker.
   Vote and to start a Generation.
 - The server keeps a sign-in link and a session only as a hash, so a copy of the database can't be
   used to sign in as anyone.
+- The site sends at most 300 sign-in emails a day, and one visitor can use only a small share of
+  them, so nobody can lock everyone else out of signing in.
 - Sending email sits behind a small interface, so tests and local development record the link
   instead of sending it.
 
-## Testing
+**The Library and its people** *(to build, except the Library itself)*
+- A **Vote** is one row: this account is for this Game. It can be given and taken back, by any
+  signed-in account, never for one's own Game. There is no vote against a Game, so a Game's total
+  is a count that can't go below zero, and nobody can bury a Game they dislike.
+- The Library opens sorted by most Votes, ties broken by most Counted plays; A–Z, newest and most
+  played can be chosen instead. Official games are ranked like any other Game. The Screen's Lobby
+  lists Games in the same order from the same list.
+- A Game's page is drawn in that Game's own **Look**, the one its Matches use, which is already
+  checked for readable contrast. The description is the only text a Creator writes for it.
+- A **Profile** is a public page: the Creator's display name, their **Avatar**, a short description
+  they write (checked against the blocked words) and their published Games. No uploaded pictures
+  and no links: those would turn an unreviewed site into a moderation job.
+- An **Avatar** is choices, not a picture: which head, eyes and mouth (about 6 of each), which brows
+  and nose (about 4 of each), and a face colour and a background colour (8 of each). The account
+  stores the choices; the site draws them, at any size, from its own shapes. A new account gets a
+  random Avatar, so no page has a blank one. Avatars are shown on a Profile and beside a Creator's
+  name on a Game's page and in the Library. Players in a Room have no account and no Avatar.
+
+**Running the site**
+- A push to `rewrite` that passes CI makes a release. The server looks for a new one every minute
+  and installs it when the site says no Room is open, or at 10:00 UTC regardless, so a tab left
+  open overnight can't hold updates back for ever. The owner can install at once by hand. A release
+  that fails its check is rolled back. *(To build; see story 45.)* If waiting ever becomes a
+  nuisance, the next step is for the server to write its Rooms to a file when it stops and read
+  them back when it starts: phones and the Screen already reconnect on their own, and the Match
+  itself lives in the Host's browser (ADR 0005), so a Room could ride through a restart.
+- The database's tables are made by numbered `.sql` files, one per feature, applied in order when
+  the server starts (ADR 0007). No ORM: one would generate a file per change just the same, and
+  the site has about ten tables. Before the play-test night the files so far are squashed into one
+  baseline and the live database starts again from it; nothing made during development is kept.
+  After that a shipped file is never edited. *(The squash: to do.)*
+- The database is copied to S3 every night and kept up to 60 days. Nothing warns when a backup
+  fails: look in the bucket for last night's copy before any demo.
+- Deleting an account removes everything the database holds about it, its Games and their code
+  included, and overwrites what it deletes; the nightly backups still hold it for up to 60 days,
+  which the privacy page says. The button on the site runs the same code the owner's command does.
+- An **Admin** is an account the owner marked from the server. An Admin's takedown unpublishes a
+  Game and keeps it from being published again until an Admin lifts it. There is no admin page: the
+  README says how to do both.
+- Reports are email: a link that opens a message to hello@boilergames.party. The site stores none.
+
+## Testing Decisions
 
 - Tests check what a module offers the rest of the system, never its insides: a test should survive
   any rewrite of the module that keeps its behaviour.
-- The contract is tested by the compiler: `sdk/src/v1/game.test.ts` holds the mistakes the type
-  check must refuse.
+- The contract is tested by the compiler: the SDK keeps a list of mistakes the type check must
+  refuse.
 - Games are tested by playing them in the simulator, which is also what the Playtest uses.
 - The rooms layer is tested with a fake `send` and a fake clock; the whole server once, in one
   process, over real HTTP and WebSockets.
@@ -287,11 +315,58 @@ the site has no AI game maker.
   Chromium, Firefox and WebKit, each in a fresh profile and a saved one. (A worker has no page to
   navigate and no parent page to reach, so there is nothing of that kind to attack.)
 
-## Out of scope
+**What is still to be built is tested at seams that already exist; none is new.**
+
+- *The site's routes, in one process, on a real in-memory database.* Votes, Profiles, Avatars and
+  deleting an account are each tested by calling the route a browser would and reading what comes
+  back: who may Vote and for what, what a Profile shows and never shows (an email), an Avatar's
+  choices refused outside their ranges, an account's rows gone afterwards. Prior art: the tests
+  of Games, publishing and the Library, and the test that proves a removed account's bytes are
+  gone from the file.
+- *The rooms layer, with a fake `send` and a fake clock.* The Action size limit, counting an IPv6
+  address by its block, and the answer to "is any Room open?" that a release waits on. Prior art:
+  every existing test of a Room's rules and limits.
+- *The pipeline, with the scripted fake model.* The single budget of asks, every start counting,
+  the cut-off answer, the timed-out type check. No test calls the real model. Prior art: the
+  pipeline's own tests.
+- *The Engine and the simulator.* The Official games' last-round results and the simulator's
+  latecomer run are tested by playing Matches. Prior art: every Game's test.
+- *The Screen's and the phone's drivers, without React.* The wake lock, a timer change reaching
+  every phone, and a Room that fails to open are tested on those classes with a fake socket.
+- *A real browser.* The restyle is checked by the browser tests that already play Matches and
+  measure text on the Stage and the phone; the installer's wait by a shell test with a fake
+  answer from the site. The Playtest's wall is attacked only on a throwaway server.
+
+## Out of Scope
 
 - Real-time Games, a joystick and Canvas: SDK v2.
-- The site's visual design: pages are bare until the backend is finished.
 - Saving a Match to finish another night, or moving one to another browser.
 - A person reviewing Games before they go public.
 - Games as free web pages, and Game code on phones.
-- Serverless hosting, Postgres, and moving the first site's data or games.
+- Serverless hosting, Postgres, more than one server, and moving the first site's data or games.
+- Votes against a Game, and hiding a Game because of its Votes.
+- Remixes (a Creator's copy of someone else's Game), and tags.
+- Uploaded pictures anywhere, and Avatars for Players in a Room.
+- Reports kept on the site, with votes or comments on them; an admin page.
+- A written plan a Creator approves before a Revision.
+- Leaving a deleted account's Games up.
+- A warning when a nightly backup fails.
+- Sign-in for addresses outside `@purdue.edu`.
+
+## Further Notes
+
+**Where it stands.** Live at boilergames.party since 2026-11-17: Rooms and Matches, sign-in, Uploads, the Playtest
+behind its wall, the Library, counted plays, nightly backups. The AI maker is built and deployed
+but switched off. Still to come, in this order (BUILD-PLAN has the steps):
+
+1. Fixes and simplifications from the code review of 2026-12-01.
+2. Turning the AI maker on, after one more attack on the Playtest's wall and a live run of the eval set.
+3. The site's visual design.
+4. Votes, Profiles and Avatars, the account-deletion button and the report link.
+5. One play-test night with a real group.
+6. The architecture tour: a page that walks through how all of it works.
+
+Stories above are marked *(to build)* where the site doesn't do them yet.
+
+**Design.** The site's look is chosen in BUILD-PLAN's design step: three directions on three
+pages, one picked by the owner, then every page. Until then the pages are bare on purpose.

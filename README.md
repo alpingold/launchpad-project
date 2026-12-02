@@ -88,7 +88,7 @@ and `boilergames-playtest@.service`, whose runs share one budget in `boilergames
 inside `boilergames.slice` beside the site). Without it, a Playtest runs in a child process with no wall,
 which is only for developing; with `NODE_ENV=production` and no `PLAYTEST_SOCKET`, there is no
 Playtest at all, so Uploads are refused. `deploy/attack-playtest.sh` attacks the wall, on a
-throwaway server only: 32 attacks, last run 2026-11-19.
+throwaway server only: 32 attacks, last run 2026-11-20.
 
 The AI maker (a Creator's idea made into a Game, with their own Purdue GenAI Studio key; ADR 0008)
 needs three settings, and the Playtest. `GENAI_BASE_URL` and `GENAI_MODEL` say which model it asks:
@@ -257,7 +257,7 @@ Then on the server, as root: stop the site (`systemctl stop boilergames`), move 
 
 ### Removing an account by hand
 
-Until account deletion exists (milestone 4), someone who wants their account gone writes to
+Until the site has its own delete button (BUILD-PLAN, Step 13), someone who wants their account gone writes to
 hello@boilergames.party (the privacy page says so). Check that the message comes from the address
 the account signs in with. Then, on the server, as the site's user:
 
@@ -303,7 +303,7 @@ made: tell the person so in the reply.
 ### Admins, and taking a Game down
 
 Uploaded Games are public as soon as their Creator publishes them, without review, so an admin can
-take any Game down. There is no page for it yet (milestone 4). An account is made an admin by hand,
+take any Game down. There is no page for it, on purpose: one person does this, rarely. An account is made an admin by hand,
 on the server, as the site's user, with the account's email address:
 
     sudo -u boilergames /usr/local/bin/node -e 'const db = new (require("node:sqlite").DatabaseSync)("/var/lib/boilergames/boilergames.db"); console.log(db.prepare("UPDATE accounts SET admin = 1 WHERE email = ?").run(process.argv[1]).changes, "account(s) made an admin")' someone@purdue.edu

@@ -21,6 +21,8 @@ generator/out/
 .claude/
 CLAUDE.md
 CLAUDE.local.md
+# The same goes for what tells its skills how this repository works.
+docs/agents/
 
 # What deploy/package-release.sh writes.
 release.tar.gz

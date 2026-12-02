@@ -51,7 +51,7 @@ One play-through of one Game in one Room.
 _Avoid_: Session, round, game (for a play-through)
 
 **Version**:
-One state of a Game's code, and how it got there. A Generation, a Revision, an Upload or a Remix's copy makes one; each after the first is made from an earlier one.
+One state of a Game's code, and how it got there. A Generation, a Revision or an Upload makes one; each after the first is made from an earlier one.
 _Avoid_: Revision (that's the change asked for), build (that's one step of making one)
 
 **SDK version**:
@@ -109,7 +109,7 @@ _Avoid_: Sandbox, iframe, game window
 ## Making games
 
 **Creator**:
-A signed-in person who makes a Game, by Generation, Upload or Remix.
+A signed-in person who makes a Game, by Generation or Upload.
 _Avoid_: Maker, author, developer
 
 **Purdue-verified**:
@@ -136,24 +136,16 @@ _Avoid_: Test run, validation, QA
 A change to one ready Version of a Game that its Creator asks for in plain words, made without rebuilding from the Concept. It makes a new Version, which isn't published; a failed one leaves the Game as it was.
 _Avoid_: Edit, patch, tweak
 
-**Plan**:
-The written plan of one Revision, against the Game's Concept. A small fix has no Plan. Not built yet: for now no Revision has a Plan.
-_Avoid_: Change design, diff
-
 **Upload**:
 A Version whose code its Creator brought (written by hand, or with an AI of their own), checked like any other but never written by the site's AI.
 _Avoid_: Import (that's an admin's copy of a file)
-
-**Remix**:
-A Creator's own copy of someone else's public Game, to play and change as their own. It credits the Game it was copied from.
-_Avoid_: Fork, clone
 
 **Track**:
 The page a Creator follows a Generation or a Revision on: where it is (Concept, Build, Playtest, ready) and whether it is waiting on the AI, on its Creator, or failed and why, with each step it took and the problems each found.
 _Avoid_: Progress bar, pipeline
 
 **Made by**:
-How a Game was made, for its label: "AI-made" when a Generation or Revision built any Version of it, "Uploaded" when it was brought as code, and for a Remix, however its original was made.
+How a Game was made, for its label: "AI-made" when a Generation or Revision built any Version of it, "Uploaded" when it was brought as code.
 _Avoid_: Source, origin
 
 ## The Library
@@ -167,31 +159,20 @@ A Match of a published or Official game that reached its end with at least the G
 _Avoid_: Hit, visit, session
 
 **Profile**:
-A Creator's public page: their name, description and published Games.
+A Creator's public page: their name, their Avatar, a description they write and their published Games.
 _Avoid_: Account page, user page, bio
 
+**Avatar**:
+An account's face on the site, put together from the site's own shapes and colours (a head, eyes, a mouth, brows, a nose). It is kept as the choices made, and the site draws it; nothing is uploaded. Players in a Room have none.
+_Avoid_: Profile picture, icon, photo
+
 **Vote**:
-A Purdue-verified account's up or down vote on someone else's Game in the Library; at most one per Game.
-_Avoid_: Like, rating, score
-
-**Voted off**:
-A published Game whose Vote total is at or below −5. It is left out of the Library until its total rises.
-_Avoid_: Hidden, banned, removed
-
-**deleted user**:
-How the Library credits a published Game whose Creator deleted their account and chose to leave it up. Nobody can change such a Game.
-_Avoid_: Anonymous, orphaned
+A signed-in account's mark in favour of someone else's Game in the Library: given or taken back, at most one per Game. There is no vote against a Game.
+_Avoid_: Like, rating, score, upvote, downvote
 
 ## Trust and safety
 
 **Admin**:
-A club member who can unpublish any Game. The owner grants and revokes it.
+A club member who can take any Game down, so its Creator can't publish it again until an Admin lifts that. The owner grants and revokes it.
 _Avoid_: Moderator, mod, staff
 
-**Game report**:
-A Player's note that a Game is broken or offensive; its **reason** says which.
-_Avoid_: Flag, complaint, kind
-
-**Site report**:
-A note to the owner about the site itself, sent with or without an account; its **topic** is broken, idea or other.
-_Avoid_: Feedback, ticket, kind
