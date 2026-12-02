@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { modelFrom } from "../config.js";
 import { ScriptedModel } from "./fake-model.js";
-import { genaiModel, jsonObjectText, longestCodeBlock, withoutThinking, type ChatMessage, type Model } from "./model.js";
+import { failedCallText, genaiModel, jsonObjectText, longestCodeBlock, withoutThinking, type ChatMessage, type FailedCall, type Model } from "./model.js";
 import { MAX_ANSWER_BYTES } from "./numbers.js";
 
 const KEY = "sk-test-key-9f8e7d6c5b4a";
@@ -220,6 +220,73 @@ describe("asking the model", () => {
     const { base } = await stand(json(200, { choices: [{ message: { content: "Hi." }, finish_reason: `stop ${KEY}` }] }));
     await genaiModel({ baseUrl: base, model: "test-model", log: (line) => lines.push(line) }).complete(KEY, MESSAGES);
     expect(lines).toEqual(["GenAI Studio answered: finish_reason not given, usage not given"]);
+  });
+
+  describe("a failed call says why, in one log line and to onFailedCall: never the key, the prompt, or any of the answer", () => {
+    async function failed(answer: (request: IncomingMessage, response: ServerResponse) => void, times: { idleTimeoutMs?: number; completionTimeoutMs?: number } = {}) {
+      const lines: string[] = [];
+      const calls: FailedCall[] = [];
+      const { base } = await stand(answer);
+      const completion = await genaiModel({ baseUrl: base, model: "test-model", log: (line) => lines.push(line), onFailedCall: (call) => calls.push(call), ...times }).complete(KEY, MESSAGES);
+      expect(completion.ok).toBe(false);
+      expect(calls).toHaveLength(1);
+      expect(lines).toEqual([`GenAI Studio call failed: ${failedCallText(calls[0]!)}`]);
+      for (const line of lines) for (const secret of [KEY, "You write party games", "SECRET-ANSWER", "SECRET-BODY"]) expect(line).not.toContain(secret);
+      return { call: calls[0]!, line: lines[0]! };
+    }
+
+    test("the idle limit: no status if the headers never came, the status and the answer's length so far if they did", async () => {
+      expect((await failed(() => undefined, { idleTimeoutMs: 300 })).call).toEqual({ why: "idleLimit", status: null, seconds: expect.any(Number), contentType: null, answerChars: 0 });
+      const stalled = await failed(streamed([thought("SECRET-THINKING"), piece("SECRET-ANSWER")], { end: false }), { idleTimeoutMs: 300 });
+      expect(stalled.call).toEqual({ why: "idleLimit", status: 200, seconds: expect.any(Number), contentType: "text/event-stream", answerChars: "SECRET-ANSWER".length });
+      expect(stalled.line).toMatch(/^GenAI Studio call failed: the idle limit fired: nothing arrived for too long; HTTP 200, [01] s, content-type text\/event-stream, 13 answer characters$/);
+    });
+
+    test("the overall limit", async () => {
+      const { call } = await failed(streamed(Array.from({ length: 200 }, () => piece("x")), { gapMs: 20 }), { idleTimeoutMs: 1_000, completionTimeoutMs: 400 });
+      expect(call).toMatchObject({ why: "overallLimit", status: 200, contentType: "text/event-stream" });
+      expect(call.answerChars).toBeGreaterThan(0);
+    });
+
+    test("an error status, after a while; busy; cut off mid-stream; no connection", async () => {
+      const gateway = await failed((request, response) => setTimeout(() => json(504, { error: "SECRET-BODY" })(request, response), 300));
+      expect(gateway.call).toEqual({ why: "status", status: 504, seconds: expect.any(Number), contentType: "application/json", answerChars: 0 });
+      expect(gateway.line).toMatch(/^GenAI Studio call failed: an error status; HTTP 504, [01] s, content-type application\/json, 0 answer characters$/);
+      expect((await failed(json(429, { error: "SECRET-BODY" }))).call).toMatchObject({ why: "status", status: 429 });
+      expect((await failed(json(200, null))).call).toMatchObject({ why: "busy", status: 200, contentType: "application/json" });
+      expect(
+        (
+          await failed((_request, response) => {
+            response.writeHead(200, { "content-type": "text/event-stream" });
+            response.write(piece("SECRET-ANSWER"));
+            setTimeout(() => response.destroy(), 20);
+          })
+        ).call,
+      ).toMatchObject({ why: "closedEarly", status: 200, answerChars: 13 });
+      const nobody = await stand(() => undefined);
+      const closed = servers.pop()!;
+      await new Promise<void>((resolve) => closed.close(() => resolve()));
+      const lines: string[] = [];
+      await genaiModel({ baseUrl: nobody.base, model: "test-model", log: (line) => lines.push(line) }).complete(KEY, MESSAGES);
+      expect(lines).toEqual([expect.stringMatching(/^GenAI Studio call failed: no connection; no status, [01] s, content-type none, 0 answer characters$/)]);
+    });
+
+    test("a content-type is named only if it is one of a few known ones", async () => {
+      const echoed = await failed((_request, response) => {
+        response.writeHead(502, { "content-type": `text/${KEY}` });
+        response.end("SECRET-BODY");
+      });
+      expect(echoed.call.contentType).toBe("other");
+    });
+
+    test("an answer that succeeds logs only its usage line, and onFailedCall hears nothing", async () => {
+      const lines: string[] = [];
+      const calls: FailedCall[] = [];
+      const { base } = await stand(streamed([piece("Hi."), finished("stop"), DONE]));
+      await genaiModel({ baseUrl: base, model: "test-model", log: (line) => lines.push(line), onFailedCall: (call) => calls.push(call) }).complete(KEY, MESSAGES);
+      expect(lines).toEqual(["GenAI Studio answered: finish_reason stop, usage not given"]);
+      expect(calls).toEqual([]);
+    });
   });
 
   test("a web page with status 200: unavailable", async () => {

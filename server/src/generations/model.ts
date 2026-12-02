@@ -64,8 +64,13 @@ export interface GenaiOptions {
   readonly idleTimeoutMs?: number;
   /** KEY_CHECK_TIMEOUT_MS unless a test wants less. */
   readonly keyCheckTimeoutMs?: number;
-  /** Where each answer's usage is written (the server's log unless given): numbers only, never a key. */
+  /**
+   * Where each answer's usage, and each failed call's facts (failedCallText), are written: the
+   * server's log unless given. Numbers and fixed words only, never a key.
+   */
   readonly log?: (line: string) => void;
+  /** Hears each failed call's facts, as the log does: the eval puts them in its report. */
+  readonly onFailedCall?: (call: FailedCall) => void;
 }
 
 /**
@@ -209,7 +214,7 @@ const WHY_WORDS: Record<FailedCallWhy, string> = {
 
 /** A failed call's facts in a few words, the same in the log and in the eval's report. */
 export function failedCallText(call: FailedCall): string {
-  const status = call.status === null ? (call.why === "noConnection" || call.why === "unsendable" ? "no connection" : "no status yet") : `HTTP ${String(call.status)}`;
+  const status = call.status === null ? "no status" : `HTTP ${String(call.status)}`;
   return `${WHY_WORDS[call.why]}; ${status}, ${String(call.seconds)} s, content-type ${call.contentType ?? "none"}, ${String(call.answerChars)} answer characters`;
 }
 
@@ -424,7 +429,11 @@ export function genaiModel(options: GenaiOptions): Model {
         idleMs: options.idleTimeoutMs ?? IDLE_TIMEOUT_MS,
       };
       const answer = await streamChat(new URL(`${base}/chat/completions`), key, body, limits, call.signal);
-      if (!answer.ok) return answer.timedOut === true ? { ok: false, failure: answer.failure, timedOut: true } : { ok: false, failure: answer.failure };
+      if (!answer.ok) {
+        log(`GenAI Studio call failed: ${failedCallText(answer.call)}`);
+        options.onFailedCall?.(answer.call);
+        return answer.timedOut === true ? { ok: false, failure: answer.failure, timedOut: true } : { ok: false, failure: answer.failure };
+      }
       log(usageLine(answer.finishReason, answer.usage));
       return answer.finishReason === "length" ? { ok: true, text: answer.text, cutOff: true } : { ok: true, text: answer.text };
     },
