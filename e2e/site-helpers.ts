@@ -27,8 +27,10 @@ export async function joinPhone(another: Another, code: string, name: string): P
   await phone.getByLabel("Room Code").fill(code);
   await phone.getByLabel("Your name").fill(name);
   await phone.getByRole("button", { name: "Join" }).click();
-  await expect(phone.getByRole("heading", { name: `You're in, ${name}` })).toBeVisible();
-  // The Lobby's reminder that the site never asks for a password or an email address inside a Game, on every phone that joins.
+  // In the Lobby, with their own name at the top of the phone.
+  await expect(phone.locator(".play-lobby")).toBeVisible();
+  await expect(phone.locator(".play-who")).toContainText(name);
+  // The reminder that the site never asks for a password or an email address inside a Game, on every phone that joins.
   await expect(phone.getByText("BoilerGames never asks for a password or an email address inside a Game.")).toBeVisible();
   return phone;
 }
@@ -78,6 +80,12 @@ export async function waitOnTheScreen(screen: Page): Promise<void> {
   await screen.waitForTimeout(60);
 }
 
+/** The Host picks `title` from the Lobby's list, then starts it. */
+export async function startGame(screen: Page, title: string): Promise<void> {
+  await screen.getByRole("button", { name: `Choose ${title}`, exact: true }).click();
+  await screen.getByRole("button", { name: `Start ${title}`, exact: true }).click();
+}
+
 /** Plays until the Screen is back in the Lobby with a result. */
 export async function playToTheEnd(screen: Page, phones: readonly Page[]): Promise<void> {
   for (let round = 0; round < 400; round++) {
@@ -95,7 +103,7 @@ export async function startWith(context: BrowserContext, another: Another, names
   const { screen, code } = await openScreen(context);
   const phones: Page[] = [];
   for (const name of names) phones.push(await joinPhone(another, code, name));
-  await screen.getByRole("button", { name: `Start ${title}` }).click();
+  await startGame(screen, title);
   await expect(screen.locator(".screen-match .kit-view")).toBeVisible();
   for (const phone of phones) await expect(phone.locator(".kit-view")).toBeVisible();
   return { screen, code, phones };

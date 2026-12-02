@@ -3,7 +3,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
 import { APP } from "./origins.js";
-import { actOnce, joinLate, joinPhone, openScreen, playToTheEnd, scribble, startWith, waitOnTheScreen } from "./site-helpers.js";
+import { actOnce, joinLate, joinPhone, openScreen, playToTheEnd, scribble, startGame, startWith, waitOnTheScreen } from "./site-helpers.js";
 
 for (const [id, title] of [
   ["sum-it-up", "Sum It Up"],
@@ -13,14 +13,14 @@ for (const [id, title] of [
   test(`plays ${title} to its end with one Screen and three phones`, async ({ context, another }) => {
     const { screen, code } = await openScreen(context);
     const phones = [await joinPhone(another, code, "Ada"), await joinPhone(another, code, "Ben"), await joinPhone(another, code, "Cy")];
-    await screen.getByRole("button", { name: `Start ${title}` }).click();
+    await startGame(screen, title);
     await expect(screen.locator(".screen-match .kit-view")).toBeVisible();
     await playToTheEnd(screen, phones);
     await expect(screen.locator(".page-notice")).toHaveText([]);
-    await expect(screen.locator(".screen-result")).toContainText(`${title}: It finished.`);
+    await expect(screen.locator(".screen-result")).toContainText(`${title} finished`);
     // The Official games end with scores only: the top score wins.
-    await expect(screen.locator(".screen-result")).toContainText("Won by");
-    for (const phone of phones) await expect(phone.getByText("Waiting for the Host to start a Game.")).toBeVisible();
+    await expect(screen.locator(".screen-won")).toContainText(/wins?$/);
+    for (const phone of phones) await expect(phone.locator(".play-lobby")).toBeVisible();
   });
 }
 
@@ -35,7 +35,7 @@ test("the Screen reloads mid-Match and the Match carries on", async ({ context, 
   await expect(phones[0]!.getByText('You wrote "lanterns"')).toBeVisible();
   await playToTheEnd(screen, phones);
   await expect(screen.locator(".page-notice")).toHaveText([]);
-  await expect(screen.locator(".screen-result")).toContainText("Sum It Up: It finished.");
+  await expect(screen.locator(".screen-result")).toContainText("Sum It Up finished");
 });
 
 test("a phone reloads and keeps its Seat and its View", async ({ context, another }) => {
@@ -47,7 +47,7 @@ test("a phone reloads and keeps its Seat and its View", async ({ context, anothe
   await expect(ben.locator(".kit-text[data-tone=accent]")).toHaveText(secret!);
   await expect(screen.locator(".kit-players li")).toHaveCount(3);
   await playToTheEnd(screen, phones);
-  await expect(screen.locator(".screen-result")).toContainText("Scribble Pick: It finished.");
+  await expect(screen.locator(".screen-result")).toContainText("Scribble Pick finished");
 });
 
 test("the Host removes a Player: their phone is told, and the Seat is gone", async ({ context, another }) => {
@@ -56,7 +56,7 @@ test("the Host removes a Player: their phone is told, and the Seat is gone", asy
   const ben = await joinPhone(another, code, "Ben");
   await screen.getByRole("button", { name: "Remove Ben" }).click();
   await expect(ben.getByText("The Host removed you from the Room.")).toBeVisible();
-  await expect(screen.locator(".screen-seats li")).toHaveCount(1);
+  await expect(screen.locator(".screen-seat")).toHaveCount(1);
 });
 
 test("a latecomer plays at once in a Game that takes them, and waits for the next Match in one that doesn't", async ({ context, another }) => {
@@ -72,23 +72,23 @@ test("a latecomer plays at once in a Game that takes them, and waits for the nex
     await screen.waitForTimeout(100);
     if (!acted) await waitOnTheScreen(screen);
   }
-  await expect(screen.locator(".screen-result")).toContainText("Allotments: It finished.");
+  await expect(screen.locator(".screen-result")).toContainText("Allotments finished");
   // Dee's score is her biggest patch: at least 1 means she had turns and claimed plots.
-  await expect(screen.locator(".screen-result")).toContainText(/Dee: [1-9]/);
+  await expect(screen.locator(".screen-scores li").filter({ hasText: "Dee" }).locator(".screen-points")).toHaveText(/^[1-9]/);
 
   // Scribble Pick doesn't: Eve waits for the next Match.
-  await screen.getByRole("button", { name: "Start Scribble Pick" }).click();
+  await startGame(screen, "Scribble Pick");
   await expect(dee.locator(".kit-pad")).toBeVisible();
   const eve = await joinLate(another, code, "Eve");
-  await expect(eve.getByText("You're in from the next Match. Scribble Pick is on now.")).toBeVisible();
+  await expect(eve.getByText("A Match of Scribble Pick is on. You play from the next Match.")).toBeVisible();
   await expect(eve.locator(".kit-view")).toHaveCount(0);
 });
 
 test("the Host stops a Match: everyone is back in the Lobby, and the Screen says it was stopped", async ({ context, another }) => {
   const { screen, phones } = await startWith(context, another, ["Ada", "Ben", "Cy"], "Sum It Up");
   await screen.getByRole("button", { name: "Stop" }).click();
-  await expect(screen.locator(".screen-result")).toContainText("Sum It Up: The Host stopped it.");
-  for (const phone of phones) await expect(phone.getByText("Waiting for the Host to start a Game.")).toBeVisible();
+  await expect(screen.locator(".screen-result")).toContainText("Sum It Up was stopped");
+  for (const phone of phones) await expect(phone.locator(".play-lobby")).toBeVisible();
 });
 
 test("a second tab taking a phone's Seat: the first says so and doesn't take it back", async ({ context, another }) => {
@@ -96,10 +96,11 @@ test("a second tab taking a phone's Seat: the first says so and doesn't take it 
   const ada = await joinPhone(another, code, "Ada");
   const second = await ada.context().newPage();
   await second.goto(`${APP}/play`);
-  await expect(second.getByRole("heading", { name: "You're in, Ada" })).toBeVisible();
+  await expect(second.getByRole("heading", { name: "You're in" })).toBeVisible();
+  await expect(second.locator(".play-who")).toContainText("Ada");
   await expect(ada.getByText("Your Seat is open in another tab or on another device.")).toBeVisible();
   await ada.waitForTimeout(1_500);
-  await expect(second.getByRole("heading", { name: "You're in, Ada" })).toBeVisible();
+  await expect(second.getByRole("heading", { name: "You're in" })).toBeVisible();
 });
 
 test("the Screen's socket drops mid-Match and comes back: phones catch up, newcomers are seen, and a Match stopped meanwhile ends for everyone", async ({ context, another }) => {
@@ -137,7 +138,7 @@ test("the Screen's socket drops mid-Match and comes back: phones catch up, newco
   await cutTheScreen();
   await screen.getByRole("button", { name: "Stop" }).click();
   cut = false;
-  for (const phone of [...phones, dee]) await expect(phone.getByText("Waiting for the Host to start a Game.")).toBeVisible({ timeout: 15_000 });
+  for (const phone of [...phones, dee]) await expect(phone.locator(".play-lobby")).toBeVisible({ timeout: 15_000 });
 });
 
 test("a phone that sends too much at once is told to slow down, and keeps its Seat and its View", async ({ context, another }) => {
@@ -236,7 +237,7 @@ for (const [title, family, file] of [
       held.push(await holdFonts(phone));
       phones.push(phone);
     }
-    await screen.getByRole("button", { name: `Start ${title}` }).click();
+    await startGame(screen, title);
     for (const p of phones) await expect(p.locator(".kit-view .kit-text").first()).toBeVisible();
     // The phone with something to tap (in Allotments, only the one whose turn it is).
     const phone = (await Promise.all(phones.map(async (p) => ((await controls(p)).length > 0 ? p : undefined)))).find((p) => p !== undefined)!;
@@ -264,11 +265,11 @@ for (const [title, family, file] of [
 }
 
 for (const [title, names, removed, ending] of [
-  ["Sum It Up", ["Ada", "Ben", "Cy", "Dee"], "Dee", "It finished."],
-  ["Scribble Pick", ["Ada", "Ben", "Cy"], "Cy", "Too few Players were left."],
-  ["Allotments", ["Ada", "Ben", "Cy"], "Cy", "It finished."],
+  ["Sum It Up", ["Ada", "Ben", "Cy", "Dee"], "Dee", "finished"],
+  ["Scribble Pick", ["Ada", "Ben", "Cy"], "Cy", "ended: too few Players were left"],
+  ["Allotments", ["Ada", "Ben", "Cy"], "Cy", "finished"],
 ] as const) {
-  test(`the Host removes a Player during ${title}: the Game hears a leave, and the Match ${ending === "It finished." ? "plays on" : "ends with too few Players"}`, async ({ context, another }) => {
+  test(`the Host removes a Player during ${title}: the Game hears a leave, and the Match ${ending === "finished" ? "plays on" : "ends with too few Players"}`, async ({ context, another }) => {
     const { screen, phones } = await startWith(context, another, names, title);
     await actOnce(phones[0]!);
     await screen.getByRole("button", { name: "Remove a Player…" }).click();
@@ -278,7 +279,7 @@ for (const [title, names, removed, ending] of [
     const gone = phones[(names as readonly string[]).indexOf(removed)]!;
     await expect(gone.getByText("The Host removed you from the Room.")).toBeVisible();
     await playToTheEnd(screen, phones.filter((p) => p !== gone));
-    await expect(screen.locator(".screen-result")).toContainText(`${title}: ${ending}`);
-    await expect(screen.locator(".screen-seats li")).toHaveCount(names.length - 1);
+    await expect(screen.locator(".screen-result")).toContainText(`${title} ${ending}`);
+    await expect(screen.locator(".screen-seat")).toHaveCount(names.length - 1);
   });
 }

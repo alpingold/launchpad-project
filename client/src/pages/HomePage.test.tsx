@@ -1,0 +1,60 @@
+// The home page's shelf: the first few Games of the Library's list, in the Library's order.
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, test } from "vitest";
+import type { LibraryEntry } from "../library/library-api.js";
+import { HomePage, Shelf } from "./HomePage.js";
+
+const game = (title: string, extra: Partial<LibraryEntry> = {}): LibraryEntry => ({
+  id: title.toLowerCase().replace(/\W+/g, "-"),
+  playId: title,
+  title,
+  players: { min: 3, max: 8 },
+  description: "",
+  creator: null,
+  madeBy: "Official",
+  publishedAt: null,
+  plays: 0,
+  ...extra,
+});
+
+/** What the page says, without its tags. */
+const words = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+/** The titles on the shelf, in the order shown. */
+const titles = (html: string) => [...html.matchAll(/class="home-card-title"[^>]*>([^<]+)</g)].map((found) => found[1]);
+
+test("the shelf shows the first four Games in the Library's order, whatever order the list arrived in", () => {
+  const html = renderToStaticMarkup(<Shelf entries={[game("Quips"), game("Allotments"), game("Zinnia"), game("Best Word"), game("Sum It Up"), game("Doodles")]} />);
+  // The Library's own order is A to Z (library/shown.ts).
+  expect(titles(html)).toEqual(["Allotments", "Best Word", "Doodles", "Quips"]);
+});
+
+test("the shelf says how many Games the Library has, on its link to the rest", () => {
+  const html = renderToStaticMarkup(<Shelf entries={[game("A"), game("B"), game("C"), game("D"), game("E"), game("F")]} />);
+  expect(html).toContain('<a href="/library">See all 6 Games in the Library</a>');
+  expect(renderToStaticMarkup(<Shelf entries={[game("A")]} />)).toContain('<a href="/library">See the 1 Game in the Library</a>');
+});
+
+test("each Game on the shelf links to its page and says who made it, how, and for how many", () => {
+  const html = renderToStaticMarkup(
+    <Shelf entries={[game("Allotments"), game("Liar's Lecture", { creator: "Wren Halloway", madeBy: "AI-made", players: { min: 4, max: 10 } }), game("Dorm Detective", { creator: "quietkazoo", madeBy: "Uploaded" })]} />,
+  );
+  expect(html).toContain('href="/library/allotments"');
+  const said = words(html);
+  expect(said).toContain("Allotments 3 to 8 players made by BoilerGames Official");
+  expect(said).toContain("Liar&#x27;s Lecture 4 to 10 players made by Wren Halloway AI-made");
+  expect(said).toContain("Dorm Detective 3 to 8 players made by quietkazoo Uploaded");
+});
+
+test("with no Games published the shelf shows nothing, and the page still has both ways in", () => {
+  expect(renderToStaticMarkup(<Shelf entries={[]} />)).toBe("");
+  const page = renderToStaticMarkup(<HomePage />);
+  expect(page).not.toContain("From the Library");
+  expect(page).toContain('href="/screen"');
+  expect(page).toContain('aria-label="Room Code"');
+});
+
+test("the home page has what a phone needs: joining, and for a Host the advice to use a laptop with a way to open a Room anyway", () => {
+  const page = renderToStaticMarkup(<HomePage />);
+  expect(words(page)).toContain("Do this on the laptop that is plugged into the TV, not on a phone.");
+  expect(page).toMatch(/<a [^>]*href="\/screen"[^>]*>.*Open a Room here anyway/);
+});

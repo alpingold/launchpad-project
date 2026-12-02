@@ -7,6 +7,12 @@ import type { LibraryEntry } from "./library-api.js";
 
 export type LibrarySort = "az" | "newest" | "played";
 
+/**
+ * The Library's own order: how its list is sorted before a visitor picks another. The home page's
+ * shelf shows the first few Games in this order, so the two change together.
+ */
+export const LIBRARY_ORDER: LibrarySort = "az";
+
 export interface LibraryChoice {
   /** Words to find in a title, a description or a Creator's name; empty for every Game. */
   readonly search: string;

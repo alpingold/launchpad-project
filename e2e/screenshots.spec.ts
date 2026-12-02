@@ -1,13 +1,14 @@
 // Screenshots of the site for the owner, not a test: the Lobby, and each Official game mid-Match on
 // the Screen and on a phone, in each Game's own Look and in the site's default Look. Runs only when
 // asked: SCREENSHOTS=1 npx playwright test -c e2e/playwright.config.ts screenshots --project=chromium
-// The pictures go to .scratch/rewrite/screenshots/ (kept out of git).
+// The pictures go to .scratch/rewrite/screenshots/ (kept out of git), or to the folder SHOTS_DIR names.
 import type { BrowserContext, Page } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "./fixtures.js";
 import { APP } from "./origins.js";
+import { startGame } from "./site-helpers.js";
 
-const OUT = fileURLToPath(new URL("../.scratch/rewrite/screenshots/", import.meta.url));
+const OUT = process.env["SHOTS_DIR"] !== undefined ? `${process.env["SHOTS_DIR"].replace(/\/$/, "")}/` : fileURLToPath(new URL("../.scratch/rewrite/screenshots/", import.meta.url));
 const SCREEN = { viewport: { width: 1280, height: 720 } };
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, deviceScaleFactor: 2 };
 
@@ -40,7 +41,7 @@ async function join(another: (name: string, options?: object) => Promise<Browser
   await phone.getByLabel("Room Code").fill(code);
   await phone.getByLabel("Your name").fill(name);
   await phone.getByRole("button", { name: "Join" }).click();
-  await expect(phone.getByRole("heading", { name: `You're in, ${name}` })).toBeVisible();
+  await expect(phone.locator(".play-lobby")).toBeVisible();
   return phone;
 }
 
@@ -66,7 +67,7 @@ for (const look of ["own", "default"] as const) {
     }
 
     // Sum It Up: writing, then voting.
-    await screen.getByRole("button", { name: "Start Sum It Up" }).click();
+    await startGame(screen, "Sum It Up");
     await expect(ben!.locator(".kit-text-input")).toBeVisible();
     await ada!.locator(".kit-text-input input").fill("soggy");
     await ada!.locator(".kit-text-input button").click();
@@ -82,7 +83,7 @@ for (const look of ["own", "default"] as const) {
     await screen.getByRole("button", { name: "Stop" }).click();
 
     // Scribble Pick: drawing, then picking.
-    await screen.getByRole("button", { name: "Start Scribble Pick" }).click();
+    await startGame(screen, "Scribble Pick");
     await expect(ada!.locator(".kit-pad")).toBeVisible();
     await scribble(ada!);
     await shoot(ada!, `scribble-pick-${look}-phone-drawing`);
@@ -103,7 +104,7 @@ for (const look of ["own", "default"] as const) {
     await screen.getByRole("button", { name: "Stop" }).click();
 
     // Allotments: a few turns in.
-    await screen.getByRole("button", { name: "Start Allotments" }).click();
+    await startGame(screen, "Allotments");
     for (let turn = 0; turn < 7; turn++) {
       for (const phone of [ada!, ben!, cy!]) {
         const plot = phone.locator('.kit-picture [role="button"]');
@@ -142,13 +143,13 @@ test("screenshots, crowded: the most Players, the longest names and words, a nar
     await phone.getByLabel("Room Code").fill(code);
     await phone.getByLabel("Your name").fill(name);
     await phone.getByRole("button", { name: "Join" }).click();
-    await expect(phone.getByRole("heading", { name: /You're in/ })).toBeVisible();
+    await expect(phone.locator(".play-lobby")).toBeVisible();
     phones.push(phone);
   }
   await shoot(screen, "crowded-lobby-screen");
 
   // Sum It Up, 8 Players, every word 24 characters: the vote has 7 long buttons.
-  await screen.getByRole("button", { name: "Start Sum It Up" }).click();
+  await startGame(screen, "Sum It Up");
   for (const [i, phone] of phones.entries()) {
     await phone.locator(".kit-text-input input").fill(`${"abcdefgh"[i]}${"extraordinarilywordy"}xyz`.slice(0, 24));
     await phone.locator(".kit-text-input button").click();
@@ -159,7 +160,7 @@ test("screenshots, crowded: the most Players, the longest names and words, a nar
   await screen.getByRole("button", { name: "Stop" }).click();
 
   // Scribble Pick, 8 Players: the picking Screen and a narrow phone's four choices.
-  await screen.getByRole("button", { name: "Start Scribble Pick" }).click();
+  await startGame(screen, "Scribble Pick");
   for (const phone of phones) {
     await expect(phone.locator(".kit-pad")).toBeVisible();
     await scribble(phone);
@@ -177,7 +178,7 @@ test("screenshots, crowded: the most Players, the longest names and words, a nar
 
   // Allotments holds 6: two phones leave the Room first.
   for (const phone of phones.slice(6)) await phone.getByRole("button", { name: "Leave the Room" }).click();
-  await screen.getByRole("button", { name: "Start Allotments" }).click();
+  await startGame(screen, "Allotments");
   for (let turn = 0; turn < 12; turn++) {
     for (const phone of phones.slice(0, 6)) {
       const plot = phone.locator('.kit-picture [role="button"]');
@@ -190,4 +191,135 @@ test("screenshots, crowded: the most Players, the longest names and words, a nar
   }
   await shoot(screen, "crowded-allotments-screen");
   await shoot(phones[0]!, "crowded-allotments-phone");
+});
+
+const LAPTOP = { viewport: { width: 1440, height: 900 } };
+
+/** The whole page, however long: for pages that scroll. */
+async function shootAll(page: Page, name: string): Promise<void> {
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: `${OUT}${name}.png`, fullPage: true });
+}
+
+test("screenshots, the pages people play on: home, the Screen and the phone, from joining to the result", async ({ another }) => {
+  test.setTimeout(240_000);
+  // Home, at a laptop's width and a phone's.
+  const laptop = await (await another("home-laptop", LAPTOP)).newPage();
+  await laptop.goto(APP);
+  await expect(laptop.locator(".home-card").first()).toBeVisible();
+  await shootAll(laptop, "home-laptop");
+  const homePhone = await (await another("home-phone", PHONE)).newPage();
+  await homePhone.goto(APP);
+  await expect(homePhone.locator(".home-card").first()).toBeVisible();
+  await shootAll(homePhone, "home-phone");
+
+  // The Screen's Lobby, empty, then with Players; the phone's join form and Lobby.
+  const { screen, code } = await openScreen(another, "own");
+  await shoot(screen, "screen-lobby-empty");
+  const joining = await (await another("joining", PHONE)).newPage();
+  await joining.goto(`${APP}/play`);
+  await shoot(joining, "phone-join-empty");
+  await joining.getByLabel("Room Code").fill(code);
+  await joining.getByLabel("Your name").fill("Priya");
+  await shoot(joining, "phone-join-filled");
+  await joining.getByRole("button", { name: "Join" }).click();
+  await expect(joining.locator(".play-lobby")).toBeVisible();
+  const priya = joining;
+  const others: Page[] = [];
+  for (const name of ["Marco", "Jun", "Dima", "Ava K.", "Teo", "Hana"]) others.push(await join(another, code, name, "play"));
+  // Dima's phone goes away: the strip turns grey.
+  await others[2]!.context().close();
+  await expect(screen.locator('.screen-seat[data-connected="false"]')).toHaveCount(1);
+  await shoot(screen, "screen-lobby-nothing-chosen");
+  await screen.getByRole("button", { name: "Choose Sum It Up", exact: true }).click();
+  await shoot(screen, "screen-lobby-chosen");
+  await shoot(priya, "phone-lobby");
+  await screen.setViewportSize({ width: 1920, height: 1080 });
+  await shoot(screen, "screen-lobby-chosen-1080p");
+  await screen.setViewportSize({ width: 1280, height: 720 });
+
+  // A Match: the site's band, and the Game's own Look below it.
+  await startGame(screen, "Sum It Up");
+  await expect(priya.locator(".kit-text-input")).toBeVisible();
+  await shoot(screen, "screen-match");
+  await shoot(priya, "phone-match");
+  // Someone who arrives now, in a Game that takes no latecomers, waits; Sum It Up takes them, so use the next Game for that.
+  const players = [priya, ...others.filter((_, index) => index !== 2)];
+  for (const [index, phone] of players.entries()) {
+    await phone.locator(".kit-text-input input").fill(["soggy", "regret", "perfection", "lanterns", "pickles", "thunder"][index]!);
+    await phone.locator(".kit-text-input button").click();
+  }
+  // Play it out: everyone votes each round until the Screen is back in its Lobby with a result.
+  for (let round = 0; round < 300 && (await screen.locator(".screen-result").count()) === 0; round++) {
+    for (const phone of players) {
+      const input = phone.locator(".kit-text-input input");
+      if ((await input.count()) > 0) {
+        await input.fill(`word${round}`);
+        await phone.locator(".kit-text-input button").click();
+        continue;
+      }
+      const button = phone.locator("button.kit-button:not([disabled])");
+      if ((await button.count()) > 0) await button.first().click();
+    }
+    await screen.waitForTimeout(700);
+  }
+  await expect(screen.locator(".screen-result")).toBeVisible();
+  await shootAll(screen, "screen-result");
+  await shoot(priya, "phone-result");
+  await screen.setViewportSize({ width: 1920, height: 1080 });
+  await shootAll(screen, "screen-result-1080p");
+  await screen.setViewportSize({ width: 1280, height: 720 });
+
+  // A latecomer to a Game that doesn't take them.
+  await startGame(screen, "Scribble Pick");
+  await expect(priya.locator(".kit-pad")).toBeVisible();
+  await shoot(priya, "phone-match-drawing");
+  const late = await (await another("late", PHONE)).newPage();
+  await late.goto(`${APP}/play?code=${code}`);
+  await late.getByLabel("Your name").fill("Kofi");
+  await late.getByRole("button", { name: "Join" }).click();
+  await expect(late.getByRole("heading", { name: "You have a Seat" })).toBeVisible();
+  await shoot(late, "phone-latecomer");
+  await screen.getByRole("button", { name: "Stop" }).click();
+  await expect(screen.locator(".screen-result")).toContainText("was stopped");
+  await shootAll(screen, "screen-result-stopped");
+  await shoot(priya, "phone-result-stopped");
+
+  // A phone that lost its connection.
+  const lost = await (await another("lost", PHONE)).newPage();
+  let cut = false;
+  const routes: { close(): Promise<void> }[] = [];
+  await lost.routeWebSocket(/\/ws$/, async (ws) => {
+    if (cut) return void (await ws.close());
+    const server = ws.connectToServer();
+    routes.push({ close: async () => (await ws.close(), await server.close()) });
+  });
+  await lost.goto(`${APP}/play?code=${code}`);
+  await lost.getByLabel("Your name").fill("Odalys");
+  await lost.getByRole("button", { name: "Join" }).click();
+  await expect(lost.locator(".play-lobby")).toBeVisible();
+  cut = true;
+  for (const route of routes.splice(0)) await route.close();
+  await expect(lost.getByRole("heading", { name: "Lost the connection" })).toBeVisible();
+  await shoot(lost, "phone-lost-connection");
+
+  // A wrong code on the join form.
+  const wrong = await (await another("wrong", PHONE)).newPage();
+  await wrong.goto(`${APP}/play`);
+  await wrong.getByLabel("Room Code").fill(code === "ZZZZ" ? "YYYY" : "ZZZZ");
+  await wrong.getByLabel("Your name").fill("Bram");
+  await wrong.getByRole("button", { name: "Join" }).click();
+  await expect(wrong.locator(".page-notice")).toBeVisible();
+  await shoot(wrong, "phone-join-wrong-code");
+
+  // The Screen when no Room could be opened, and a Host's Lobby on a phone.
+  const cant = await (await another("cant", SCREEN)).newPage();
+  await cant.route("**/api/config", (route) => route.fulfill({ status: 500, body: "no" }));
+  await cant.goto(`${APP}/screen`);
+  await expect(cant.getByRole("heading", { name: "Can't open a Room right now" })).toBeVisible();
+  await shoot(cant, "screen-cant-open");
+  const hostPhone = await (await another("host-phone", PHONE)).newPage();
+  await hostPhone.goto(`${APP}/screen`);
+  await expect(hostPhone.getByLabel("Room Code")).toBeVisible();
+  await shootAll(hostPhone, "screen-lobby-on-a-phone");
 });

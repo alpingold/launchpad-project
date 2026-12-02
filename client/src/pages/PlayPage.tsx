@@ -1,10 +1,19 @@
-// A phone: join a Room, then the Lobby ("you're in"), then the Controller. PhoneSeat does the work.
-import { MAX_NAME_LENGTH } from "@boilergames/protocol";
-import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
+// A phone: join a Room, then the Lobby ("you're in"), then the Controller, then the result.
+// PhoneSeat does the work; `Phone` draws whatever its state says.
+//
+// Once a phone has a Seat, the top of the page is the site's own band and stays put: the Player's
+// name on a strip in their Seat's colour (the same one the Screen shows, so they can find
+// themselves there), the Room Code, and the line about passwords. Nothing in the band can be
+// tapped. Below it, during a Match, everything is the Game's, in the Game's own Look.
+import { MAX_NAME_LENGTH, MAX_SEATS, type Room } from "@boilergames/protocol";
+import { useEffect, useId, useMemo, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { View } from "../kit/View.js";
-import { PhoneSeat } from "../play/phone-seat.js";
+import { PhoneSeat, type PhoneState } from "../play/phone-seat.js";
+import { summarise } from "./match-result.js";
 import { Notice } from "./Notice.js";
 import { PageShell } from "./PageShell.js";
+import { seatNumber } from "./seat-colour.js";
+import { CODE_LETTERS, CodeField, NameStrip, SiteNav } from "./site-parts.js";
 
 export function PlayPage() {
   const seat = useMemo(() => new PhoneSeat(), []);
@@ -13,70 +22,205 @@ export function PlayPage() {
     (listener) => seat.subscribe(listener),
     () => seat.state,
   );
+  // /play?code=FWKP: the home page's Join box carries the code here.
+  const code = useMemo(() => new URLSearchParams(location.search).get("code") ?? "", []);
+  return <Phone state={state} code={code} onJoin={(typed, name) => seat.join(typed, name)} onAct={(action) => seat.act(action)} onLeave={() => seat.leave()} onTryNow={() => seat.tryNow()} />;
+}
+
+export function Phone({
+  state,
+  code = "",
+  onJoin,
+  onAct,
+  onLeave,
+  onTryNow,
+}: {
+  state: PhoneState;
+  /** A Room Code to start the join form with. */
+  code?: string;
+  onJoin: (code: string, name: string) => void;
+  onAct: (action: unknown) => void;
+  onLeave: () => void;
+  onTryNow: () => void;
+}) {
   const names = useMemo(() => new Map((state.room?.seats ?? []).map((s) => [s.id, s.name])), [state.room]);
 
-  if (state.phase === "form" || state.phase === "gone") {
+  if (state.phase === "gone") {
     return (
-      <PageShell foot="close">
+      <PageShell name="play-form" foot="close">
+        <SiteNav />
+        <h1>This Seat is open somewhere else</h1>
         <Notice>{state.notice}</Notice>
-        {state.phase === "gone" ? null : <JoinForm onJoin={(code, name) => seat.join(code, name)} />}
+        <p>This page has stopped.</p>
+        <a className="page-button page-button-quiet" href="/">
+          Go to the home page
+        </a>
+      </PageShell>
+    );
+  }
+  if (state.phase === "form") {
+    return (
+      <PageShell name="play-form" foot="close">
+        <SiteNav />
+        <JoinForm code={code} onJoin={onJoin} />
+        <Notice>{state.notice}</Notice>
       </PageShell>
     );
   }
   const room = state.room;
-  if (state.phase === "joining" || room === null) return <PageShell foot="none">Joining…</PageShell>;
+  if (state.phase === "joining" || room === null || state.seatId === null) return <PageShell foot="none">Joining…</PageShell>;
   const me = room.seats.find((s) => s.id === state.seatId);
   const away = room.screenConnected ? null : <Notice>Waiting for the Screen…</Notice>;
-  const offline = state.online ? null : <Notice>Reconnecting…</Notice>;
   const notice = <Notice>{state.notice}</Notice>;
+  const playing = room.match !== null && state.view !== null;
 
-  if (room.match !== null && state.view !== null) {
-    return (
-      <main className="play-match">
-        {offline}
-        {away}
-        {notice}
-        <View kind="controller" view={state.view} look={room.match.look} names={names} timerEndsAt={state.timerEndsAt} onAction={(action) => seat.act(action)} />
-      </main>
-    );
-  }
   return (
-    <PageShell foot="close">
-      {offline}
-      {away}
-      {notice}
-      <h1>You're in{me === undefined ? "" : `, ${me.name}`}</h1>
-      <p>Room {room.code}</p>
-      {room.match === null ? <p>Waiting for the Host to start a Game.</p> : <p>You're in from the next Match. {room.match.title} is on now.</p>}
-      <button type="button" className="page-button page-button-quiet" onClick={() => seat.leave()}>
-        Leave the Room
-      </button>
-      {/* The site's own page says it, in the Lobby, never a Game's View: a Game written by a stranger
-          could put up a form that asks, and this is what a Player has to go on. */}
-      <p className="page-quiet">BoilerGames never asks for a password or an email address inside a Game.</p>
-    </PageShell>
+    <main className="play-seat">
+      <header className="play-top">
+        <div className="play-who">
+          <NameStrip seatId={state.seatId} name={me?.name ?? "You"} />
+          <span className="play-room">
+            Room <b>{room.code}</b>
+          </span>
+        </div>
+        <p className="play-safe">BoilerGames never asks for a password or an email address inside a Game.</p>
+      </header>
+      {state.online ? null : (
+        <section className="play-area play-lost" role="status">
+          <h1>Lost the connection</h1>
+          <p>Trying again every few seconds. Your Seat is kept, so stay on this page.</p>
+          <span className="play-spacer" />
+          <button type="button" className="page-button page-button-quiet page-button-big" onClick={onTryNow}>
+            Try now
+          </button>
+        </section>
+      )}
+      {room.match !== null && state.view !== null ? (
+        // While the connection is lost the Controller is hidden, not taken away: a tap couldn't be
+        // sent, and what the Player had typed is still there when the connection is back.
+        <div className="play-match" hidden={!state.online}>
+          {away}
+          {notice}
+          <View kind="controller" view={state.view} look={room.match.look} names={names} timerEndsAt={state.timerEndsAt} onAction={onAct} />
+        </div>
+      ) : null}
+      {playing || !state.online ? null : (
+        <section className="play-area play-lobby">
+          {away}
+          {notice}
+          <PhoneLobby room={room} seatId={state.seatId} name={me?.name ?? "You"} names={names} />
+          <button type="button" className="page-button page-button-quiet" onClick={onLeave}>
+            Leave the Room
+          </button>
+          <footer className="site-foot site-foot-close">
+            <a href="/privacy">Privacy</a>
+          </footer>
+        </section>
+      )}
+    </main>
   );
 }
 
-function JoinForm({ onJoin }: { onJoin: (code: string, name: string) => void }) {
-  const [code, setCode] = useState("");
+/** One line of the phone's Lobby: what it is, and its value. */
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <p className="play-fact">
+      <span>{label}</span> <b>{children}</b>
+    </p>
+  );
+}
+
+/**
+ * What a seated phone shows when it has no Controller: a latecomer's wait while a Match is on, the
+ * last Match's result with this Player's own score and place, or "You're in".
+ */
+function PhoneLobby({ room, seatId, name, names }: { room: Room; seatId: string; name: string; names: ReadonlyMap<string, string> }) {
+  const players = (
+    <Fact label="Players">
+      {room.seats.length} of {MAX_SEATS} Seats
+    </Fact>
+  );
+  const seat = <Fact label="Your Seat">{seatNumber(seatId)}</Fact>;
+  if (room.match !== null) {
+    return (
+      <>
+        <p className="play-big-strip">
+          <NameStrip seatId={seatId} name={name} />
+        </p>
+        <h1>You have a Seat</h1>
+        <p className="play-words">A Match of {room.match.title} is on. You play from the next Match. Watch the Screen until then.</p>
+        <span className="play-spacer" />
+        <Fact label="Playing now">{room.match.title}</Fact>
+        {seat}
+      </>
+    );
+  }
+  if (room.lastMatch !== null) {
+    const summary = summarise(room.lastMatch, names);
+    const mine = summary.standings.find((standing) => standing.id === seatId);
+    return (
+      <>
+        {summary.wonLine === null ? <h1>{summary.headline}</h1> : <p className="site-label">{summary.headline}</p>}
+        {summary.wonLine === null ? null : <h1>{summary.wonLine}</h1>}
+        <p className="play-words">{summary.standings.length === 0 ? "The Host can start another Match." : "The scores are on the Screen. The Host can start another Match."}</p>
+        <span className="play-spacer" />
+        {mine === undefined ? null : (
+          <>
+            <Fact label="Your score">{mine.score}</Fact>
+            <Fact label="Your place">
+              {mine.place} of {summary.standings.length}
+            </Fact>
+          </>
+        )}
+        {players}
+        {seat}
+      </>
+    );
+  }
+  return (
+    <>
+      <p className="play-big-strip">
+        <NameStrip seatId={seatId} name={name} />
+      </p>
+      <h1>You're in</h1>
+      <p className="play-words">Look for your name on the Screen. The Host is picking a Game.</p>
+      <span className="play-spacer" />
+      {players}
+      {seat}
+    </>
+  );
+}
+
+function JoinForm({ code: startCode, onJoin }: { code: string; onJoin: (code: string, name: string) => void }) {
+  const [code, setCode] = useState(startCode.toUpperCase().slice(0, CODE_LETTERS));
   const [name, setName] = useState("");
+  const codeId = useId();
+  const nameId = useId();
+  const ready = code.trim().length === CODE_LETTERS && name.trim() !== "";
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (code.trim().length === 4 && name.trim() !== "") onJoin(code, name);
+    if (ready) onJoin(code, name);
   };
   return (
     <form className="play-join" onSubmit={submit}>
       <h1>Join a Room</h1>
-      <label>
-        Room Code
-        <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={4} autoCapitalize="characters" autoComplete="off" inputMode="text" />
-      </label>
-      <label>
-        Your name
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={MAX_NAME_LENGTH} autoComplete="nickname" />
-      </label>
-      <button className="page-button" type="submit" disabled={code.trim().length !== 4 || name.trim() === ""}>
+      <div className="play-field">
+        <label className="site-label" htmlFor={codeId}>
+          Room Code, from the Screen
+        </label>
+        <CodeField id={codeId} value={code} onChange={setCode} />
+      </div>
+      <div className="play-field">
+        <label className="site-label" htmlFor={nameId}>
+          Your name
+        </label>
+        {/* Written the way it will appear on the Screen. */}
+        <input id={nameId} className="play-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={MAX_NAME_LENGTH} autoComplete="nickname" aria-describedby={`${nameId}-hint`} />
+        <p id={`${nameId}-hint`} className="page-quiet">
+          Everyone in the room will see it on the Screen.
+        </p>
+      </div>
+      <button className="page-button page-button-big" type="submit" disabled={!ready}>
         Join
       </button>
     </form>

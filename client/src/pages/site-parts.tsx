@@ -1,0 +1,77 @@
+// Small pieces more than one page of the site draws: the top of a page, a Player's name on its
+// strip of tape, the label that says how a Game was made, and the four boxes a Room Code is typed
+// into. How each looks is in pages.css.
+import type { CSSProperties } from "react";
+import { SignedInLine } from "../account/SignedInLine.js";
+import type { LibraryEntry } from "../library/library-api.js";
+import { seatColour } from "./seat-colour.js";
+
+/** A Room Code is four letters. */
+export const CODE_LETTERS = 4;
+
+/** The top of a page: the site's name, the Library, and who is signed in. */
+export function SiteNav() {
+  return (
+    <header className="site-nav">
+      <a className="site-wordmark" href="/" aria-label="BoilerGames">
+        Boiler<b>Games</b>
+      </a>
+      <nav className="site-nav-links" aria-label="The site">
+        <a className="site-nav-library" href="/library">
+          <span className="site-wide-only">Browse the </span>Library
+        </a>
+        <SignedInLine />
+      </nav>
+    </header>
+  );
+}
+
+/**
+ * A Player's name on a strip of tape in their Seat's colour (seat-colour.ts). The site's own pages
+ * only: a Game's View never draws one.
+ */
+export function NameStrip({ seatId, name }: { seatId: string; name: string }) {
+  return (
+    <span className="seat-strip" style={{ "--seat": seatColour(seatId) } as CSSProperties}>
+      {name}
+    </span>
+  );
+}
+
+/** How a Game was made: the site's own, written by an AI for a Creator, or uploaded by one. */
+export function MadeByLabel({ madeBy }: { madeBy: LibraryEntry["madeBy"] }) {
+  return (
+    <span className="site-by" data-made-by={madeBy}>
+      {madeBy}
+    </span>
+  );
+}
+
+/**
+ * The Room Code's box: four squares, one per letter. One real text box lies over them, unseen, so a
+ * phone's keyboard, pasting and a screen reader all work as with any box; the squares show what is
+ * in it.
+ */
+export function CodeField({ id, label, value, onChange }: { id?: string; label?: string; value: string; onChange: (code: string) => void }) {
+  return (
+    <span className="code-field">
+      {Array.from({ length: CODE_LETTERS }, (_, index) => (
+        <span key={index} className="code-cell" aria-hidden="true" data-state={index < value.length ? "filled" : index === value.length ? "next" : "empty"}>
+          {value[index] ?? ""}
+        </span>
+      ))}
+      <input
+        id={id}
+        aria-label={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value.toUpperCase())}
+        maxLength={CODE_LETTERS}
+        autoCapitalize="characters"
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
+        inputMode="text"
+      />
+    </span>
+  );
+}

@@ -5,7 +5,7 @@ import { MAX_SEATS } from "@boilergames/protocol";
 import { useEffect, useMemo, useState } from "react";
 import { lookStyle } from "../kit/look-style.js";
 import { aboutPlays, library, playerCount, type LibraryEntry } from "../library/library-api.js";
-import { shown, type LibrarySort } from "../library/shown.js";
+import { LIBRARY_ORDER, shown, type LibrarySort } from "../library/shown.js";
 import { Notice } from "./Notice.js";
 import { PageShell } from "./PageShell.js";
 
@@ -20,7 +20,7 @@ export function LibraryPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [people, setPeople] = useState<number | null>(null);
-  const [sort, setSort] = useState<LibrarySort>("az");
+  const [sort, setSort] = useState<LibrarySort>(LIBRARY_ORDER);
   useEffect(() => {
     void library().then((reply) => (reply.ok ? setEntries(reply.value) : setError(reply.error)));
   }, []);

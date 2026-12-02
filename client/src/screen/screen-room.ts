@@ -27,12 +27,14 @@ export interface GameListing {
   readonly creator?: string;
   /** Uploaded by a Creator, not one of the site's own: the Lobby says so. */
   readonly uploaded?: true;
+  /** How it was made, when the Library's list said: the Lobby's label. */
+  readonly madeBy?: LibraryEntry["madeBy"];
 }
 
 /** A Game in the Library's list, as the Lobby offers it: named by what a Match of it is started with. */
 function listingOf(entry: LibraryEntry): GameListing {
-  const { playId, title, players, look, creator } = entry;
-  return { id: playId, title, players, ...(look === undefined ? {} : { look }), ...(creator === null ? {} : { creator, uploaded: true as const }) };
+  const { playId, title, players, look, creator, madeBy } = entry;
+  return { id: playId, title, players, madeBy, ...(look === undefined ? {} : { look }), ...(creator === null ? {} : { creator, uploaded: true as const }) };
 }
 
 interface Saved {

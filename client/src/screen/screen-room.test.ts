@@ -96,6 +96,9 @@ class FakeSocket {
 /** The page's `message` listeners: how the Game frame's replies come back. */
 let pageListeners: Listener[] = [];
 
+/** Every message the page gave the Game frame, oldest first: all a Game can ever be told. */
+let toFrame: unknown[] = [];
+
 /** The Game frame's iframe: says `ready`, then answers each message as the frame's worker does. */
 function fakeIframe(): unknown {
   let match: Match | undefined;
@@ -108,6 +111,7 @@ function fakeIframe(): unknown {
   };
   const contentWindow = {
     postMessage(m: { type: string; players?: unknown; seed?: number; snapshot?: unknown; playerId?: string; action?: unknown }): void {
+      toFrame.push(m);
       if (m.type === "start" || m.type === "resume") reply({ type: "emptied" });
       if (m.type === "start") reply(begin(startMatch(game, { players: m.players, seed: m.seed ?? 0 })));
       else if (m.type === "resume") reply(begin(resumeMatch(game, m.snapshot)));
@@ -120,7 +124,7 @@ function fakeIframe(): unknown {
   return { contentWindow, setAttribute() {}, remove() {} };
 }
 
-const listing = { id: "counts", title: "Counts", players: { min: 2, max: 4 } };
+const listing = { id: "counts", title: "Counts", players: { min: 2, max: 4 }, madeBy: "Official" };
 /** The same Game as the Library's list (/api/library) gives it: `playId` is what a Match is started with. */
 const inLibrary = { id: "counts", playId: "counts", title: "Counts", players: { min: 2, max: 4 }, description: "Count things.", creator: null, madeBy: "Official", publishedAt: null, plays: 3 };
 
@@ -128,6 +132,7 @@ beforeEach(() => {
   // Only the clock is held still, so a timer's milliseconds left are exact.
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   pageListeners = [];
+  toFrame = [];
   FakeSocket.all = [];
   vi.stubGlobal("location", { href: "http://localhost:3000/screen", protocol: "http:" });
   vi.stubGlobal("WebSocket", FakeSocket);
@@ -169,6 +174,15 @@ async function playing(): Promise<{ socket: FakeSocket; tap: (seatId: string, ty
     },
   };
 }
+
+test("a Game is told each Player's id and name and nothing else: no Seat colour reaches it", async () => {
+  const { tap } = await playing();
+  await tap("a", "count");
+  const start = toFrame.find((message) => (message as { type: string }).type === "start") as { players: unknown };
+  expect(start.players).toEqual([{ id: "a", name: "Ada" }, { id: "b", name: "Ben" }]);
+  // Nor anywhere else in what the frame was given: not the word, not the variables' name, not a colour.
+  expect(JSON.stringify(toFrame)).not.toMatch(/colou?r|site-seat|#[0-9a-f]{6}/i);
+});
 
 test("a Step that restarts the timer and changes no View sends every phone its View with the new time", async () => {
   const { socket, tap } = await playing();
@@ -304,7 +318,7 @@ describe("opening a Room", () => {
     siteIs((path) => (path === "/api/library" ? answer([inLibrary, uploaded]) : workingSite(path)));
     const screen = newScreen();
     await screen.begin();
-    expect(screen.state.games).toEqual([listing, { id: "g1-v2", title: "Best Word", players: { min: 3, max: 8 }, look: { font: "rounded" }, creator: "Ada", uploaded: true }]);
+    expect(screen.state.games).toEqual([listing, { id: "g1-v2", title: "Best Word", players: { min: 3, max: 8 }, look: { font: "rounded" }, creator: "Ada", uploaded: true, madeBy: "AI-made" }]);
   });
 
   test("a site that answers with an error, for its config or its Games: the Host is told, and no Room is asked for", async () => {

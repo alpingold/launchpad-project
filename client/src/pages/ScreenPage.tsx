@@ -1,13 +1,16 @@
 // The Screen: the Lobby (the Room Code, the Seats, the Games), the Match (the Game's Screen View,
-// filling the page), and the last Match's result. ScreenRoom does the work; this draws its state.
-import type { MatchResult, Room } from "@boilergames/protocol";
+// filling the page under the site's one thin band), and the last Match's result. ScreenRoom does the
+// work; this draws its state.
+import { MAX_SEATS, type MatchResult, type Room } from "@boilergames/protocol";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { withDefaults } from "@boilergames/sdk/v1/check";
 import { View } from "../kit/View.js";
 import { ScreenStage } from "../screen/ScreenStage.js";
 import { ScreenRoom, type GameListing } from "../screen/screen-room.js";
+import { summarise } from "./match-result.js";
 import { PageShell } from "./PageShell.js";
 import { Notice } from "./Notice.js";
+import { MadeByLabel, NameStrip } from "./site-parts.js";
 
 export function ScreenPage() {
   const frames = useRef<HTMLDivElement>(null);
@@ -36,24 +39,37 @@ function ScreenContent({ screen }: { screen: ScreenRoom }) {
     () => screen.state,
   );
   const names = useMemo(() => new Map((state.room?.seats ?? []).map((s) => [s.id, s.name])), [state.room]);
+  // The Game the Host picked from the list. Kept here, above the Lobby, so it is still picked when
+  // the Lobby comes back after a Match. Until the Host picks, a Game the page was opened for
+  // (Host this Game, Play it) is the chosen one.
+  const [picked, setPicked] = useState<string | null>(null);
 
   if (state.phase === "gone") {
     return (
-      <PageShell foot="none">
+      <PageShell name="screen-stopped" foot="none">
+        <h1>This Room is gone</h1>
         <Notice>{state.gone}</Notice>
-        <button className="page-button" type="button" onClick={() => screen.openNewRoom()}>
-          Open a new Room
-        </button>
+        <div className="page-actions">
+          <button className="page-button" type="button" onClick={() => screen.openNewRoom()}>
+            Open a new Room
+          </button>
+          <a href="/">Go to the home page</a>
+        </div>
       </PageShell>
     );
   }
   if (state.cantOpen !== null) {
     return (
-      <PageShell foot="none">
+      <PageShell name="screen-stopped" foot="none">
+        <p className="site-label">No Room was opened</p>
+        <h1>Can't open a Room right now</h1>
         <Notice>{state.cantOpen}</Notice>
-        <button className="page-button" type="button" onClick={() => void screen.begin()}>
-          Try again
-        </button>
+        <div className="page-actions">
+          <button className="page-button" type="button" onClick={() => void screen.begin()}>
+            Try again
+          </button>
+          <a href="/">Go to the home page</a>
+        </div>
       </PageShell>
     );
   }
@@ -67,8 +83,26 @@ function ScreenContent({ screen }: { screen: ScreenRoom }) {
   }
 
   if (state.phase === "match" && state.match !== null) {
+    const count = state.room.seats.length;
     return (
       <main className="screen-match">
+        {/* The site's one band during a Match: the Room Code for latecomers, and the Host's buttons.
+            Everything below it is the Game's, in its own Look; no Seat colours here. */}
+        <div className="screen-match-bar">
+          <span>
+            Room Code <strong>{state.room.code}</strong>
+          </span>
+          <span>{location.host}</span>
+          {state.online ? null : <span>Reconnecting…</span>}
+          <span className="screen-match-bar-gap" />
+          <span>
+            {state.match.title}, {count} {count === 1 ? "Player" : "Players"}
+          </span>
+          <RemoveDuringMatch room={state.room} screen={screen} />
+          <button type="button" className="page-button page-button-small page-button-quiet" onClick={() => screen.stopMatch()}>
+            Stop
+          </button>
+        </div>
         {state.match.view === null ? (
           <p className="page">Starting {state.match.title}…</p>
         ) : (
@@ -76,113 +110,168 @@ function ScreenContent({ screen }: { screen: ScreenRoom }) {
             <View kind="screen" view={state.match.view} look={state.match.look} names={names} timerEndsAt={state.match.timerEndsAt} />
           </ScreenStage>
         )}
-        <div className="screen-match-bar">
-          <span>
-            Room <strong>{state.room.code}</strong>
-          </span>
-          {state.online ? null : <span>Reconnecting…</span>}
-          <RemoveDuringMatch room={state.room} screen={screen} />
-          <button type="button" className="page-button page-button-small" onClick={() => screen.stopMatch()}>
-            Stop
-          </button>
-        </div>
       </main>
     );
   }
-  return <Lobby room={state.room} games={state.games} trying={state.trying} notice={state.notice} online={state.online} names={names} screen={screen} />;
+  return (
+    <Lobby
+      room={state.room}
+      games={state.games}
+      trying={state.trying}
+      chosenId={picked ?? state.trying?.id ?? null}
+      notice={state.notice}
+      online={state.online}
+      host={location.host}
+      onChoose={setPicked}
+      onStart={(gameId) => void screen.startMatch(gameId)}
+      onRemove={(seatId) => screen.removeSeat(seatId)}
+    />
+  );
 }
 
-function Lobby({
+/** Whether `count` Players fit a Game, and what the Lobby says about it. */
+export function needs(players: GameListing["players"], count: number): { fits: boolean; line: string; more: string | null } {
+  const { min, max } = players;
+  if (count < min) return { fits: false, line: `Needs ${min} Players.`, more: `${min - count} more to start.` };
+  if (count > max) return { fits: false, line: `Takes at most ${max} Players.`, more: `${count - max} too many.` };
+  return { fits: true, line: `Takes ${min === max ? min : `${min} to ${max}`} Players. ${count} ${count === 1 ? "is" : "are"} here.`, more: null };
+}
+
+export function Lobby({
   room,
   games,
   trying,
+  chosenId,
   notice,
   online,
-  names,
-  screen,
+  host,
+  onChoose,
+  onStart,
+  onRemove,
 }: {
   room: Room;
   games: readonly GameListing[];
   trying: GameListing | null;
+  /** The Game the Start button starts, by its id; null until one is picked. */
+  chosenId: string | null;
   notice: string | null;
   online: boolean;
-  names: ReadonlyMap<string, string>;
-  screen: ScreenRoom;
+  /** The site's address, as a Player types it. */
+  host: string;
+  onChoose: (gameId: string) => void;
+  onStart: (gameId: string) => void;
+  onRemove: (seatId: string) => void;
 }) {
+  const names = useMemo(() => new Map(room.seats.map((s) => [s.id, s.name])), [room.seats]);
   const count = room.seats.length;
   // A Game in the site's list (an Official game, or a published Game's current Version) is anyone's
-  // to host. Anything else was opened by its Creator (Play it), who alone may play it.
-  const chosenIsPublic = trying !== null && games.some((game) => game.id === trying.id);
+  // to host. Anything else was opened by its Creator (Play it), who alone may play it: it goes first.
+  const tryingIsPublic = trying !== null && games.some((game) => game.id === trying.id);
+  const offered = trying === null || tryingIsPublic ? games : [trying, ...games];
+  const chosen = offered.find((game) => game.id === chosenId) ?? null;
+  const tryingOut = chosen !== null && chosen === trying && !tryingIsPublic;
+  const need = chosen === null ? null : needs(chosen.players, count);
+  const result = room.lastMatch;
   return (
     <PageShell name="screen-lobby" foot="close">
-      <header className="screen-code">
-        <p>Join on your phone at {location.host}/play with the code</p>
-        <p className="screen-code-letters" aria-label="Room Code">
-          {room.code}
-        </p>
-        {online ? null : <Notice>Reconnecting…</Notice>}
-      </header>
-      <Notice>{notice}</Notice>
-      {room.lastMatch === null ? null : <LastMatch result={room.lastMatch} names={names} />}
-      <section>
-        <h2>Players ({count})</h2>
-        {count === 0 ? <p>Nobody yet.</p> : null}
-        <ul className="screen-seats">
-          {room.seats.map((seat) => (
-            <li key={seat.id} data-connected={seat.connected}>
-              <span>{seat.name}</span>
-              {seat.connected ? null : <small>away</small>}
-              <button type="button" className="page-link" onClick={() => screen.removeSeat(seat.id)} aria-label={`Remove ${seat.name}`}>
-                Remove
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
-      {trying === null ? null : chosenIsPublic ? (
-        // Chosen from the Library (Host this Game), or a Creator's published Version: anyone may host it.
-        <section aria-label="Chosen">
-          <h2>Chosen</h2>
-          <p>Start it when everyone is in.</p>
-          <ul className="screen-games">
-            <GameChoice game={trying} count={count} screen={screen} />
-          </ul>
-        </section>
-      ) : (
-        <section aria-label="Trying out">
-          <h2>Trying out</h2>
-          <p>Your Version, which only you can play until you publish it.</p>
-          <ul className="screen-games">
-            <GameChoice game={trying} count={count} screen={screen} />
-          </ul>
-        </section>
-      )}
-      <section>
-        <h2>Games</h2>
-        <ul className="screen-games">
-          {games
-            .filter((game) => game.id !== trying?.id)
-            .map((game) => (
-              <GameChoice key={game.id} game={game} count={count} screen={screen} />
-            ))}
-        </ul>
-      </section>
+      <div className="screen-lobby-sides" data-result={result !== null}>
+        <div className="screen-side">
+          <header className="screen-code">
+            <p className="site-label">Room Code</p>
+            <p className="screen-code-letters" aria-label="Room Code">
+              {room.code}
+            </p>
+            <p className="screen-howto">
+              On your phone, go to <b>{host}</b>
+            </p>
+          </header>
+          {online ? null : <Notice>Reconnecting…</Notice>}
+          <Notice>{notice}</Notice>
+          {result === null ? null : <LastMatch result={result} names={names} />}
+          <section className="screen-players" aria-label="Players">
+            <div className="screen-seat-head">
+              <h2 className="site-label">Players</h2>
+              <p className="screen-count">
+                {count} <i>/ {MAX_SEATS} Seats</i>
+              </p>
+            </div>
+            <ul className="screen-seats">
+              {room.seats.map((seat) => (
+                <li key={seat.id} className="screen-seat" data-connected={seat.connected}>
+                  {seat.connected ? null : <small>away</small>}
+                  <NameStrip seatId={seat.id} name={seat.name} />
+                  <button type="button" className="screen-seat-remove" onClick={() => onRemove(seat.id)} aria-label={`Remove ${seat.name}`}>
+                    <svg viewBox="0 0 12 12" aria-hidden="true">
+                      <path d="M2 2l8 8M10 2l-8 8" />
+                    </svg>
+                  </button>
+                </li>
+              ))}
+              {/* The Seats nobody has taken yet: only drawn, nothing to read or press. */}
+              {Array.from({ length: Math.max(0, MAX_SEATS - count) }, (_, index) => (
+                <li key={`empty-${index}`} className="screen-seat-empty" aria-hidden="true" />
+              ))}
+            </ul>
+          </section>
+        </div>
+        <div className="screen-side screen-side-games">
+          <section className="screen-pick" aria-label="Pick a Game">
+            <h2 className="site-label">Pick a Game</h2>
+            <ul className="screen-games">
+              {offered.map((game) => (
+                <GameChoice key={game.id} game={game} chosen={game === chosen} onChoose={onChoose} />
+              ))}
+            </ul>
+          </section>
+          {/* Named by what it holds, so a screen reader (and a test) can tell a Creator's own
+              unpublished Version from a Game anyone may host. */}
+          <section className="screen-chosen" aria-label={tryingOut ? "Trying out" : "Chosen"}>
+            <h2 className="site-label">{tryingOut ? "Trying out" : "Chosen"}</h2>
+            <div className="screen-chosen-row">
+              {chosen === null || need === null ? (
+                <div>
+                  <p className="screen-need">Pick a Game from the list.</p>
+                </div>
+              ) : (
+                <div>
+                  <p className="screen-chosen-name">{chosen.title}</p>
+                  <p className="screen-need">
+                    {need.line} {need.more === null ? null : <b>{need.more}</b>}
+                  </p>
+                  {tryingOut ? <p className="screen-need">Your Version, which only you can play until you publish it.</p> : null}
+                </div>
+              )}
+              {chosen === null || need === null ? (
+                <button type="button" className="screen-start" disabled>
+                  Start
+                </button>
+              ) : (
+                <button type="button" className="screen-start" aria-label={`Start ${chosen.title}`} disabled={!need.fits} onClick={() => onStart(chosen.id)}>
+                  Start
+                </button>
+              )}
+            </div>
+          </section>
+        </div>
+      </div>
     </PageShell>
   );
 }
 
-/** One Game the Host can start. An uploaded one says so, and who made it: a stranger wrote its code. */
-function GameChoice({ game, count, screen }: { game: GameListing; count: number; screen: ScreenRoom }) {
-  const fits = count >= game.players.min && count <= game.players.max;
+/**
+ * One Game the Host can pick. It says who made it and how: an uploaded or AI-made Game's code was
+ * written by a stranger, so the room should know before it is started.
+ */
+function GameChoice({ game, chosen, onChoose }: { game: GameListing; chosen: boolean; onChoose: (gameId: string) => void }) {
+  const { min, max } = game.players;
   return (
-    <li>
-      <button type="button" className="page-button" disabled={!fits} onClick={() => void screen.startMatch(game.id)}>
-        Start {game.title}
+    <li data-chosen={chosen}>
+      <button type="button" className="screen-game" aria-pressed={chosen} aria-label={`Choose ${game.title}`} onClick={() => onChoose(game.id)}>
+        <span className="screen-game-words">
+          <span className="screen-game-title">{game.title}</span> <span className="screen-game-maker">made by {game.creator ?? "BoilerGames"}</span>
+        </span>{" "}
+        <span className="screen-game-players">{min === max ? min : `${min}–${max}`}</span> <MadeByLabel madeBy={game.madeBy ?? (game.uploaded === true ? "Uploaded" : "Official")} />
       </button>
-      <small>
-        {game.players.min} to {game.players.max} players
-      </small>
-      {game.uploaded === true ? <small className="screen-uploaded">Uploaded, by {game.creator}</small> : null}
     </li>
   );
 }
@@ -238,28 +327,31 @@ function RemoveDuringMatch({ room, screen }: { room: Room; screen: ScreenRoom })
   );
 }
 
-const ENDED = { finished: "It finished.", stopped: "The Host stopped it.", broken: "The Game broke.", tooFewPlayers: "Too few Players were left." } as const;
-
+/** How the last Match ended: who won, and every score, each Player on their Seat's colour. */
 function LastMatch({ result, names }: { result: MatchResult; names: ReadonlyMap<string, string> }) {
-  const name = (id: string) => names.get(id) ?? "a Player who left";
-  const scores = Object.entries(result.scores ?? {}).sort((a, b) => b[1] - a[1]);
-  // The Game's own winners; left out, the top score wins (the SDK's MatchEnd promises this).
-  const top = scores[0]?.[1];
-  const winners = result.winners ?? scores.filter(([, score]) => score === top).map(([id]) => id);
+  const summary = summarise(result, names);
   return (
     <section className="screen-result">
-      <h2>
-        {result.title}: {ENDED[result.reason]}
-      </h2>
-      {winners.length === 0 ? null : <p>Won by {winners.map(name).join(" and ")}</p>}
-      {scores.length === 0 ? null : (
-        <ol>
-          {scores.map(([id, score]) => (
-            <li key={id}>
-              {name(id)}: {score}
-            </li>
-          ))}
-        </ol>
+      <h2 className="site-label">{summary.headline}</h2>
+      {summary.winners.length === 0 ? null : (
+        <p className="screen-won">
+          {summary.winners.map((winner) => (
+            <NameStrip key={winner.id} seatId={winner.id} name={winner.name} />
+          ))}{" "}
+          {summary.winners.length === 1 ? "wins" : "win"}
+        </p>
+      )}
+      {summary.standings.length === 0 ? null : (
+        <>
+          <p className="site-label">Scores</p>
+          <ol className="screen-scores">
+            {summary.standings.map((standing) => (
+              <li key={standing.id}>
+                <span className="screen-place">{standing.place}</span> <NameStrip seatId={standing.id} name={standing.name} /> <span className="screen-points">{standing.score}</span>
+              </li>
+            ))}
+          </ol>
+        </>
       )}
     </section>
   );

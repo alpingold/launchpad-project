@@ -5,7 +5,7 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { BEST_WORD, BROKEN, NEWER, settles, signInFromMyGames, someone, uploadGame, versionLine } from "./creator-helpers.js";
 import { expect, test } from "./fixtures.js";
 import { APP } from "./origins.js";
-import { joinPhone, playToTheEnd, type Another } from "./site-helpers.js";
+import { joinPhone, playToTheEnd, startGame, type Another } from "./site-helpers.js";
 
 async function uploadVersion(page: Page, source: string, number: number): Promise<void> {
   await page.getByLabel("Or paste the code").fill(source);
@@ -50,7 +50,7 @@ test("a Creator uploads Best Word, plays it from its page, then a broken Version
   await expect(screen.locator(".screen-match .kit-view")).toBeVisible();
   await playToTheEnd(screen, phones);
   await expect(screen.locator(".page-notice")).toHaveText([]);
-  await expect(screen.locator(".screen-result")).toContainText("Best Word: It finished.");
+  await expect(screen.locator(".screen-result")).toContainText("Best Word finished");
 
   // A broken Version 2: its problems, each with its stage and line. Version 1 is untouched.
   await uploadVersion(page, BROKEN, 2);
@@ -62,7 +62,7 @@ test("a Creator uploads Best Word, plays it from its page, then a broken Version
   await screen.getByRole("region", { name: "Trying out" }).getByRole("button", { name: "Start Best Word" }).click();
   await expect(screen.locator(".screen-match .kit-view")).toBeVisible();
   await playToTheEnd(screen, phones);
-  await expect(screen.locator(".screen-result")).toContainText("Best Word: It finished.");
+  await expect(screen.locator(".screen-result")).toContainText("Best Word finished");
 
   // My Games lists it: its title, not published, and its newest Version's state.
   await page.goto(`${APP}/my/games`);
@@ -83,12 +83,13 @@ test("published, a stranger Hosts it; a newer Version published mid-Match doesn'
   await hosts.clearCookies();
   const { screen, code } = await screenAt(hosts, "/screen");
   const games = screen.locator(".screen-games > li");
-  const theirs = games.filter({ hasText: `Uploaded, by ${name}` });
-  await expect(theirs).toContainText("Start Best Word");
-  await expect(games.nth(0)).toContainText("Start Allotments");
+  const theirs = games.filter({ hasText: `made by ${name}` });
+  await expect(theirs).toContainText("Best Word");
+  await expect(theirs).toContainText("Uploaded");
+  await expect(games.nth(0)).toContainText("Allotments");
   for (const at of [0, 1, 2]) await expect(games.nth(at)).not.toContainText("Uploaded");
   const phones = await threePhones(another, code);
-  await theirs.getByRole("button", { name: "Start Best Word" }).click();
+  await startGame(screen, "Best Word");
   await expect(screen.getByText("Write your best word", { exact: true })).toBeVisible();
 
   // Meanwhile, the Creator uploads a working Version 3 and publishes it.
@@ -103,7 +104,7 @@ test("published, a stranger Hosts it; a newer Version published mid-Match doesn'
   await expect(screen.getByText("Write your best word", { exact: true })).toBeVisible();
   await playToTheEnd(screen, phones);
   await expect(screen.locator(".page-notice")).toHaveText([]);
-  await expect(screen.locator(".screen-result")).toContainText("Best Word: It finished.");
+  await expect(screen.locator(".screen-result")).toContainText("Best Word finished");
 
   // Unpublished: gone from the list, and the code of each of its Versions refused to the signed-out Host.
   const versionIds = await page.getByRole("link", { name: "Play it" }).evaluateAll((links) => links.map((link) => new URL((link as HTMLAnchorElement).href).searchParams.get("play") ?? ""));
@@ -111,7 +112,7 @@ test("published, a stranger Hosts it; a newer Version published mid-Match doesn'
   for (const id of versionIds) expect(await screen.evaluate(async (versionId) => (await fetch(`/api/games/${versionId}/bundle.js`)).status, id)).toBe(200);
   // A second Match, now on the newer Version, and the Creator unpublishes during it. The Host's
   // Screen has the code already and plays on; a reload can't fetch it any more, and says why.
-  await theirs.getByRole("button", { name: "Start Best Word" }).click();
+  await startGame(screen, "Best Word");
   await expect(screen.getByText("Write your best word, newer", { exact: true })).toBeVisible();
   await versionLine(page, 2).getByRole("button", { name: "Unpublish" }).click();
   await expect(versionLine(page, 2)).not.toContainText("Published");
@@ -121,7 +122,7 @@ test("published, a stranger Hosts it; a newer Version published mid-Match doesn'
   );
   await expect(games.first()).toBeVisible();
   await expect(theirs).toHaveCount(0);
-  for (const phone of phones) await expect(phone.getByText("Waiting for the Host to start a Game.")).toBeVisible();
+  for (const phone of phones) await expect(phone.locator(".play-lobby")).toBeVisible();
   for (const id of versionIds) expect(await screen.evaluate(async (versionId) => (await fetch(`/api/games/${versionId}/bundle.js`)).status, id)).toBe(404);
 });
 

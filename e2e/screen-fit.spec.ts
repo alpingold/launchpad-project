@@ -2,7 +2,7 @@
 // and the longest names, nothing in any phase of the three Games reaches outside the visible area.
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
-import { actOnce, fitReport, joinPhone, LONG_NAMES, openScreen, scribble } from "./site-helpers.js";
+import { actOnce, fitReport, joinPhone, LONG_NAMES, openScreen, scribble, startGame } from "./site-helpers.js";
 
 /** At each size, the smallest text allowed, in real pixels: the busiest View (Scribble Pick's reveal) measured 14.4 to 16 at 720p and 22 to 24.4 at 1080p across the three browsers when this was written. */
 const SIZES = [
@@ -35,7 +35,7 @@ test("the Screen's View fits the window at 720p and 1080p, with 8 Players and th
   };
 
   // Sum It Up: writing, voting (seven 24-letter words each), the round's results.
-  await screen.getByRole("button", { name: "Start Sum It Up" }).click();
+  await startGame(screen, "Sum It Up");
   await expect(screen.getByText("Sum it up in one word")).toBeVisible();
   await fits("Sum It Up, writing");
   for (const [i, phone] of phones.entries()) {
@@ -50,7 +50,7 @@ test("the Screen's View fits the window at 720p and 1080p, with 8 Players and th
   await screen.getByRole("button", { name: "Stop" }).click();
 
   // Scribble Pick: drawing, picking, the reveal.
-  await screen.getByRole("button", { name: "Start Scribble Pick" }).click();
+  await startGame(screen, "Scribble Pick");
   await expect(screen.getByText("Draw your secret word")).toBeVisible();
   await fits("Scribble Pick, drawing");
   for (const phone of phones) {
@@ -67,7 +67,7 @@ test("the Screen's View fits the window at 720p and 1080p, with 8 Players and th
 
   // Allotments holds 6: two leave first. A dozen turns in.
   for (const phone of phones.slice(6)) await phone.getByRole("button", { name: "Leave the Room" }).click();
-  await screen.getByRole("button", { name: "Start Allotments" }).click();
+  await startGame(screen, "Allotments");
   await expect(screen.getByText(/is choosing a plot/)).toBeVisible();
   for (let turn = 0; turn < 12; turn++) {
     for (const phone of phones.slice(0, 6)) if (await actOnce(phone)) break;

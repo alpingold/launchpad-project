@@ -1,0 +1,90 @@
+// What a phone shows in a Room, outside a Match: the Lobby, a latecomer's wait, the last Match's
+// result, and the lost-connection notice. (A browser test plays a Match on real phones.)
+import type { Room } from "@boilergames/protocol";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, test } from "vitest";
+import type { PhoneState } from "../play/phone-seat.js";
+import { Phone } from "./PlayPage.js";
+
+const room: Room = {
+  code: "FWKP",
+  seats: [
+    { id: "s1", name: "Priya", connected: true },
+    { id: "s2", name: "Marco", connected: true },
+    { id: "s5", name: "Ava K.", connected: false },
+  ],
+  screenConnected: true,
+  match: null,
+  lastMatch: null,
+};
+const seated = (change: Partial<PhoneState> = {}): PhoneState => ({ phase: "seated", room, seatId: "s2", view: null, timerEndsAt: null, online: true, notice: null, ...change });
+const nothing = () => undefined;
+const draw = (state: PhoneState) => renderToStaticMarkup(<Phone state={state} onJoin={nothing} onAct={nothing} onLeave={nothing} onTryNow={nothing} />);
+/** What the page says, without its tags. */
+const words = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+
+test("the top of the phone has the Player's name in their Seat's colour, and the Room Code", () => {
+  const html = draw(seated());
+  expect(html).toContain('<span class="seat-strip" style="--seat:var(--site-seat-2)">Marco</span>');
+  expect(words(html)).toContain("Room FWKP");
+  expect(html).toContain("BoilerGames never asks for a password or an email address inside a Game.");
+});
+
+test("the Lobby says how many Players are in and which Seat is this Player's", () => {
+  const said = words(draw(seated()));
+  expect(said).toContain("You&#x27;re in");
+  expect(said).toContain("Players 3 of 16 Seats");
+  expect(said).toContain("Your Seat 2");
+});
+
+test("someone who arrives during a Match is told which Game is on and that they play from the next one", () => {
+  const said = words(draw(seated({ room: { ...room, match: { gameId: "g", title: "Hot Takes", look: {} } } })));
+  expect(said).toContain("You have a Seat");
+  expect(said).toContain("Playing now Hot Takes");
+  expect(said).toContain("Your Seat 2");
+});
+
+test("the result shows who won, and this Player's own score and place", () => {
+  const lastMatch = { title: "Hot Takes", reason: "finished", scores: { s1: 2150, s2: 2400, s5: 1900 } } as const;
+  const marco = words(draw(seated({ room: { ...room, lastMatch } })));
+  expect(marco).toContain("Hot Takes finished");
+  expect(marco).toContain("Marco wins");
+  expect(marco).toContain("Your score 2400");
+  expect(marco).toContain("Your place 1 of 3");
+  const priya = words(draw(seated({ seatId: "s1", room: { ...room, lastMatch } })));
+  expect(priya).toContain("Marco wins");
+  expect(priya).toContain("Your score 2150");
+  expect(priya).toContain("Your place 2 of 3");
+});
+
+test("a Player with no score in the last Match (they joined after it) is shown no score and no place", () => {
+  const said = words(draw(seated({ room: { ...room, lastMatch: { title: "Hot Takes", reason: "finished", scores: { s1: 5 } } } })));
+  expect(said).toContain("Priya wins");
+  expect(said).not.toContain("Your score");
+  expect(said).not.toContain("Your place");
+  expect(said).toContain("Your Seat 2");
+});
+
+test("a Match that was stopped with nothing scored says so, with no winner", () => {
+  const said = words(draw(seated({ room: { ...room, lastMatch: { title: "Hot Takes", reason: "stopped" } } })));
+  expect(said).toContain("Hot Takes was stopped");
+  expect(said).not.toContain("wins");
+});
+
+test("with the connection lost, the phone says the Seat is kept and offers Try now, with the name and Room Code still in place", () => {
+  const html = draw(seated({ online: false }));
+  const said = words(html);
+  expect(said).toContain("Lost the connection");
+  expect(said).toContain("Your Seat is kept");
+  expect(html).toMatch(/<button [^>]*>Try now<\/button>/);
+  expect(html).toContain('<span class="seat-strip" style="--seat:var(--site-seat-2)">Marco</span>');
+  expect(said).toContain("Room FWKP");
+});
+
+test("while connected there is no Try now", () => {
+  expect(draw(seated())).not.toContain("Try now");
+});
+
+test("the phone has no Stop the Match button and no way to change the Game: those are the Host's", () => {
+  expect(draw(seated({ room: { ...room, match: { gameId: "g", title: "Hot Takes", look: {} } }, view: { parts: [{ kind: "text", text: "Hello" }] } }))).not.toContain("Stop");
+});
