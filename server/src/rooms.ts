@@ -45,6 +45,13 @@ export const EMPTY_ROOM_GRACE_MS = 60_000;
  * (the 16-Seat cap bounds them). The limit is there to stop guessing Room Codes and tokens.
  */
 export const FAILED_TRIES_PER_MINUTE = 30;
+/**
+ * The largest one Action may be, measured as a View is: UTF-8 bytes of its JSON. Every Action is
+ * passed on to the Screen, which may be on slow Wi-Fi, and a phone may send 20 messages a second:
+ * without this, one Player could push 20 x 256 KB (`MAX_MESSAGE_BYTES`) a second at it. 64 KB is
+ * twice the largest Drawing (about 32 KB), the biggest thing a Controller sends.
+ */
+export const MAX_ACTION_BYTES = 64 * 1024;
 /** How many Rooms one address may open in a minute. */
 export const ROOMS_OPENED_PER_MINUTE = 5;
 /** How many Rooms opened from one address may be open at once. */
@@ -496,8 +503,11 @@ export class Rooms {
       case "action":
         // Only while a Match is running and the Screen is there to check it. Otherwise dropped:
         // the Player still sees their View and can tap again.
-        if (room.match !== null && room.screen !== undefined) this.#send(room.screen, { type: "action", seatId: seat.id, action: message.action });
-        return;
+        if (room.match === null || room.screen === undefined) return;
+        // Measured, never read (the Screen checks what it says): one over MAX_ACTION_BYTES is
+        // refused here, before it is sent on. The Seat stays.
+        if (Buffer.byteLength(JSON.stringify(message.action) ?? "null", "utf8") > MAX_ACTION_BYTES) return this.#send(connection, { type: "refused", reason: "badMessage" });
+        return this.#send(room.screen, { type: "action", seatId: seat.id, action: message.action });
       case "leave":
         return this.#removeSeat(room, seat, "left");
       default:
