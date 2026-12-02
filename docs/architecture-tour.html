@@ -455,7 +455,7 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--rule);
 
 <section id="ai">
   <h2><span class="n">10</span>The AI maker <span class="todo">built, switched off</span></h2>
-  <p>A Creator describes an idea and the site turns it into a Game. <b>This is built, tested and deployed, but it is switched off on the live site.</b> It has only ever run against a scripted fake model. It turns on when the server is given three settings (which model to ask, where, and a secret to encrypt keys with); the server's settings file has none of them, so the maker's pages say it isn't available yet and its routes refuse. Every number below is a starting point until it has been run against the real model.</p>
+  <p>A Creator describes an idea and the site turns it into a Game. <b>This is built, tested and deployed, but it is switched off on the live site.</b> Against the real model it has run once, for 2 of the eval's 12 ideas, before GenAI Studio stopped answering (2 December 2026): one passed, one was still being fixed when the run stopped. It turns on when the server is given three settings (which model to ask, where, and a secret to encrypt keys with); the server's settings file has none of them, so the maker's pages say it isn't available yet and its routes refuse. Every number below is a starting point until it has been run against the real model.</p>
   <figure>
     <div class="scroll">
     <svg viewBox="0 0 760 190" role="img" aria-label="A Generation's states: concept, then review by the Creator, then build, then playtest, then ready. Review can send it back to concept for a redraft. A failed playtest sends it back to build with every problem found.">
@@ -553,7 +553,7 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--rule);
     <dt>If I delete my account, is it really gone?</dt>
     <dd>From the database and its local copies, yes, and overwritten, not just unlinked. From the nightly backups, within 60 days. The privacy page says both. See section 7.</dd>
     <dt>How do you know the AI's Games work?</dt>
-    <dd>The same way as anyone's: they are type-checked, bundled and played to the end by simulated Players, and additionally checked against the Concept the Creator approved. Nothing unchecked is ever playable. But be plain about it: the AI maker has not yet run against the real model.</dd>
+    <dd>The same way as anyone's: they are type-checked, bundled and played to the end by simulated Players, and additionally checked against the Concept the Creator approved. Nothing unchecked is ever playable. But be plain about it: the real model has only been tried on 2 ideas so far.</dd>
     <dt>What did you have to give up?</dt>
     <dd>Real-time games and free-form graphics, moving a Match between browsers, votes against a Game, uploaded pictures, reports kept on the site, and any review of Games before they go public. Each is written down as out of scope with the reason.</dd>
   </dl>
@@ -561,12 +561,10 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--rule);
 
 <section id="notdone">
   <h2><span class="n">13</span>What is not done yet</h2>
-  <p>Honestly, in the order it has to happen. Each of the first five needs the owner present.</p>
+  <p>Honestly, in the order it has to happen. Each of the first three needs the owner present.</p>
   <ul>
-    <li><b>The wall's fix reaching the live server.</b> The line that gives the runner an empty <code>/run</code> is in the repository but not yet on the live server: it needs a push and the setup script run again there. Until then the live wall still has the hole section 9 describes.</li>
-    <li><b>The live eval.</b> The eval set has never run against the real GenAI Studio model. It will, on a throwaway server, never the live one.</li>
+    <li><b>The live eval.</b> Its first run, on a throwaway server on 2 December 2026, stopped after 2 of 12 ideas when GenAI Studio stopped answering. It has to run in full before any number in section 10 means anything.</li>
     <li><b>Turning the AI maker on.</b> It waits on those numbers. Until then every limit in section 10 is a guess, and ADR 0008 stays "proposed".</li>
-    <li><b>Starting the live database again.</b> The one baseline file is written, but the live database was made by the old eleven and has not been wiped. That waits on the owner. When it happens, every account and Game made during development goes.</li>
     <li><b>The play-test night.</b> No real group has played yet. Timers, difficulty and Player counts have only been tuned on simulated Players. From that night, SDK v1 is frozen.</li>
   </ul>
   <p>Smaller things that are also true today: the owner has not yet looked at every restyled page on their own phone; the home page still carries an "Under reconstruction" notice; and a restart still closes open Rooms.</p>

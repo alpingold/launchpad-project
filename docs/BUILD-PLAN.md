@@ -64,22 +64,21 @@ is live until the owner pushes it. Node 24, six npm workspace packages and the b
 | `e2e`      | Playwright tests: the walls, the frame, the real site               |
 | `deploy`   | The server's setup, service and release scripts (not a package)     |
 
-Live at boilergames.party (the Game frame on boilergames-play.party), release `16f1c1d`, with the
-AI maker switched off. The Playtest's wall held against 39 attacks, last run 2026-12-02 on a
-throwaway server, once its runner was given an empty `/run`; that line is in the repository and
-not yet on the live server (it needs a push, then `deploy/setup-server.sh` run there again).
+Live at boilergames.party (the Game frame on boilergames-play.party), release `f121871`, with the
+AI maker switched off, on a database started again from the one baseline file on 2026-12-02. The
+Playtest's wall held against 39 attacks, last run 2026-12-02 on a throwaway server, once its runner
+was given an empty `/run`; that line is live.
 
 On `finish`, as of 2026-12-02: Steps 1 to 5 are done, and so is the agent's work in Steps 8 to 13
 (the design, the restyle, Votes, Profiles and Avatars, a Game's page in its own Look, deleting an
 account and reporting a problem), with the fixes from a code review of those steps. What waits on
 the owner:
 
-- Pushing `finish`: a push is a deploy. Each migration not yet in `SHIPPED` gets its hash added
-  there once it is pushed.
-- Step 6's second half (the live eval; the attack is done, its fix not yet on the live server) and Step 7 (turning the AI maker on).
+- Step 6's second half: the live eval in full (its first run stopped after 2 of 12 ideas when
+  GenAI Studio stopped answering), then Step 7 (turning the AI maker on).
 - Step 9's last line: looking at each page on their own phone.
-- Step 14: starting the live database again from the baseline (the baseline itself is written),
-  and the play-test night.
+- Step 14: the owner signs in and is made an Admin again (the database was started again from
+  the baseline on 2026-12-02), and the play-test night.
 
 Left for an agent: Step 15, the tour and the last tidying.
 
