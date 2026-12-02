@@ -110,19 +110,19 @@ function harness(randomBytes?: (size: number) => Buffer, maxRooms?: number, onMa
 
   const openRoom = (address?: string) => {
     const screen = connect("screen", address);
-    say(screen, { type: "openRoom", v: 1 });
+    say(screen, { type: "openRoom", v: 2 });
     const opened = last(screen)!;
     return { screen, code: (opened["room"] as Room).code, hostToken: opened["hostToken"] as string };
   };
   const join = (code: string, name: string, address?: string) => {
     const phone = connect("phone", address);
-    say(phone, { type: "join", v: 1, code, name });
+    say(phone, { type: "join", v: 2, code, name });
     const seated = messages(phone).find((m) => m.type === "seated");
     return { phone, seatId: seated?.["seatId"] as string, seatToken: seated?.["seatToken"] as string };
   };
   const rejoin = (code: string, seatToken: string, address?: string) => {
     const phone = connect("phone", address);
-    say(phone, { type: "rejoin", v: 1, code, seatToken });
+    say(phone, { type: "rejoin", v: 2, code, seatToken });
     return phone;
   };
 
@@ -137,7 +137,7 @@ describe("opening a Room", () => {
     const { screen, code, hostToken } = h.openRoom();
     expect(code).toMatch(/^[A-HJ-NP-Z]{4}$/);
     expect(hostToken).toMatch(/^[0-9a-f]{32}$/);
-    expect(h.last(screen)).toEqual({ type: "roomOpened", hostToken, room: { code, seats: [], screenConnected: true, match: null, lastMatch: null } });
+    expect(h.last(screen)).toEqual({ type: "roomOpened", hostToken, room: { code, seats: [], screenConnected: true, match: null, lastMatch: null, chosen: null } });
   });
 
   test("never gives two live Rooms the same code, and a closed Room's code can come back", () => {
@@ -173,7 +173,7 @@ describe("opening a Room", () => {
     const { screen } = h.openRoom();
     h.rooms.received(screen, { ok: false, refusal: "badMessage" });
     expect(h.last(screen)).toEqual({ type: "refused", reason: "badMessage" });
-    h.say(screen, { type: "openRoom", v: 1 });
+    h.say(screen, { type: "openRoom", v: 2 });
     expect(h.last(screen)).toEqual({ type: "refused", reason: "badMessage" });
     expect(h.closed.has(screen)).toBe(false);
   });
@@ -218,7 +218,7 @@ describe("joining", () => {
     const again = h.rejoin("ZZZZ", "0".repeat(32));
     expect(h.messages(again)).toEqual([{ type: "refused", reason: "noSuchRoom" }]);
     const screen = h.connect("screen");
-    h.say(screen, { type: "resumeRoom", v: 1, code: "ZZZZ", hostToken: "0".repeat(32) });
+    h.say(screen, { type: "resumeRoom", v: 2, code: "ZZZZ", hostToken: "0".repeat(32) });
     expect(h.messages(screen)).toEqual([{ type: "refused", reason: "noSuchRoom" }]);
     expect([phone, again, screen].every((c) => h.closed.has(c))).toBe(true);
   });
@@ -341,11 +341,11 @@ describe("the Screen coming and going", () => {
     const ada = h.join(code, "Ada");
     h.rooms.disconnected(screen);
     const wrong = h.connect("screen");
-    h.say(wrong, { type: "resumeRoom", v: 1, code, hostToken: "e".repeat(32) });
+    h.say(wrong, { type: "resumeRoom", v: 2, code, hostToken: "e".repeat(32) });
     expect(h.messages(wrong)).toEqual([{ type: "refused", reason: "badToken" }]);
     const back = h.connect("screen");
-    h.say(back, { type: "resumeRoom", v: 1, code, hostToken });
-    expect(h.messages(back)).toEqual([{ type: "roomOpened", hostToken, room: { code, seats: [{ id: ada.seatId, name: "Ada", connected: true }], screenConnected: true, match: null, lastMatch: null } }]);
+    h.say(back, { type: "resumeRoom", v: 2, code, hostToken });
+    expect(h.messages(back)).toEqual([{ type: "roomOpened", hostToken, room: { code, seats: [{ id: ada.seatId, name: "Ada", connected: true }], screenConnected: true, match: null, lastMatch: null, chosen: null } }]);
     expect(h.lastRoom(ada.phone).screenConnected).toBe(true);
     h.clock.advance(SCREEN_GRACE_MS * 2);
     expect(h.closed.has(ada.phone)).toBe(false);
@@ -430,7 +430,7 @@ describe("a Match", () => {
     h.rooms.disconnected(screen);
     h.say(ada.phone, { type: "action", action: { type: "late" } });
     const back = h.connect("screen");
-    h.say(back, { type: "resumeRoom", v: 1, code, hostToken: (h.messages(screen)[0]!["hostToken"] as string) });
+    h.say(back, { type: "resumeRoom", v: 2, code, hostToken: (h.messages(screen)[0]!["hostToken"] as string) });
     expect(h.messages(back).some((m) => m.type === "action")).toBe(false);
 
     // No Match: dropped.
@@ -580,7 +580,7 @@ describe("limits", () => {
       else if (i % 3 === 1) expect(h.messages(h.rejoin(code, "1".repeat(32), guesser))).toEqual([{ type: "refused", reason: "badToken" }]);
       else {
         const screen = h.connect("screen", guesser);
-        h.say(screen, { type: "resumeRoom", v: 1, code, hostToken: "2".repeat(32) });
+        h.say(screen, { type: "resumeRoom", v: 2, code, hostToken: "2".repeat(32) });
         expect(h.messages(screen)).toEqual([{ type: "refused", reason: "badToken" }]);
       }
       h.clock.advance(1_000);
@@ -601,7 +601,7 @@ describe("limits", () => {
     const h = harness();
     for (let i = 0; i < ROOMS_OPENED_PER_MINUTE; i++) expect(h.openRoom("198.51.100.1").code).toMatch(/^[A-Z]{4}$/);
     const screen = h.connect("screen", "198.51.100.1");
-    h.say(screen, { type: "openRoom", v: 1 });
+    h.say(screen, { type: "openRoom", v: 2 });
     expect(h.messages(screen)).toEqual([{ type: "refused", reason: "tooFast" }]);
     expect(h.closed.has(screen)).toBe(true);
     h.clock.advance(60_000);
@@ -625,7 +625,7 @@ describe("limits", () => {
       for (let tick = 0; tick < 5; tick++) h.clock.advance(12_000);
     }
     const screen = h.connect("screen", "198.51.100.9");
-    h.say(screen, { type: "openRoom", v: 1 });
+    h.say(screen, { type: "openRoom", v: 2 });
     expect(h.messages(screen)).toEqual([{ type: "refused", reason: "tooManyRoomsHere" }]);
     expect(h.closed.has(screen)).toBe(true);
     expect(h.openRoom("198.51.100.10").code).toMatch(/^[A-Z]{4}$/);
@@ -635,7 +635,7 @@ describe("limits", () => {
     const h = harness(undefined, 3);
     const rooms = [h.openRoom("10.0.0.1"), h.openRoom("10.0.0.2"), h.openRoom("10.0.0.3")];
     const screen = h.connect("screen", "10.0.0.4");
-    h.say(screen, { type: "openRoom", v: 1 });
+    h.say(screen, { type: "openRoom", v: 2 });
     expect(h.messages(screen)).toEqual([{ type: "refused", reason: "tooManyRooms" }]);
     expect(h.closed.has(screen)).toBe(true);
     h.say(rooms[0]!.screen, { type: "closeRoom" });
@@ -647,7 +647,7 @@ describe("limits", () => {
     const idle = h.connect("phone");
     const slow = h.connect("screen");
     h.clock.advance(FIRST_MESSAGE_MS - 1);
-    h.say(slow, { type: "openRoom", v: 1 });
+    h.say(slow, { type: "openRoom", v: 2 });
     h.clock.advance(1);
     expect(h.closed.has(idle)).toBe(true);
     expect(h.messages(idle)).toEqual([]);
@@ -754,7 +754,7 @@ describe("races", () => {
     h.rooms.disconnected(ben.phone);
     const adaBack = h.rejoin(code, ada.seatToken);
     const newScreen = h.connect("screen");
-    h.say(newScreen, { type: "resumeRoom", v: 1, code, hostToken });
+    h.say(newScreen, { type: "resumeRoom", v: 2, code, hostToken });
     const benBack = h.rejoin(code, ben.seatToken);
     expect(h.last(adaBack)).toEqual({ type: "room", room: expect.objectContaining({ screenConnected: true }) });
     expect(h.messages(adaBack)).toContainEqual({ type: "view", view: { v: "ada" }, timerMs: null });
@@ -779,7 +779,7 @@ describe("races", () => {
     const { screen, code, hostToken } = h.openRoom();
     const ada = h.join(code, "Ada");
     const newer = h.connect("screen");
-    h.say(newer, { type: "resumeRoom", v: 1, code, hostToken });
+    h.say(newer, { type: "resumeRoom", v: 2, code, hostToken });
     expect(h.last(screen)).toEqual({ type: "closed", reason: "replaced" });
     expect(h.closed.has(screen)).toBe(true);
     h.rooms.disconnected(screen);
@@ -801,5 +801,83 @@ describe("races", () => {
     h.rooms.received("never-seen", { ok: true, message: { type: "leave" } });
     h.rooms.disconnected("never-seen");
     expect(h.last(ben.phone)).toEqual({ type: "closed", reason: "hostClosed" });
+  });
+});
+
+describe("the chosen Game", () => {
+  test("a new Room has none; once the Screen says which, everyone in the Room is told its title", () => {
+    const h = harness();
+    const { screen, code } = h.openRoom();
+    const ada = h.join(code, "Ada");
+    expect(h.lastRoom(ada.phone).chosen).toBeNull();
+    h.say(screen, { type: "chooseGame", title: "Sum It Up" });
+    expect(h.lastRoom(ada.phone).chosen).toBe("Sum It Up");
+    expect(h.lastRoom(screen).chosen).toBe("Sum It Up");
+  });
+
+  test("a Player who joins later, and a phone that reconnects, are told it too", () => {
+    const h = harness();
+    const { screen, code } = h.openRoom();
+    const ada = h.join(code, "Ada");
+    h.say(screen, { type: "chooseGame", title: "Allotments" });
+    const ben = h.join(code, "Ben");
+    expect(h.lastRoom(ben.phone).chosen).toBe("Allotments");
+    h.rooms.disconnected(ada.phone);
+    const back = h.rejoin(code, ada.seatToken);
+    expect(h.last(back)).toMatchObject({ type: "seated", room: { chosen: "Allotments" } });
+  });
+
+  test("the Screen can choose another, or none", () => {
+    const h = harness();
+    const { screen, code } = h.openRoom();
+    const ada = h.join(code, "Ada");
+    h.say(screen, { type: "chooseGame", title: "Allotments" });
+    h.say(screen, { type: "chooseGame", title: "Scribble Pick" });
+    expect(h.lastRoom(ada.phone).chosen).toBe("Scribble Pick");
+    h.say(screen, { type: "chooseGame", title: null });
+    expect(h.lastRoom(ada.phone).chosen).toBeNull();
+  });
+
+  test("saying the same Game again tells nobody anything new", () => {
+    const h = harness();
+    const { screen, code } = h.openRoom();
+    const ada = h.join(code, "Ada");
+    h.say(screen, { type: "chooseGame", title: "Allotments" });
+    const before = h.messages(ada.phone).length;
+    h.say(screen, { type: "chooseGame", title: "Allotments" });
+    expect(h.messages(ada.phone)).toHaveLength(before);
+  });
+
+  test("it is still the chosen Game after a Match of it, for the Lobby everyone comes back to", () => {
+    const h = harness();
+    const { screen, code } = h.openRoom();
+    const ada = h.join(code, "Ada");
+    h.say(screen, { type: "chooseGame", title: "Sum It Up" });
+    h.say(screen, { type: "startMatch", match: MATCH });
+    h.say(screen, { type: "endMatch", reason: "finished" });
+    expect(h.lastRoom(ada.phone)).toMatchObject({ match: null, chosen: "Sum It Up" });
+  });
+
+  test("a phone can't choose: the message is the Screen's alone, and the Room stays as it was", () => {
+    const h = harness();
+    const { screen, code } = h.openRoom();
+    const ada = h.join(code, "Ada");
+    h.say(screen, { type: "chooseGame", title: "Allotments" });
+    // Even past the transport's check (which refuses it by its schema), the rooms layer ignores it.
+    h.rooms.received(ada.phone, { ok: true, message: { type: "chooseGame", title: "Mine" } as never });
+    expect(h.lastRoom(screen).chosen).toBe("Allotments");
+    expect(h.lastRoom(ada.phone).chosen).toBe("Allotments");
+  });
+
+  test("it goes with its Room: a Room closed and its code given out again starts with none", () => {
+    const bytes = [0, 0, 0, 0, 0, 0, 0, 0];
+    let tokens = 0;
+    const h = harness((size) => (size === 4 ? Buffer.from(bytes.splice(0, 4)) : Buffer.alloc(size, ++tokens)));
+    const first = h.openRoom();
+    h.say(first.screen, { type: "chooseGame", title: "Allotments" });
+    h.say(first.screen, { type: "closeRoom" });
+    const second = h.openRoom();
+    expect(second.code).toBe(first.code);
+    expect(h.lastRoom(second.screen).chosen).toBeNull();
   });
 });

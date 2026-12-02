@@ -39,10 +39,6 @@ function ScreenContent({ screen }: { screen: ScreenRoom }) {
     () => screen.state,
   );
   const names = useMemo(() => new Map((state.room?.seats ?? []).map((s) => [s.id, s.name])), [state.room]);
-  // The Game the Host picked from the list. Kept here, above the Lobby, so it is still picked when
-  // the Lobby comes back after a Match. Until the Host picks, a Game the page was opened for
-  // (Host this Game, Play it) is the chosen one.
-  const [picked, setPicked] = useState<string | null>(null);
 
   if (state.phase === "gone") {
     return (
@@ -118,11 +114,11 @@ function ScreenContent({ screen }: { screen: ScreenRoom }) {
       room={state.room}
       games={state.games}
       trying={state.trying}
-      chosenId={picked ?? state.trying?.id ?? null}
+      chosenId={state.chosenId}
       notice={state.notice}
       online={state.online}
       host={location.host}
-      onChoose={setPicked}
+      onChoose={(gameId) => screen.choose(gameId)}
       onStart={(gameId) => void screen.startMatch(gameId)}
       onRemove={(seatId) => screen.removeSeat(seatId)}
     />

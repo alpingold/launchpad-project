@@ -18,6 +18,7 @@ const room: Room = {
   screenConnected: true,
   match: null,
   lastMatch: null,
+  chosen: null,
 };
 const games: GameListing[] = [
   { id: "hot-takes", title: "Hot Takes", players: { min: 3, max: 8 }, madeBy: "Official" },

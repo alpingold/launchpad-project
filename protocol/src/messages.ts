@@ -23,7 +23,7 @@ import { z } from "zod";
 // Limits
 
 /** Bumped when a message changes shape. A phone still showing an old page is told to reload. */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 /** The most Players a Room holds. A Game may ask for fewer. The same number as the Engine's `MAX_PLAYERS`: a test holds the two together. */
 export const MAX_SEATS = 16;
 export const MAX_NAME_LENGTH = 16;
@@ -67,9 +67,12 @@ const seat = z.strictObject({ id: seatId, name: z.string().min(1).max(MAX_NAME_L
 export type Seat = z.infer<typeof seat>;
 
 /** The Match being played, as much as a phone needs before its first View arrives. */
+/** A Game's title, as long as the SDK lets one be. */
+const gameTitle = z.string().min(1).max(60);
+
 const matchInfo = z.strictObject({
   gameId: z.string().min(1).max(64),
-  title: z.string().min(1).max(60),
+  title: gameTitle,
   look: lookSchema,
 });
 export type MatchInfo = z.infer<typeof matchInfo>;
@@ -98,6 +101,12 @@ const room = z.strictObject({
   match: matchInfo.nullable(),
   /** How the last Match ended, to show in the Lobby. */
   lastMatch: matchResult.nullable(),
+  /**
+   * The title of the Game the Host has chosen in the Lobby and not yet started, or null while none
+   * is: each phone's Lobby shows it. Only what the Screen said (`chooseGame`); the server checks
+   * its length and nothing else, as with a Match's title.
+   */
+  chosen: gameTitle.nullable(),
 });
 export type Room = z.infer<typeof room>;
 
@@ -150,6 +159,12 @@ export const screenToServer = z.discriminatedUnion("type", [
     scores: z.record(seatId, z.number()).optional(),
     winners: z.array(seatId).max(MAX_SEATS).optional(),
   }),
+  /**
+   * The Host picked a Game in the Lobby (or, with null, has none picked). Kept on the Room and sent
+   * to everyone in it. The Screen says it again each time its Room opens, so the server's copy
+   * follows a reload. Only the Screen can send this: a phone's messages have no such type.
+   */
+  z.strictObject({ type: z.literal("chooseGame"), title: gameTitle.nullable() }),
   /** The Host removed a Player. Their phone is told and their Seat is gone. */
   z.strictObject({ type: z.literal("removeSeat"), seatId }),
   /** The Host closed the Room. */

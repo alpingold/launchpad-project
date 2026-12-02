@@ -16,6 +16,7 @@ const room: Room = {
   screenConnected: true,
   match: null,
   lastMatch: null,
+  chosen: null,
 };
 const seated = (change: Partial<PhoneState> = {}): PhoneState => ({ phase: "seated", room, seatId: "s2", view: null, timerEndsAt: null, online: true, notice: null, ...change });
 const nothing = () => undefined;
@@ -87,4 +88,21 @@ test("while connected there is no Try now", () => {
 
 test("the phone has no Stop the Match button and no way to change the Game: those are the Host's", () => {
   expect(draw(seated({ room: { ...room, match: { gameId: "g", title: "Hot Takes", look: {} } }, view: { parts: [{ kind: "text", text: "Hello" }] } }))).not.toContain("Stop");
+});
+
+test("the Lobby names the Game the Host has chosen", () => {
+  const said = words(draw(seated({ room: { ...room, chosen: "Dorm Detective" } })));
+  expect(said).toContain("Chosen Dorm Detective");
+  expect(said).not.toContain("The Host is picking a Game.");
+});
+
+test("with no Game chosen yet, the Lobby says the Host is picking one", () => {
+  const said = words(draw(seated()));
+  expect(said).toContain("The Host is picking a Game.");
+  expect(said).not.toContain("Chosen");
+});
+
+test("after a Match, the result also names the Game chosen for the next one", () => {
+  const said = words(draw(seated({ room: { ...room, chosen: "Allotments", lastMatch: { title: "Hot Takes", reason: "finished", scores: { s2: 3 } } } })));
+  expect(said).toContain("Chosen Allotments");
 });

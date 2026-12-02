@@ -160,7 +160,7 @@ async function playing(): Promise<{ socket: FakeSocket; tap: (seatId: string, ty
   await screen.begin();
   const socket = FakeSocket.latest;
   socket.open();
-  const room: Room = { code: "ABCD", seats: [{ id: "a", name: "Ada", connected: true }, { id: "b", name: "Ben", connected: true }], screenConnected: true, match: null, lastMatch: null };
+  const room: Room = { code: "ABCD", seats: [{ id: "a", name: "Ada", connected: true }, { id: "b", name: "Ben", connected: true }], screenConnected: true, match: null, lastMatch: null, chosen: null };
   socket.say({ type: "roomOpened", hostToken: "host-token-0123456789", room });
   await screen.startMatch("counts");
   await settle();
@@ -226,7 +226,7 @@ test("a reloaded Screen carries the Match's timer on: the phones are told the ti
   vi.stubGlobal("localStorage", { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value), removeItem: (key: string) => void kept.delete(key) });
   await playing();
   const seats = [{ id: "a", name: "Ada", connected: true }, { id: "b", name: "Ben", connected: true }];
-  const room: Room = { code: "ABCD", seats, screenConnected: true, match: { gameId: "counts", title: "Counts", look: {} }, lastMatch: null };
+  const room: Room = { code: "ABCD", seats, screenConnected: true, match: { gameId: "counts", title: "Counts", look: {} }, lastMatch: null, chosen: null };
 
   /** A new page takes the Room back; the server still has the Match. */
   async function reload(): Promise<{ screen: ScreenRoom; socket: FakeSocket }> {
@@ -235,7 +235,7 @@ test("a reloaded Screen carries the Match's timer on: the phones are told the ti
     await screen.begin();
     const socket = FakeSocket.latest;
     socket.open();
-    expect(socket.sent).toEqual([{ type: "resumeRoom", v: 1, code: "ABCD", hostToken: "host-token-0123456789" }]);
+    expect(socket.sent).toEqual([{ type: "resumeRoom", v: 2, code: "ABCD", hostToken: "host-token-0123456789" }]);
     socket.sent.length = 0;
     socket.say({ type: "roomOpened", hostToken: "host-token-0123456789", room });
     await settle();
@@ -246,14 +246,14 @@ test("a reloaded Screen carries the Match's timer on: the phones are told the ti
   const endsAt = Date.now() + 30_000;
   vi.setSystemTime(Date.now() + 10_000);
   const first = await reload();
-  expect(first.socket.sent).toEqual([{ type: "views", views: { a: phoneView(0), b: phoneView(0) }, timerMs: 20_000 }]);
+  expect(first.socket.sent.filter((sent) => sent["type"] === "views")).toEqual([{ type: "views", views: { a: phoneView(0), b: phoneView(0) }, timerMs: 20_000 }]);
   expect(first.screen.state.match?.timerEndsAt).toBe(endsAt);
   first.screen.close();
 
   // No Step in between: the second page has only what the first one saved.
   vi.setSystemTime(Date.now() + 5_000);
   const second = await reload();
-  expect(second.socket.sent).toEqual([{ type: "views", views: { a: phoneView(0), b: phoneView(0) }, timerMs: 15_000 }]);
+  expect(second.socket.sent.filter((sent) => sent["type"] === "views")).toEqual([{ type: "views", views: { a: phoneView(0), b: phoneView(0) }, timerMs: 15_000 }]);
   expect(second.screen.state.match?.timerEndsAt).toBe(endsAt);
 });
 
@@ -275,7 +275,7 @@ function siteIs(site: (path: string) => Response | Promise<Response>): void {
 
 const newScreen = () => new ScreenRoom({} as HTMLElement);
 
-const emptyRoom: Room = { code: "ABCD", seats: [], screenConnected: true, match: null, lastMatch: null };
+const emptyRoom: Room = { code: "ABCD", seats: [], screenConnected: true, match: null, lastMatch: null, chosen: null };
 const roomOpened = { type: "roomOpened", hostToken: "host-token-0123456789", room: emptyRoom };
 
 describe("opening a Room", () => {
@@ -286,7 +286,7 @@ describe("opening a Room", () => {
     expect(FakeSocket.all).toHaveLength(1);
     const socket = FakeSocket.latest;
     socket.open();
-    expect(socket.sent).toEqual([{ type: "openRoom", v: 1 }]);
+    expect(socket.sent).toEqual([{ type: "openRoom", v: 2 }]);
     socket.say(roomOpened);
     expect(screen.state.phase).toBe("lobby");
     expect(screen.state.room?.code).toBe("ABCD");
@@ -366,5 +366,59 @@ describe("a Screen page that is closed", () => {
     expect(socket.readyState).toBe(3);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(FakeSocket.all).toHaveLength(1);
+  });
+});
+
+describe("the chosen Game", () => {
+  /** A Screen in its Lobby, its Room open; `socket.sent` starts empty. */
+  async function inLobby(play?: string): Promise<{ screen: ScreenRoom; socket: FakeSocket }> {
+    const screen = new ScreenRoom({ append() {} } as unknown as HTMLElement, play === undefined ? {} : { play });
+    await screen.begin();
+    const socket = FakeSocket.latest;
+    socket.open();
+    socket.sent.length = 0;
+    socket.say({ type: "roomOpened", hostToken: "host-token-0123456789", room: emptyRoom });
+    return { screen, socket };
+  }
+
+  test("a Screen that has chosen nothing says so when its Room opens", async () => {
+    const { screen, socket } = await inLobby();
+    expect(screen.state.chosenId).toBeNull();
+    expect(socket.sent).toEqual([{ type: "chooseGame", title: null }]);
+  });
+
+  test("picking a Game makes it the chosen one and tells the server its title", async () => {
+    const { screen, socket } = await inLobby();
+    socket.sent.length = 0;
+    screen.choose("counts");
+    expect(screen.state.chosenId).toBe("counts");
+    expect(socket.sent).toEqual([{ type: "chooseGame", title: "Counts" }]);
+  });
+
+  test("a Game that isn't offered can't be chosen", async () => {
+    const { screen, socket } = await inLobby();
+    socket.sent.length = 0;
+    screen.choose("no-such-game");
+    expect(screen.state.chosenId).toBeNull();
+    expect(socket.sent).toEqual([]);
+  });
+
+  test("after the socket drops and comes back, the server is told the chosen Game again", async () => {
+    const { screen, socket } = await inLobby();
+    screen.choose("counts");
+    socket.close();
+    vi.advanceTimersByTime(1_000);
+    const fresh = FakeSocket.latest;
+    expect(fresh).not.toBe(socket);
+    fresh.open();
+    fresh.say({ type: "roomOpened", hostToken: "host-token-0123456789", room: emptyRoom });
+    expect(fresh.sent.at(-1)).toEqual({ type: "chooseGame", title: "Counts" });
+  });
+
+  test("a Game the page was opened for (Host this Game, Play it) is chosen from the start", async () => {
+    siteIs((path) => (path === "/api/games/the-version" ? answer({ id: "the-version", title: "Tried", players: { min: 2, max: 4 } }) : workingSite(path)));
+    const { screen, socket } = await inLobby("the-version");
+    expect(screen.state.chosenId).toBe("the-version");
+    expect(socket.sent).toEqual([{ type: "chooseGame", title: "Tried" }]);
   });
 });

@@ -141,6 +141,8 @@ function PhoneLobby({ room, seatId, name, names }: { room: Room; seatId: string;
     </Fact>
   );
   const seat = <Fact label="Your Seat">{seatNumber(seatId)}</Fact>;
+  // The Game the Host has picked on the Screen and not started yet, once there is one.
+  const chosen = room.chosen === null ? null : <Fact label="Chosen">{room.chosen}</Fact>;
   if (room.match !== null) {
     return (
       <>
@@ -172,6 +174,7 @@ function PhoneLobby({ room, seatId, name, names }: { room: Room; seatId: string;
             </Fact>
           </>
         )}
+        {chosen}
         {players}
         {seat}
       </>
@@ -183,8 +186,9 @@ function PhoneLobby({ room, seatId, name, names }: { room: Room; seatId: string;
         <NameStrip seatId={seatId} name={name} />
       </p>
       <h1>You're in</h1>
-      <p className="play-words">Look for your name on the Screen. The Host is picking a Game.</p>
+      <p className="play-words">Look for your name on the Screen. {room.chosen === null ? "The Host is picking a Game." : "The Host can start the Game when everyone is in."}</p>
       <span className="play-spacer" />
+      {chosen}
       {players}
       {seat}
     </>

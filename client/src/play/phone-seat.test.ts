@@ -77,7 +77,7 @@ class FakePage extends EventTarget {
   }
 }
 
-const lobby: Room = { code: "ABCD", seats: [{ id: "s1", name: "Ada", connected: true }], screenConnected: true, match: null, lastMatch: null };
+const lobby: Room = { code: "ABCD", seats: [{ id: "s1", name: "Ada", connected: true }], screenConnected: true, match: null, lastMatch: null, chosen: null };
 const inMatch: Room = { ...lobby, match: { gameId: "g", title: "A Game", look: {} } };
 
 /** Lets the promises a wake lock is asked for and released through settle. */
@@ -195,7 +195,7 @@ test("Try now, after the connection is lost, opens a new socket at once and take
   const fresh = FakeSocket.last!;
   expect(fresh).not.toBe(socket);
   fresh.open();
-  expect(fresh.sent).toEqual([{ type: "rejoin", v: 1, code: "ABCD", seatToken: "t".repeat(16) }]);
+  expect(fresh.sent).toEqual([{ type: "rejoin", v: 2, code: "ABCD", seatToken: "t".repeat(16) }]);
   expect(phone.state.online).toBe(true);
   // Still seated, with its Room on the page: trying again didn't put up "Joining…".
   expect(phone.state.phase).toBe("seated");

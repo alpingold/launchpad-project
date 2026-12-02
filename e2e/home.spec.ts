@@ -95,6 +95,15 @@ test("a Player's colour is the same on the Screen's Lobby, on their own phone an
   await expect(phones[1]!.locator(".play-fact").filter({ hasText: "Your Seat" })).toContainText("2");
   await expect(phones[1]!.locator(".play-fact").filter({ hasText: "Players" })).toContainText("3 of 16 Seats");
 
+  // The Game the Host picks is named on every phone's Lobby, and on a phone that joins afterwards.
+  await expect(phones[1]!.getByText("The Host is picking a Game.")).toBeVisible();
+  await screen.getByRole("button", { name: "Choose Sum It Up", exact: true }).click();
+  for (const phone of phones) await expect(phone.locator(".play-fact").filter({ hasText: "Chosen" })).toContainText("Sum It Up");
+  const dee = await joinPhone(another, code, "Dee");
+  await expect(dee.locator(".play-fact").filter({ hasText: "Chosen" })).toContainText("Sum It Up");
+  await screen.getByRole("button", { name: "Choose Allotments", exact: true }).click();
+  await expect(dee.locator(".play-fact").filter({ hasText: "Chosen" })).toContainText("Allotments");
+
   // During a Match the Game's Look has the Stage and the Controller: no strip in either, and the
   // band at the top of the phone still has the Player's own.
   await startGame(screen, "Sum It Up");

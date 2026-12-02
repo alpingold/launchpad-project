@@ -65,6 +65,12 @@ export interface ScreenState {
   readonly games: readonly GameListing[];
   /** A Version its Creator is trying out (Play it, on the Creator's page): offered above the list. */
   readonly trying: GameListing | null;
+  /**
+   * The Game the Host has picked to start next, by its id; null until one is picked. A Game the page
+   * was opened for (Host this Game, Play it) is picked from the start. The server is told its title,
+   * for the phones' Lobby.
+   */
+  readonly chosenId: string | null;
   /** Something to tell the Host, such as why a Game couldn't start. */
   readonly notice: string | null;
   /** Why no Room could be opened, when the site didn't give what opening one needs. `begin` tries again. */
@@ -75,7 +81,7 @@ export interface ScreenState {
 }
 
 export class ScreenRoom {
-  state: ScreenState = { phase: "connecting", room: null, online: false, games: [], trying: null, notice: null, cantOpen: null, gone: null, match: null };
+  state: ScreenState = { phase: "connecting", room: null, online: false, games: [], trying: null, chosenId: null, notice: null, cantOpen: null, gone: null, match: null };
   /** The page is done with this object (see `close`). */
   #done = false;
   readonly #listeners = new Set<() => void>();
@@ -127,14 +133,14 @@ export class ScreenRoom {
       }
       if (this.#done) return;
       this.#frameUrl = (config as SiteConfig).frameUrl;
-      this.#set({ games: (games as LibraryEntry[]).map(listingOf), trying, notice });
+      this.#set({ games: (games as LibraryEntry[]).map(listingOf), trying, chosenId: trying?.id ?? null, notice });
     } catch (error) {
       if (!this.#done) this.#set({ cantOpen: error instanceof SiteError ? SITE_ERROR : SITE_SILENT });
       return;
     }
     this.#connection = new Connection({
       schema: serverToScreen,
-      hello: () => (this.#saved === undefined ? { type: "openRoom", v: 1 } : { type: "resumeRoom", v: 1, code: this.#saved.code, hostToken: this.#saved.hostToken }),
+      hello: () => (this.#saved === undefined ? { type: "openRoom", v: 2 } : { type: "resumeRoom", v: 2, code: this.#saved.code, hostToken: this.#saved.hostToken }),
       onMessage: (message) => this.#receive(message),
       onStatus: (online) => this.#set({ online }),
     });
@@ -177,6 +183,23 @@ export class ScreenRoom {
     this.#connection?.send({ type: "removeSeat", seatId });
   }
 
+  /** The Host picks the Game to start next, from those the Lobby offers. */
+  choose(gameId: string): void {
+    if (this.#offered(gameId) === undefined) return;
+    this.#set({ chosenId: gameId });
+    this.#sayChosen();
+  }
+
+  /** A Game the Lobby offers, by its id: the one being tried out, or one in the list. */
+  #offered(gameId: string): GameListing | undefined {
+    return this.state.trying?.id === gameId ? this.state.trying : this.state.games.find((game) => game.id === gameId);
+  }
+
+  #sayChosen(): void {
+    const chosen = this.state.chosenId === null ? undefined : this.#offered(this.state.chosenId);
+    this.#connection?.send({ type: "chooseGame", title: chosen?.title ?? null });
+  }
+
   /** Starts over with a new Room, after this one is gone. */
   openNewRoom(): void {
     forget(SAVED);
@@ -193,6 +216,9 @@ export class ScreenRoom {
         this.#saved = { ...this.#saved, code: message.room.code, hostToken: message.hostToken };
         save(SAVED, this.#saved);
         this.#set({ room: message.room, phase: this.#frame === undefined ? "lobby" : "match" });
+        // The server's copy of the chosen Game is whatever this page last got through: after a
+        // reload or a dropped socket, say it again.
+        this.#sayChosen();
         if (this.#frame !== undefined) return this.#catchUp(message.room);
         // Back after a reload, with a Match the server still has: carry on with it.
         if (this.#saved.match !== undefined) {

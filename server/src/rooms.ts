@@ -183,6 +183,8 @@ interface RoomState {
   /** When the Match being played started, by this server's clock. */
   matchStartedAt: number;
   lastMatch: MatchResult | null;
+  /** The title of the Game the Host has chosen in the Lobby, as the Screen said it; null for none. */
+  chosen: string | null;
   /**
    * The latest View of each Seat during a Match, by Seat id, as JSON text: the server never reads a
    * View, and text is the smallest way to hold one.
@@ -344,6 +346,7 @@ export class Rooms {
       match: null,
       matchStartedAt: 0,
       lastMatch: null,
+      chosen: null,
       views: new Map(),
       timerEndsAt: null,
     };
@@ -472,6 +475,11 @@ export class Rooms {
         }
         return;
       }
+      case "chooseGame":
+        // Nothing new: nobody is told. (The Screen says it again every time its Room opens.)
+        if (room.chosen === message.title) return;
+        room.chosen = message.title;
+        return this.#broadcast(room);
       case "removeSeat": {
         const seat = room.seats.find((s) => s.id === message.seatId);
         if (seat !== undefined) this.#removeSeat(room, seat, "removed");
@@ -636,6 +644,7 @@ export class Rooms {
       screenConnected: room.screen !== undefined,
       match: room.match,
       lastMatch: room.lastMatch,
+      chosen: room.chosen,
     };
   }
 

@@ -193,7 +193,7 @@ test("the real site's answer is one the installer understands: it holds for a Ro
     const screen = new WebSocket(`ws://${realAt}${WEBSOCKET_PATH}`, { origin: "https://boilergames.test" });
     await new Promise((resolve, reject) => screen.once("open", resolve).once("error", reject));
     const opened = new Promise((resolve) => screen.once("message", resolve));
-    screen.send(JSON.stringify({ type: "openRoom", v: 1 }));
+    screen.send(JSON.stringify({ type: "openRoom", v: 2 }));
     await opened;
     await check(at("2026-12-01T20:00:00"), `http://${realAt}`);
     expect(await installed()).toEqual([]);

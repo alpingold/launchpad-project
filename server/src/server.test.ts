@@ -146,7 +146,7 @@ describe("how many Rooms are open, asked by the release installer on the server 
   test("answers the count to a request made on the same machine, and it follows Rooms opening and closing", async () => {
     const before = await openRooms();
     const screen = await Client.open();
-    screen.send({ type: "openRoom", v: 1 });
+    screen.send({ type: "openRoom", v: 2 });
     await screen.next("roomOpened");
     expect(await openRooms()).toBe(before + 1);
     screen.send({ type: "closeRoom" });
@@ -167,12 +167,12 @@ describe("how many Rooms are open, asked by the release installer on the server 
 describe("a Room over real WebSockets", () => {
   test("a Screen opens a Room, a phone joins, the Screen sends its View, and its Action comes back", async () => {
     const screen = await Client.open();
-    screen.send({ type: "openRoom", v: 1 });
+    screen.send({ type: "openRoom", v: 2 });
     const opened = await screen.next("roomOpened");
     const code = (opened["room"] as { code: string }).code;
 
     const phone = await Client.open();
-    phone.send({ type: "join", v: 1, code, name: "  Ada  " });
+    phone.send({ type: "join", v: 2, code, name: "  Ada  " });
     const seated = await phone.next("seated");
     const seatId = seated["seatId"] as string;
     // The name was trimmed on the way in.
@@ -201,10 +201,10 @@ test("a finished Match of an Official game, long enough and with enough Players,
   const at = `127.0.0.1:${(counting.http.address() as AddressInfo).port}`;
   try {
     const screen = await Client.open({ at });
-    screen.send({ type: "openRoom", v: 1 });
+    screen.send({ type: "openRoom", v: 2 });
     const code = ((await screen.next("roomOpened"))["room"] as { code: string }).code;
     const phone = await Client.open({ at });
-    phone.send({ type: "join", v: 1, code, name: "Ada" });
+    phone.send({ type: "join", v: 2, code, name: "Ada" });
     await phone.next("seated");
     screen.send({ type: "startMatch", match: { gameId: "demo", title: "Demo", look: {} } });
     await phone.next("room", 1);
@@ -238,19 +238,19 @@ describe("what the transport does with messages that aren't messages", () => {
 
   test(`a message over ${MAX_MESSAGE_BYTES / 1024} KB closes the socket (1009), and the server goes on`, async () => {
     const big = await Client.open();
-    big.raw(JSON.stringify({ type: "openRoom", v: 1, pad: "x".repeat(MAX_MESSAGE_BYTES) }));
+    big.raw(JSON.stringify({ type: "openRoom", v: 2, pad: "x".repeat(MAX_MESSAGE_BYTES) }));
     expect(await big.closed).toBe(1009);
     const next = await Client.open();
-    next.send({ type: "openRoom", v: 1 });
+    next.send({ type: "openRoom", v: 2 });
     expect((await next.next("roomOpened"))["type"]).toBe("roomOpened");
   });
 
   test("a seated phone or a Screen sending more than that is closed (1009) like a dropped socket: its Seat or Room waits", async () => {
     const screen = await Client.open();
-    screen.send({ type: "openRoom", v: 1 });
+    screen.send({ type: "openRoom", v: 2 });
     const { room, hostToken } = (await screen.next("roomOpened")) as unknown as { room: { code: string }; hostToken: string };
     const phone = await Client.open();
-    phone.send({ type: "join", v: 1, code: room.code, name: "Ada" });
+    phone.send({ type: "join", v: 2, code: room.code, name: "Ada" });
     await phone.next("seated");
     const before = screen.messages.length;
     phone.raw(JSON.stringify({ type: "action", action: { pad: "x".repeat(MAX_MESSAGE_BYTES) } }));
@@ -260,7 +260,7 @@ describe("what the transport does with messages that aren't messages", () => {
     screen.raw(JSON.stringify({ type: "views", views: { s1: { pad: "x".repeat(MAX_MESSAGE_BYTES) } }, timerMs: null }));
     expect(await screen.closed).toBe(1009);
     const back = await Client.open();
-    back.send({ type: "resumeRoom", v: 1, code: room.code, hostToken });
+    back.send({ type: "resumeRoom", v: 2, code: room.code, hostToken });
     expect((await back.next("roomOpened"))["type"]).toBe("roomOpened");
   });
 
@@ -320,7 +320,7 @@ describe("who may open a socket", () => {
     const at = `127.0.0.1:${(proxied.http.address() as AddressInfo).port}`;
     const openRoom = async (address: string) => {
       const screen = await Client.open({ at, headers: { "x-forwarded-for": address } });
-      screen.send({ type: "openRoom", v: 1 });
+      screen.send({ type: "openRoom", v: 2 });
       return screen;
     };
     try {
@@ -344,10 +344,10 @@ test("a ping from a client is answered with a pong, as the WebSocket protocol as
 
 test("a phone that stops answering pings is dropped: its Seat shows connected: false and waits for it", async () => {
   const screen = await Client.open();
-  screen.send({ type: "openRoom", v: 1 });
+  screen.send({ type: "openRoom", v: 2 });
   const code = ((await screen.next("roomOpened"))["room"] as { code: string }).code;
   const phone = await Client.open({ autoPong: false });
-  phone.send({ type: "join", v: 1, code, name: "Ada" });
+  phone.send({ type: "join", v: 2, code, name: "Ada" });
   await phone.next("seated");
   const before = screen.messages.length;
   // Silent through one ping round, dropped on the next.

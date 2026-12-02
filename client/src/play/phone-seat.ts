@@ -84,9 +84,9 @@ export class PhoneSeat {
       schema: serverToPhone,
       hello: () =>
         this.#saved !== undefined
-          ? { type: "rejoin", v: 1, code: this.#saved.code, seatToken: this.#saved.seatToken }
+          ? { type: "rejoin", v: 2, code: this.#saved.code, seatToken: this.#saved.seatToken }
           : this.#joining !== undefined
-            ? { type: "join", v: 1, code: this.#joining.code, name: this.#joining.name }
+            ? { type: "join", v: 2, code: this.#joining.code, name: this.#joining.name }
             : undefined,
       onMessage: (message) => this.#receive(message),
       onStatus: (online) => this.#set({ online }),

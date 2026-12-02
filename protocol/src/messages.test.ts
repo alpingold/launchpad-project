@@ -9,6 +9,7 @@ const room: Room = {
   screenConnected: true,
   match: null,
   lastMatch: null,
+  chosen: null,
 };
 
 test("a phone's join is accepted, and its name is trimmed", () => {
@@ -56,4 +57,34 @@ test("a phone is given its Seat, its secret and the whole Room", () => {
 test("a Room seats exactly as many Players as a Match may hold", () => {
   // Two packages each write this 16: protocol is loaded by a phone's page, which must not load the Engine for a number.
   expect(MAX_SEATS).toBe(MAX_PLAYERS);
+});
+
+test("the Screen says which Game is chosen, by its title, or that none is", () => {
+  expect(screenToServer.safeParse({ type: "chooseGame", title: "Sum It Up" }).success).toBe(true);
+  expect(screenToServer.safeParse({ type: "chooseGame", title: null }).success).toBe(true);
+});
+
+test.each([
+  ["no title", { type: "chooseGame" }],
+  ["an empty title", { type: "chooseGame", title: "" }],
+  ["a title longer than a Game's may be", { type: "chooseGame", title: "x".repeat(61) }],
+  ["a title that isn't text", { type: "chooseGame", title: 7 }],
+  ["anything more than the title", { type: "chooseGame", title: "Sum It Up", gameId: "sum-it-up" }],
+])("a chosen Game with %s is refused", (_what, message) => {
+  expect(screenToServer.safeParse(message).success).toBe(false);
+});
+
+test("a phone can't say which Game is chosen", () => {
+  expect(phoneToServer.safeParse({ type: "chooseGame", title: "Sum It Up" }).success).toBe(false);
+});
+
+test("the Room a phone is sent says which Game is chosen, and one that doesn't say is refused", () => {
+  expect(serverToPhone.safeParse({ type: "room", room: { ...room, chosen: "Sum It Up" } }).success).toBe(true);
+  expect(serverToPhone.safeParse({ type: "room", room: { ...room, chosen: "x".repeat(61) } }).success).toBe(false);
+  const { chosen: _chosen, ...without } = room;
+  expect(serverToPhone.safeParse({ type: "room", room: without }).success).toBe(false);
+});
+
+test("the messages changed shape, so the version did: a page from before is told to reload", () => {
+  expect(PROTOCOL_VERSION).toBe(2);
 });
