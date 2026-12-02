@@ -4,6 +4,7 @@
 // maker: /make/ai (an idea), /my/generations/<id> (its Concept and Track), /my/genai-key; the Library:
 // /library and /library/<id>, and a Creator's Profile: /profile/<display name>; /privacy; /account (the name, the Profile's description, signing out, and deleting the account) and /account/avatar (the Avatar's editor). Each page sits in the one shell (pages/PageShell.tsx), which
 // puts the privacy page's link at its foot.
+import "./pages/fonts.css";
 import "./pages/pages.css";
 import { AccountPage } from "./pages/AccountPage.js";
 import { AiMakePage } from "./pages/AiMakePage.js";

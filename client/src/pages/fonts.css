@@ -1,0 +1,48 @@
+/* The three typefaces of the site's own pages (client/public/fonts/FONTS.md says where each came
+   from and under what licence), served from the site's own origin like the six a Game's Look can
+   name (kit/fonts.css). Only the weights pages.css uses: Big Shoulders Display for headings and big
+   labels, Instrument Sans for text, Permanent Marker for a Player's name and nothing else.
+
+   font-display: swap: text shows at once in a font the device has (the lists in pages.css,
+   --site-display, --site-body and --site-hand) and changes when the file arrives. A browser
+   downloads a file only when some text uses that face, so a page with no Player's name on it never
+   fetches Permanent Marker. */
+
+@font-face {
+  font-family: "Big Shoulders Display";
+  src: url("/fonts/big-shoulders-display-800.woff2") format("woff2");
+  font-weight: 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Big Shoulders Display";
+  src: url("/fonts/big-shoulders-display-900.woff2") format("woff2");
+  font-weight: 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("/fonts/instrument-sans-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("/fonts/instrument-sans-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("/fonts/instrument-sans-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Permanent Marker";
+  src: url("/fonts/permanent-marker-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}

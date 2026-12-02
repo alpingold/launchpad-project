@@ -1,7 +1,11 @@
 # The site's typefaces
 
-One per Look font name. Each is served from the site's own origin; a page downloads only the one
-its Game's Look uses (the browser fetches a font only when text uses it). Copied from the Fontsource
+Nine: six a Game's Look can name, and three for the site's own pages. Each is served from the
+site's own origin, and a browser fetches a font only when text uses it.
+
+## A Look's six
+
+One per Look font name; a page downloads only the one its Game's Look uses. Copied from the Fontsource
 packages on npm, which repackage the Google Fonts releases with their licence; no package is a
 dependency. Latin subset, woff2.
 
@@ -16,7 +20,28 @@ dependency. Latin subset, woff2.
 
 Each file came from `https://cdn.jsdelivr.net/npm/@fontsource/<name>@<version>/files/<name>-latin-<weight>-normal.woff2`
 and each licence from `https://cdn.jsdelivr.net/npm/@fontsource/<name>@<version>/LICENSE`, on 2026-11-17.
+
+## The site's own three
+
+For the site's own pages (client/src/pages/fonts.css): home, the Lobby, the Library, a Profile and
+the rest, and what the site draws around a Match. Never for a Game's Stage or Controller, which use
+the Look's typeface. Got the same way, from the same place, on 2026-12-02; Latin subset, woff2, and
+only the weights the pages use.
+
+| Used for                  | Typeface              | Files                                              | Source (npm, exact version)             | Licence     |
+| ------------------------- | --------------------- | -------------------------------------------------- | --------------------------------------- | ----------- |
+| headings and big labels   | Big Shoulders Display | big-shoulders-display-800.woff2, -900.woff2         | @fontsource/big-shoulders-display 5.3.0 | SIL OFL 1.1, LICENSE-big-shoulders-display.txt |
+| text                      | Instrument Sans       | instrument-sans-400.woff2, -500.woff2, -600.woff2   | @fontsource/instrument-sans 5.3.0       | SIL OFL 1.1, LICENSE-instrument-sans.txt |
+| a Player's name, only     | Permanent Marker      | permanent-marker-400.woff2 (one weight)             | @fontsource/permanent-marker 5.3.0      | Apache 2.0, LICENSE-permanent-marker.txt |
+
+These three have no resized fallback faces: until one arrives, text shows in a font the device has
+(the lists in client/src/pages/pages.css), which is a different width, so text can reflow once when
+the font swaps in.
+
 ## Fallbacks
+
+For a Look's six.
+
 
 Until a font arrives, text shows in a system font resized to match it (client/src/kit/fonts.css), so
 nothing moves much when the font swaps in. Each typeface has two fallback faces, and a device uses
