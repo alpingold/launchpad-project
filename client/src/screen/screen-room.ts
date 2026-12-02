@@ -11,6 +11,7 @@ import { Connection } from "../net/connection.js";
 import { packViews } from "../net/pack-views.js";
 import type { LibraryEntry } from "../library/library-api.js";
 import { forget, load, save } from "../net/saved.js";
+import type { SiteConfig } from "../site-config.js";
 import { GameFrame, type FrameResult } from "./game-frame.js";
 
 /**
@@ -123,7 +124,7 @@ export class ScreenRoom {
         else notice = CODE_REFUSED;
       }
       if (this.#done) return;
-      this.#frameUrl = (config as { frameUrl: string }).frameUrl;
+      this.#frameUrl = (config as SiteConfig).frameUrl;
       this.#set({ games: (games as LibraryEntry[]).map(listingOf), trying, notice });
     } catch (error) {
       if (!this.#done) this.#set({ cantOpen: error instanceof SiteError ? SITE_ERROR : SITE_SILENT });
