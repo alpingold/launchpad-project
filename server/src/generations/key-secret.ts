@@ -1,5 +1,5 @@
 /**
- * Encrypting Creators' GenAI Studio keys (BUILD-PLAN Step 28, default 4). A key is encrypted with
+ * Encrypting Creators' GenAI Studio keys. A key is encrypted with
  * AES-256-GCM under one secret: 32 random bytes in a file named by KEY_SECRET_FILE, kept on the
  * server, outside the database and its backups. So a stolen backup can't reveal a key; losing the
  * server loses the secret, and Creators enter their keys again.

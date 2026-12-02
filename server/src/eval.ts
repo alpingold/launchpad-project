@@ -5,7 +5,7 @@
  *   GENAI_KEY=... npm run eval -w @boilergames/server -- --live    the real GenAI Studio, with that key
  *
  * A live run spends the owner's GenAI Studio key on 12 Generations, and is the owner's decision each
- * time (BUILD-PLAN Step 35): without both --live and GENAI_KEY it refuses, and never runs live by
+ * time: without both --live and GENAI_KEY it refuses, and never runs live by
  * accident. The key goes only to GenAI Studio: it is taken out of the environment before anything
  * runs, so the Playtest's child processes, which run the code the model wrote, never have it.
  *

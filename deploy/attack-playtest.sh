@@ -1,6 +1,6 @@
 #!/bin/bash
 # Attacks the Playtest's wall (boilergames-playtest@.service) through its real socket, and fails
-# unless every attack is contained. BUILD-PLAN Step 13 wrote it; Step 16 runs it, with the owner.
+# unless every attack is contained. It is run with the owner, on their yes each time.
 #
 # THROWAWAY SERVER ONLY. Run it on a server set up exactly like the live one (deploy/setup-server.sh,
 # a release installed, the Playtest's socket and service), never on the live one. The attacks are

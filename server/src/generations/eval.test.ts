@@ -1,4 +1,4 @@
-// The eval set (BUILD-PLAN Step 35), run on the scripted model: the report's numbers per idea and in
+// The eval set, run on the scripted model: the report's numbers per idea and in
 // all, and every problem from every step; the command, writing its report and refusing; and the
 // plan: never live without --live and a key, and only to GenAI Studio.
 import { mkdtemp, readFile, rm } from "node:fs/promises";

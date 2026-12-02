@@ -1,4 +1,4 @@
-// The pipeline (BUILD-PLAN Step 32), with the scripted model and a clock the test moves: a whole
+// The pipeline, with the scripted model and a clock the test moves: a whole
 // Generation from idea to a ready Version; a restart in each state carrying on; the queue's limits;
 // the waits while GenAI Studio is busy, and failing as unavailable; a rejected key; cancelling in
 // each state; and that a failed Generation leaves no Game.

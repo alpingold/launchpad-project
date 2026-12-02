@@ -1,4 +1,4 @@
-// /make/ai: describe an idea, and the site's AI makes a Game of it (story 24). The AI first drafts a
+// /make/ai: describe an idea, and the site's AI makes a Game of it. The AI first drafts a
 // Concept for the Creator to read and approve; the Generation's own page (/my/generations/<id>)
 // follows it from there. With the AI maker off, or no key saved, the page says so.
 import { useEffect, useState, type FormEvent } from "react";

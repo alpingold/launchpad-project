@@ -1,5 +1,5 @@
 /**
- * A Creator's GenAI Studio key (BUILD-PLAN Step 28): save it (only once GenAI Studio has accepted
+ * A Creator's GenAI Studio key: save it (only once GenAI Studio has accepted
  * it), see whether one is saved and its last 4 characters, delete it.
  *
  * Once saved, the key never leaves the server: no answer holds it, only its last 4 characters, and

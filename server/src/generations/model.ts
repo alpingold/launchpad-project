@@ -16,7 +16,7 @@ export interface ChatMessage {
 }
 
 /**
- * How a call can fail, each something the Creator can be told (story 32):
+ * How a call can fail, each something the Creator can be told:
  * - keyRejected: GenAI Studio refused the key (401, 403). Check the key.
  * - rateLimited: it is busy with this key (429, or a `null` answer, which is how it says so).
  * - unavailable: anything else: no connection, a timeout, another status, an answer that isn't the

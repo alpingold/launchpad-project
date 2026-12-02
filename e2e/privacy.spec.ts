@@ -1,5 +1,5 @@
 // The privacy page, in each browser: reached from every page's foot and from signing in, and
-// readable at phone width. What it says was checked against the code (BUILD-PLAN Step 23).
+// readable at phone width. What it says was checked against the code when the page was written.
 import { expect, test } from "./fixtures.js";
 import { APP } from "./origins.js";
 import { openScreen, PHONE } from "./site-helpers.js";

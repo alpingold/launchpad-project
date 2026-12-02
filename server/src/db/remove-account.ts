@@ -1,5 +1,5 @@
 /**
- * Removing an account by hand (BUILD-PLAN Step 23), until account deletion exists (milestone 4):
+ * Removing an account by hand, until the site has its own delete button:
  * everything the database keeps about the account, in the order the tables' keys allow, in one
  * transaction, so it is all gone or none of it is. The README's "Removing an account by hand" runs
  * it, through server/src/remove-account.ts.

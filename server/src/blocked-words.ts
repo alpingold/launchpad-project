@@ -1,5 +1,5 @@
 /**
- * Blocked words (BUILD-PLAN Step 20, story 41): words the site refuses where text becomes public, in
+ * Blocked words: words the site refuses where text becomes public, in
  * a display name when it is chosen, and in a Game's title and description when it is published (and
  * a description changed while published).
  *

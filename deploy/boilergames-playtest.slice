@@ -1,4 +1,4 @@
-# Every Playtest runner at once, on one budget (BUILD-PLAN Step 13). Each run has its own caps
+# Every Playtest runner at once, on one budget. Each run has its own caps
 # (boilergames-playtest@.service); this caps them all together, so two runs at once can't take more
 # than one run's worth of the server from the site.
 #

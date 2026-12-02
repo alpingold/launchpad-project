@@ -44,7 +44,7 @@ async function buildAll(): Promise<void> {
     resolve: { conditions },
     build: { outDir: join(out, "site"), emptyOutDir: true },
   });
-  // Each test Game as a bundle: one classic script assigning the Game to the global, as step 5 will build them.
+  // Each test Game as a bundle: one classic script assigning the Game to the global, the shape of every Game's bundle.
   for (const name of BUNDLES) {
     await build({
       configFile: false,

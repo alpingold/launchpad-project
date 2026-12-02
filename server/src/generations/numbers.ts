@@ -9,7 +9,7 @@
 const SECOND_MS = 1_000;
 const MINUTE_MS = 60 * SECOND_MS;
 
-// --- The model (default 1) -------------------------------------------------------------------
+// --- The model -------------------------------------------------------------------
 
 /**
  * What the experiment measured, and what the README suggests setting. For the site they are
@@ -26,7 +26,7 @@ export const KEY_CHECK_TIMEOUT_MS = 5 * SECOND_MS;
 /** The largest answer read from the model. A Game's source is at most 256 KB; an answer is that and some words. */
 export const MAX_ANSWER_BYTES = 2 * 1024 * 1024;
 
-// --- The caps on one Generation (default 2) ---------------------------------------------------
+// --- The caps on one Generation ---------------------------------------------------
 
 /** Builds per Generation: the experiment needed 2 to 4 for every Game. */
 export const MAX_BUILDS = 4;
@@ -56,7 +56,7 @@ export const MAX_ASKS = 16;
  */
 export const ASKS_LEFT_FOR_A_REDRAFT = MAX_INVALID_CONCEPTS + 1 + MAX_TYPE_FIXES_PER_BUILD;
 
-// --- The queue and the daily limits (default 3) -------------------------------------------------
+// --- The queue and the daily limits -------------------------------------------------
 
 /**
  * Generations an account may start in a day. Every one started counts, whatever stops it (GenAI
@@ -88,7 +88,7 @@ export const QUICK_FAILURE_MS = MINUTE_MS;
  */
 export const MAX_LISTED_GENERATIONS = 50;
 
-// --- Keys (default 4) --------------------------------------------------------------------------
+// --- Keys --------------------------------------------------------------------------
 
 /** Saving a key: at most this many tries in KEY_SAVES_WINDOW_MS per account. */
 export const KEY_SAVES = 10;

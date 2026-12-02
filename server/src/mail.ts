@@ -5,7 +5,7 @@
  *   link to the console, so signing in works without sending anything.
  * - SES sends through Amazon SES v2 from sign-in@boilergames.party, signed with the server's own AWS
  *   role, so no mail password is stored anywhere. Used only when MAIL=ses. It is deliberately small:
- *   nobody can try it until the server's role may send (BUILD-PLAN Step 16).
+ *   it can only be tried where the server's role may send.
  */
 export interface Message {
   readonly to: string;
@@ -32,7 +32,7 @@ export class RecordedMail implements Mail {
   }
 }
 
-/** The address sign-in emails come from. Step 16 lets the server's role send from it and nothing else. */
+/** The address sign-in emails come from: the only one the server's role is meant to send from. */
 export const SIGN_IN_FROM = "BoilerGames <sign-in@boilergames.party>";
 
 /**

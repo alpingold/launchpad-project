@@ -1,5 +1,5 @@
 // An Upload's Playtest gives byte for byte the result it gave before the Playtest learned to check a
-// generated Game against its Concept (BUILD-PLAN Step 30). Each hash below is of the whole result,
+// generated Game against its Concept. Each hash below is of the whole result,
 // bundle and problems included, recorded before that change. A request without `expect` is every
 // Upload, so these must not move.
 //

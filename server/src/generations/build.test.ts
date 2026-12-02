@@ -1,4 +1,4 @@
-// The Build (BUILD-PLAN Step 31), with the scripted model and the real Playtest in a child process:
+// The Build, with the scripted model and the real Playtest in a child process:
 // a Build that passes first time; type errors fixed without using a Build; a play failure using one;
 // each cap ending it with a reason; and the skeleton type-checking against the SDK.
 import { childProcessRunner, readExpect, type RunResult } from "@boilergames/playtest/client";

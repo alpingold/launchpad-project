@@ -1,5 +1,5 @@
 // The simulator's `observe`: it hears the Match after its start and after every event, and changes
-// nothing about the run. Additive, for the Playtest's checks of a generated Game (BUILD-PLAN Step 30).
+// nothing about the run. Additive, for the Playtest's checks of a generated Game.
 import { expect, test } from "vitest";
 import { bestWord } from "./best-word.fixture.js";
 import { simulate, type Observed, type SimulateOptions } from "./engine-entry.js";
