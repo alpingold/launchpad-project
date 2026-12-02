@@ -9,23 +9,15 @@
 // Every face colour is light enough to carry that ink, and every head has an ink outline, so a
 // face never vanishes into a background of the same colour.
 //
-// An account stores only the seven numbers (server/src/avatars.ts, which has the same count of
-// each part and checks them on the way in). Nothing is uploaded, and no picture is fetched: an
+// An account stores only the seven numbers. How many choices each part has is the protocol
+// package's AVATAR_OPTIONS, which the server checks them against on the way in; this file's test
+// holds the shapes here to the same list. Nothing is uploaded, and no picture is fetched: an
 // Avatar is a few SVG shapes written straight into the page.
+import type { Avatar } from "@boilergames/protocol";
 import type { ReactNode } from "react";
 
-/** One Avatar: for each part, which of its choices, counted from 0. */
-export interface Avatar {
-  readonly head: number;
-  readonly eyes: number;
-  readonly mouth: number;
-  readonly brows: number;
-  readonly nose: number;
-  /** Which face colour. */
-  readonly face: number;
-  /** Which background colour. */
-  readonly background: number;
-}
+/** One Avatar: for each part, which of its choices, counted from 0. `face` and `background` are colours. */
+export type { Avatar };
 
 export type AvatarPart = keyof Avatar;
 

@@ -1,13 +1,14 @@
 // An Avatar as the one component draws it from its seven choices, and the approved sheet's counts.
 import { renderToStaticMarkup } from "react-dom/server";
+import { AVATAR_OPTIONS } from "@boilergames/protocol";
 import { expect, test } from "vitest";
 import { AVATAR_PARTS, AvatarDrawn, randomAvatar, sameAvatar, type Avatar } from "./Avatar.js";
 
 const WRENS: Avatar = { head: 2, eyes: 1, mouth: 0, brows: 3, nose: 1, face: 5, background: 2 };
 
-test("the sheet has 6 heads, eyes and mouths, 4 brows and noses, and 8 face and background colours: the numbers the server checks a choice against", () => {
-  // server/src/avatars.ts, AVATAR_OPTIONS, is tested against these same numbers.
-  expect(Object.fromEntries(AVATAR_PARTS.map(({ part, choices }) => [part, choices.length]))).toEqual({ head: 6, eyes: 6, mouth: 6, brows: 4, nose: 4, face: 8, background: 8 });
+test("the sheet has exactly as many of each part as the one list says, which is what the server checks a choice against: 6 heads, eyes and mouths, 4 brows and noses, 8 face and background colours", () => {
+  expect(Object.fromEntries(AVATAR_PARTS.map(({ part, choices }) => [part, choices.length]))).toEqual(AVATAR_OPTIONS);
+  expect(AVATAR_OPTIONS).toEqual({ head: 6, eyes: 6, mouth: 6, brows: 4, nose: 4, face: 8, background: 8 });
   // The two colour parts carry a colour for each choice; the others are shapes.
   expect(AVATAR_PARTS.filter(({ colours }) => colours !== undefined).map(({ part, colours }) => [part, colours?.length])).toEqual([
     ["face", 8],

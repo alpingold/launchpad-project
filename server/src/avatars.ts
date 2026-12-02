@@ -1,23 +1,21 @@
 /**
- * Avatars: an account's face on the site, kept as seven choices and never as a picture. This file
- * says what the choices are and how many of each there are; the pages draw them from the site's
- * own shapes (client/src/avatar/shapes.tsx, which has exactly this many of each).
+ * Avatars: an account's face on the site, kept as seven choices and never as a picture. What the
+ * choices are and how many of each there are is the protocol package's AVATAR_OPTIONS, the one
+ * list the client shares; the pages draw them from the site's own shapes
+ * (client/src/avatar/Avatar.tsx, which has exactly this many of each).
  *
  * Why choices and not an upload: a picture would have to be stored, resized and reviewed, and an
  * unreviewed site with uploaded pictures is a moderation job. Seven small numbers can only ever
  * draw one of the site's own 221,184 faces.
  *
  * POST /api/me/avatar (profiles.ts) is the only way in, and it checks every choice against its
- * range here; the database's CHECKs (migrations/0011-avatars.sql) repeat the ranges.
+ * range here. The database keeps the seven numbers as one text (avatarText) and checks nothing.
  */
 import { randomInt } from "node:crypto";
+import { AVATAR_OPTIONS, type Avatar } from "@boilergames/protocol";
 import { z } from "zod";
 
-/** How many choices each part of an Avatar has. A choice is a whole number from 0 up to one less. */
-export const AVATAR_OPTIONS = { head: 6, eyes: 6, mouth: 6, brows: 4, nose: 4, face: 8, background: 8 } as const;
-
-/** One Avatar: for each part, which of its choices. `face` and `background` are colours. */
-export type Avatar = { readonly [Part in keyof typeof AVATAR_OPTIONS]: number };
+export { AVATAR_OPTIONS, type Avatar };
 
 const choice = (options: number) =>
   z
