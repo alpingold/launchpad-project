@@ -1,8 +1,12 @@
 /**
- * Removing an account by hand, until the site has its own delete button:
- * everything the database keeps about the account, in the order the tables' keys allow, in one
- * transaction, so it is all gone or none of it is. The README's "Removing an account by hand" runs
- * it, through server/src/remove-account.ts.
+ * Removing an account: everything the database keeps about the account, in the order the tables'
+ * keys allow, in one transaction, so it is all gone or none of it is. Two things run it, and both
+ * through `removeAccountEverywhere`: the site's "Delete my account" button (sign-in.ts, DELETE
+ * /api/me) and the owner's command (server/src/remove-account.ts; README, "Removing an account by
+ * hand").
+ *
+ * A table added later that holds something of an account must be added to `removeAccount` here,
+ * with its bytes in this file's test and in delete-account.test.ts.
  *
  * The order:
  * 0. Its Generations' steps, then its Generations, with the ideas and Concepts and code the AI wrote:
@@ -24,12 +28,15 @@
  * zeros, and afterwards `emptyLog` empties the write-ahead log, where the database's newest pages
  * (the deleted rows' old contents among them) wait before they are written into the file.
  *
- * The command runs both on the database and on each copy the server made of it before a migration
- * (database.ts, KEPT_COPIES), which would otherwise keep the account. The nightly backups still hold
- * it until each is deleted, within 60 days (README, "The database's backups").
+ * `removeAccountEverywhere` does both on the database and on each copy the server made of it before
+ * a migration (database.ts, KEPT_COPIES), which would otherwise keep the account. The nightly backups
+ * still hold it until each is deleted, within 60 days (README, "The database's backups").
  */
+import { readdirSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
-import { transaction, type Database } from "./database.js";
+import { IN_MEMORY, transaction, type Database } from "./database.js";
 import { one } from "./rows.js";
 
 /** How many rows went from each table. */
@@ -86,4 +93,40 @@ export function removeAccount(db: Database, email: string): Removed | undefined 
 export function emptyLog(db: Database): boolean {
   const result = one(z.object({ busy: z.number().int() }), db.prepare("PRAGMA wal_checkpoint(TRUNCATE)").get());
   return result?.busy === 0;
+}
+
+/** What was done to one file: the database's own, or a copy made before a migration. */
+export interface RemovedFrom {
+  readonly file: string;
+  /** What went, or undefined if the account isn't in this file. */
+  readonly removed: Removed | undefined;
+  /** False if the file was too busy for its write-ahead log to be emptied: what was deleted may still be readable there. */
+  readonly logEmptied: boolean;
+}
+
+/**
+ * Removes the account with this email address from the database `db` is open on, and from each copy
+ * of it the server made before a migration (`<file>.backup-<seconds>-before-<name>`, beside it),
+ * and empties each file's write-ahead log. The database's own file comes first in the answer.
+ *
+ * The log is emptied whether the account was found or not: a second run can finish what a busy one
+ * couldn't. A database in memory has no file and no copies.
+ */
+export function removeAccountEverywhere(db: Database, email: string): RemovedFrom[] {
+  const main = one(z.object({ file: z.string().nullable() }), db.prepare("SELECT file FROM pragma_database_list WHERE name = 'main'").get());
+  const file = main?.file ?? "";
+  const done: RemovedFrom[] = [{ file: file === "" ? IN_MEMORY : file, removed: removeAccount(db, email), logEmptied: emptyLog(db) }];
+  if (file === "") return done;
+  const prefix = `${basename(file)}.backup-`;
+  const copies = readdirSync(dirname(file)).filter((name) => name.startsWith(prefix) && !/-(wal|shm|journal)$/.test(name)).sort();
+  for (const name of copies) {
+    const each = join(dirname(file), name);
+    const copy = new DatabaseSync(each, { enableForeignKeyConstraints: true, timeout: 5_000 });
+    try {
+      done.push({ file: each, removed: removeAccount(copy, email), logEmptied: emptyLog(copy) });
+    } finally {
+      copy.close();
+    }
+  }
+  return done;
 }

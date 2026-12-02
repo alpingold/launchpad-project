@@ -2,9 +2,10 @@
 // signing in: /sign-in, /sign-in/confirm (the emailed link's page) and /sign-in/name, and the
 // Creator's: /my/games, /my/games/<id> and /make (writing a Game with any AI); the site's own AI
 // maker: /make/ai (an idea), /my/generations/<id> (its Concept and Track), /my/genai-key; the Library:
-// /library and /library/<id>; /privacy. Each page sits in the one shell (pages/PageShell.tsx), which
+// /library and /library/<id>; /privacy; /account (signing out, and deleting the account). Each page sits in the one shell (pages/PageShell.tsx), which
 // puts the privacy page's link at its foot.
 import "./pages/pages.css";
+import { AccountPage } from "./pages/AccountPage.js";
 import { AiMakePage } from "./pages/AiMakePage.js";
 import { ConfirmPage } from "./pages/ConfirmPage.js";
 import { GenerationPage } from "./pages/GenerationPage.js";
@@ -34,6 +35,7 @@ export function App({ path = typeof location === "undefined" ? "/" : location.pa
   if (made !== undefined) return <GenerationPage id={decodeURIComponent(made)} />;
   if (path === "/my/genai-key") return <KeyPage />;
   if (path === "/privacy") return <PrivacyPage />;
+  if (path === "/account") return <AccountPage />;
   const game = /^\/my\/games\/([^/]+)$/.exec(path)?.[1];
   if (game !== undefined) return <MyGamePage id={decodeURIComponent(game)} />;
   if (path === "/library") return <LibraryPage />;

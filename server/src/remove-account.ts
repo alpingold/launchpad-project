@@ -1,6 +1,8 @@
 /**
- * Removes an account and everything of it from the site's database (db/remove-account.ts), and from
- * each copy of the database the server made before a migration, which sit beside it. Run on the
+ * Removes an account and everything of it from the site's database, and from each copy of the
+ * database the server made before a migration, which sit beside it: the same removal the site's
+ * "Delete my account" button runs (db/remove-account.ts, removeAccountEverywhere). For an account
+ * whose owner can't sign in to press the button, or asks by email. Run on the
  * server, as the site's user, from the release's folder (README, "Removing an account by hand"):
  *
  *   sudo -u boilergames /usr/local/bin/node /opt/boilergames/current/server/dist/remove-account.js
@@ -13,11 +15,9 @@
  * its turn. Each file is opened without migrating it. What is removed is overwritten, and each
  * file's write-ahead log emptied (db/remove-account.ts); if the site is too busy for that, it says so.
  */
-import { readdirSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { DatabaseSync } from "node:sqlite";
-import { emptyLog, removeAccount, type Removed } from "./db/remove-account.js";
+import { removeAccountEverywhere, type RemovedFrom } from "./db/remove-account.js";
 
 const file = process.env["DATABASE_FILE"] ?? "/var/lib/boilergames/boilergames.db";
 const asking = createInterface({ input: process.stdin, output: process.stdout });
@@ -28,24 +28,21 @@ if (!email.includes("@")) {
   process.exit(1);
 }
 
-/** The database and the copies made before its migrations (`<file>.backup-<seconds>-before-<name>`). */
-const prefix = `${basename(file)}.backup-`;
-const files = [file, ...readdirSync(dirname(file)).filter((name) => name.startsWith(prefix)).sort().map((name) => join(dirname(file), name))];
+// The database, opened without migrating it. Its copies are found beside it (db/remove-account.ts).
+const db = new DatabaseSync(file, { enableForeignKeyConstraints: true, timeout: 5_000 });
+let files: RemovedFrom[];
+try {
+  files = removeAccountEverywhere(db, email);
+} finally {
+  db.close();
+}
 
 let found = false;
 let logsEmptied = true;
-for (const each of files) {
-  const db = new DatabaseSync(each, { enableForeignKeyConstraints: true, timeout: 5_000 });
-  let removed: Removed | undefined;
-  try {
-    removed = removeAccount(db, email);
-    // Always, found or not: a second run, with the site stopped, can finish what a busy one couldn't.
-    if (!emptyLog(db)) {
-      logsEmptied = false;
-      console.error(`${each}: the site was too busy to let its write-ahead log be emptied.`);
-    }
-  } finally {
-    db.close();
+for (const { file: each, removed, logEmptied } of files) {
+  if (!logEmptied) {
+    logsEmptied = false;
+    console.error(`${each}: the site was too busy to let its write-ahead log be emptied.`);
   }
   if (removed === undefined) {
     console.log(`${each}: no such account.`);

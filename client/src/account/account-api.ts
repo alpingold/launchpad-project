@@ -69,3 +69,6 @@ export async function whoIsSignedIn(): Promise<Me | null | undefined> {
 }
 
 export const signOut = (): Promise<Answer<unknown>> => post("/api/sign-out", {});
+
+/** Deletes the signed-in account and everything of it. `email` is what was typed to confirm: the account's own address. */
+export const deleteAccount = (email: string): Promise<Answer<unknown>> => del("/api/me", { email });

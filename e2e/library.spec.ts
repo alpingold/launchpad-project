@@ -133,6 +133,13 @@ test("an Official game's page, and hosting it from there", async ({ context, ano
   await expect(page.getByRole("heading", { name: "Sum It Up" })).toBeVisible();
   await expect(page.getByText("An Official game, made by BoilerGames")).toBeVisible();
   await expect(page.getByText(/everyone sums it up in one word/)).toBeVisible();
+  // Reporting it is an email whose subject names the Game, with the address readable beside the link.
+  const report = page.locator(".library-game-report");
+  const address = new URL((await report.getByRole("link", { name: "Report a problem with this Game" }).getAttribute("href")) ?? "");
+  expect(address.protocol).toBe("mailto:");
+  expect(address.pathname).toBe("hello@boilergames.party");
+  expect(address.searchParams.get("subject")).toBe("A problem with the Game Sum It Up");
+  await expect(report.getByText("hello@boilergames.party", { exact: true })).toBeVisible();
   await page.clock.install();
   await page.getByRole("link", { name: "Host this Game" }).click();
   await hostWithPhones(page, another, "Sum It Up");

@@ -120,3 +120,44 @@ test("signing out, then the same link again: it was used, and says so", async ({
   await page.goto(APP);
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
 });
+
+test("deleting my account: the confirm step says what goes, waits for my email address, and signs me out", async ({ context }, info) => {
+  const { email, name } = someone(info.project.name);
+  const page = context.pages()[0] ?? (await context.newPage());
+  await page.goto(`${APP}/sign-in`);
+  await page.getByLabel("Purdue email").fill(email);
+  await page.getByRole("button", { name: "Email me a link" }).click();
+  await expect(page.getByRole("status")).toBeVisible();
+  await page.goto(await linkFor(email));
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByLabel("Display name").fill(name);
+  await page.getByRole("button", { name: "Save" }).click();
+
+  // The name at the top of a page leads to the account's page.
+  await page.getByRole("link", { name, exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
+  await expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
+
+  // The confirm step says what goes before anything is typed; keeping the account goes back.
+  await page.getByRole("button", { name: "Delete my account", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Delete your account?" })).toBeVisible();
+  await expect(page.getByText("every Version of them and their code")).toBeVisible();
+  await expect(page.getByText("The nightly backups still hold a copy for up to 60 days")).toBeVisible();
+  const remove = page.getByRole("button", { name: "Delete my account and everything in it" });
+  await expect(remove).toBeDisabled();
+  await page.getByRole("button", { name: "Keep my account" }).click();
+  await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
+
+  // Another address doesn't unlock it; the account's own does.
+  await page.getByRole("button", { name: "Delete my account", exact: true }).click();
+  await page.getByLabel("Type your email address to confirm").fill("someone.else@purdue.edu");
+  await expect(remove).toBeDisabled();
+  await page.getByLabel("Type your email address to confirm").fill(email);
+  await remove.click();
+  await expect(page.getByRole("heading", { name: "Your account is deleted" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+
+  // Signed out for good: the Creator's pages ask to sign in again.
+  await page.goto(`${APP}/my/games`);
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+});

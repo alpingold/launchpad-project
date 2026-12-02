@@ -9,7 +9,34 @@ import { seatColour } from "./seat-colour.js";
 /** A Room Code is four letters. */
 export const CODE_LETTERS = 4;
 
-/** The top of a page: the site's name, the Library, and who is signed in. */
+/** The address people write to, forwarded to the owner. */
+export const CONTACT = "hello@boilergames.party";
+
+/**
+ * Where "Report a problem" leads: an email to the owner, begun in the visitor's own mail program.
+ * From a Game's page its subject names the Game, and its first line gives the Game id, since two
+ * Games may share a title. The site sends and keeps nothing: the report is the email.
+ */
+export function reportAddress(game?: Pick<LibraryEntry, "id" | "title">): string {
+  const subject = game === undefined ? "A problem on BoilerGames" : `A problem with the Game ${game.title}`;
+  const body = game === undefined ? "" : `&body=${encodeURIComponent(`Game id: ${game.id}\n\n`)}`;
+  return `mailto:${CONTACT}?subject=${encodeURIComponent(subject)}${body}`;
+}
+
+/**
+ * "Report a problem", as a link that opens an email, with the address written out after it for a
+ * browser that has no mail program.
+ */
+export function ReportProblem({ game }: { game?: Pick<LibraryEntry, "id" | "title"> }) {
+  return (
+    <span className="report-problem">
+      <a href={reportAddress(game)}>{game === undefined ? "Report a problem" : "Report a problem with this Game"}</a>
+      <span>{CONTACT}</span>
+    </span>
+  );
+}
+
+/** The top of a page:the site's name, the Library, and who is signed in. */
 export function SiteNav() {
   return (
     <header className="site-nav">
