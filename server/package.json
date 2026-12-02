@@ -22,7 +22,7 @@
     "@boilergames/protocol": "*",
     "@boilergames/sdk": "*",
     "express": "5.3.0",
-    "ws": "8.22.1",
+    "ws": "8.23.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
