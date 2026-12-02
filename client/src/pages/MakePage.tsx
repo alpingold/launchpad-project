@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { fileRules, playtestSteps, promptText, SDK_TYPES as sdkTypes } from "../make/rules.js";
 import { useSiteConfig } from "../site-config.js";
 import { Notice } from "./Notice.js";
+import { PageShell } from "./PageShell.js";
 
 export function MakePage() {
   // The limits are the site's own (/api/config), so the page quotes what the Playtest enforces.
@@ -24,11 +25,7 @@ export function MakePage() {
   }
 
   return (
-    <main className="page make">
-      <p>
-        <a href="/my/games">My Games</a>
-      </p>
-      <h1>Write a Game with any AI, or by hand</h1>
+    <PageShell name="make" back={{ to: "/my/games", label: "My Games" }} title="Write a Game with any AI, or by hand">
       <p>
         A Game is one TypeScript file, written against the site's SDK. Ask any AI chat to write it with the prompt below, or write it yourself, then upload it on My Games. The
         Playtest checks every Version and tells you each problem it finds.
@@ -71,6 +68,6 @@ export function MakePage() {
           <pre className="make-types">{sdkTypes}</pre>
         </details>
       </section>
-    </main>
+    </PageShell>
   );
 }

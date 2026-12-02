@@ -7,6 +7,7 @@ import { UploadBox } from "../creator/UploadBox.js";
 import { myGenerations, type Generation } from "../maker/maker-api.js";
 import { useSiteConfig } from "../site-config.js";
 import { Notice } from "./Notice.js";
+import { PageShell } from "./PageShell.js";
 
 /** A Generation's state, in a word or two, on My Games. */
 const MADE: Readonly<Record<Generation["state"], string>> = {
@@ -39,11 +40,7 @@ export function MyGamesPage() {
   }, []);
 
   return (
-    <main className="page">
-      <p>
-        <a href="/">BoilerGames</a>
-      </p>
-      <h1>My Games</h1>
+    <PageShell back={{ to: "/", label: "BoilerGames" }} title="My Games">
       <Notice role="alert">{error}</Notice>
       {games === null ? null : games.length === 0 ? (
         <p>You haven't uploaded a Game yet.</p>
@@ -92,6 +89,6 @@ export function MyGamesPage() {
         </p>
         <UploadBox label="Upload" send={uploadGame} onSent={(sent) => location.assign(`/my/games/${encodeURIComponent((sent as { game: Game }).game.id)}`)} />
       </section>
-    </main>
+    </PageShell>
   );
 }

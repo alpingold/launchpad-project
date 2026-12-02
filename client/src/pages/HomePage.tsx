@@ -2,10 +2,11 @@
 // the line at the top says who is signed in, for what comes later (making Games).
 import { SignedInLine } from "../account/SignedInLine.js";
 import { Notice } from "./Notice.js";
+import { PageShell } from "./PageShell.js";
 
 export function HomePage() {
   return (
-    <main className="page page-home">
+    <PageShell name="page-home">
       <SignedInLine />
       <h1>BoilerGames</h1>
       {/* While the rewrite is under way: the README and its screenshots show the earlier site. Take out when they match again. */}
@@ -24,6 +25,6 @@ export function HomePage() {
       <p>
         <a href="/library">Browse the Library</a>: every Game you can host.
       </p>
-    </main>
+    </PageShell>
   );
 }

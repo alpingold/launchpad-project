@@ -6,6 +6,7 @@ import { useState } from "react";
 import { post, type Me } from "../account/account-api.js";
 import { takeWhereTo } from "../account/after-sign-in.js";
 import { Notice } from "./Notice.js";
+import { PageShell } from "./PageShell.js";
 
 export function ConfirmPage({ hash = typeof location === "undefined" ? "" : location.hash }: { hash?: string }) {
   const token = hash.replace(/^#/, "");
@@ -27,18 +28,16 @@ export function ConfirmPage({ hash = typeof location === "undefined" ? "" : loca
 
   if (token === "") {
     return (
-      <main className="page">
-        <h1>Sign in</h1>
+      <PageShell title="Sign in">
         <p>This page needs the link from your sign-in email. Open the link from the email itself.</p>
         <p>
           <a href="/sign-in">Ask for a sign-in link</a>
         </p>
-      </main>
+      </PageShell>
     );
   }
   return (
-    <main className="page">
-      <h1>Sign in to BoilerGames</h1>
+    <PageShell title="Sign in to BoilerGames">
       <p>Press the button to finish signing in on this device.</p>
       {error === null ? (
         <button type="button" className="page-button" disabled={busy} onClick={() => void confirm()}>
@@ -54,6 +53,6 @@ export function ConfirmPage({ hash = typeof location === "undefined" ? "" : loca
           </p>
         </>
       )}
-    </main>
+    </PageShell>
   );
 }

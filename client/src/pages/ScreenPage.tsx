@@ -6,7 +6,7 @@ import { withDefaults } from "@boilergames/sdk/v1/check";
 import { View } from "../kit/View.js";
 import { ScreenStage } from "../screen/ScreenStage.js";
 import { ScreenRoom, type GameListing } from "../screen/screen-room.js";
-import { SiteFoot } from "./PrivacyPage.js";
+import { PageShell } from "./PageShell.js";
 import { Notice } from "./Notice.js";
 
 export function ScreenPage() {
@@ -39,30 +39,30 @@ function ScreenContent({ screen }: { screen: ScreenRoom }) {
 
   if (state.phase === "gone") {
     return (
-      <main className="page">
+      <PageShell foot="none">
         <Notice>{state.gone}</Notice>
         <button className="page-button" type="button" onClick={() => screen.openNewRoom()}>
           Open a new Room
         </button>
-      </main>
+      </PageShell>
     );
   }
   if (state.cantOpen !== null) {
     return (
-      <main className="page">
+      <PageShell foot="none">
         <Notice>{state.cantOpen}</Notice>
         <button className="page-button" type="button" onClick={() => void screen.begin()}>
           Try again
         </button>
-      </main>
+      </PageShell>
     );
   }
   if (state.room === null) {
     return (
-      <main className="page">
+      <PageShell foot="none">
         <p>Opening a Room…</p>
         <Notice>{state.notice}</Notice>
-      </main>
+      </PageShell>
     );
   }
 
@@ -114,7 +114,7 @@ function Lobby({
   // to host. Anything else was opened by its Creator (Play it), who alone may play it.
   const chosenIsPublic = trying !== null && games.some((game) => game.id === trying.id);
   return (
-    <main className="page screen-lobby">
+    <PageShell name="screen-lobby" foot="close">
       <header className="screen-code">
         <p>Join on your phone at {location.host}/play with the code</p>
         <p className="screen-code-letters" aria-label="Room Code">
@@ -167,8 +167,7 @@ function Lobby({
             ))}
         </ul>
       </section>
-      <SiteFoot />
-    </main>
+    </PageShell>
   );
 }
 

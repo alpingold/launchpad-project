@@ -2,16 +2,14 @@
 // checked against the code or deploy/ when it was written (BUILD-PLAN Step 23, whose report lists
 // where each was checked). Change the site, and this page may have to change with it.
 
+import { PageShell } from "./PageShell.js";
+
 /** The address people write to, forwarded to the owner (the owner's decision 4 for milestone 2b). */
 export const CONTACT = "hello@boilergames.party";
 
 export function PrivacyPage() {
   return (
-    <main className="page privacy">
-      <p>
-        <a href="/">BoilerGames</a>
-      </p>
-      <h1>Privacy</h1>
+    <PageShell name="privacy" back={{ to: "/", label: "BoilerGames" }} title="Privacy">
       <p>What BoilerGames keeps about you, where, and for how long. It says what the site's code does.</p>
 
       <section>
@@ -135,15 +133,6 @@ export function PrivacyPage() {
           of them, their counts of plays, your GenAI Studio key and your Generations will be removed by hand. A published Game of yours leaves the Library at once.
         </p>
       </section>
-    </main>
-  );
-}
-
-/** The foot of every page that has room for one: the privacy page's link. */
-export function SiteFoot() {
-  return (
-    <footer className="site-foot">
-      <a href="/privacy">Privacy</a>
-    </footer>
+    </PageShell>
   );
 }

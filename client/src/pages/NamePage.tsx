@@ -5,6 +5,7 @@ import { post, whoIsSignedIn, type Me } from "../account/account-api.js";
 import { takeWhereTo } from "../account/after-sign-in.js";
 import { useSiteConfig } from "../site-config.js";
 import { Notice } from "./Notice.js";
+import { PageShell } from "./PageShell.js";
 
 export function NamePage() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
@@ -29,20 +30,18 @@ export function NamePage() {
     setError(reply.error);
   }
 
-  if (me === undefined) return <main className="page" />;
+  if (me === undefined) return <PageShell />;
   if (me === null) {
     return (
-      <main className="page">
-        <h1>Pick a display name</h1>
+      <PageShell title="Pick a display name">
         <p>
           You're not signed in. <a href="/sign-in">Sign in</a> first.
         </p>
-      </main>
+      </PageShell>
     );
   }
   return (
-    <main className="page">
-      <h1>Pick a display name</h1>
+    <PageShell title="Pick a display name">
       <form className="page-form" onSubmit={(event) => void save(event)}>
         <p>This is the name other people see on the Games you make. Your email address is never shown to anyone.</p>
         <label>
@@ -54,6 +53,6 @@ export function NamePage() {
           Save
         </button>
       </form>
-    </main>
+    </PageShell>
   );
 }

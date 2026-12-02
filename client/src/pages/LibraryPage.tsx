@@ -7,6 +7,7 @@ import { lookStyle } from "../kit/look-style.js";
 import { aboutPlays, library, playerCount, type LibraryEntry } from "../library/library-api.js";
 import { shown, type LibrarySort } from "../library/shown.js";
 import { Notice } from "./Notice.js";
+import { PageShell } from "./PageShell.js";
 
 const SORTS: readonly { readonly value: LibrarySort; readonly label: string }[] = [
   { value: "az", label: "A–Z" },
@@ -26,11 +27,7 @@ export function LibraryPage() {
   const games = useMemo(() => (entries === null ? [] : shown(entries, { search, people, sort })), [entries, search, people, sort]);
 
   return (
-    <main className="page library">
-      <p>
-        <a href="/">BoilerGames</a>
-      </p>
-      <h1>Library</h1>
+    <PageShell name="library" back={{ to: "/", label: "BoilerGames" }} title="Library">
       <p>Every Game you can host: the site's own, and the ones Creators have published.</p>
       <Notice role="alert">{error}</Notice>
       <div className="library-controls">
@@ -69,7 +66,7 @@ export function LibraryPage() {
           <LibraryCard key={game.id} game={game} />
         ))}
       </ul>
-    </main>
+    </PageShell>
   );
 }
 

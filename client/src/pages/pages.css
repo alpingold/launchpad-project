@@ -1,52 +1,102 @@
 /* The site's own pages: bare on purpose. The site's design comes later; only a Game's View is styled, by its Look. */
-html, body, #root { height: 100%; margin: 0; }
-body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f4f4f1; color: #000; }
+/* Every colour of the site's own pages, and every size used in more than one rule, has its name
+   here: a restyle changes these, and the rules below follow. A Game's View is not styled from here:
+   it has its Game's own Look (kit.css and its --kit- variables). */
+:root {
+  --site-ground: #f4f4f1; /* behind every page */
+  --site-ink: #000;
+  --site-quiet-ink: #4d4d4d;
+  --site-surface: #fff; /* cards, boxes to type in, the quiet button */
+  --site-accent: #1d3f91; /* buttons, links drawn as buttons, the edge of a box to type in */
+  --site-on-accent: var(--site-surface);
+  --site-notice: #fff3cd;
+  --site-danger: #b3261e;
+  --site-line: #ccc;
+  --site-foot-line: #d0d0cb;
+  --site-card-edge: rgba(0, 0, 0, 0.15);
+  /* The Host's bar under a Match. */
+  --site-bar: var(--site-ink);
+  --site-on-bar: var(--site-surface);
+  /* What changed between two Versions. */
+  --site-added: #dff3e4;
+  --site-on-added: #0b4d1e;
+  --site-removed: #fbe3e1;
+  --site-on-removed: #7a1610;
+  --site-diff-quiet: #555;
 
-.page { max-width: 720px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  /* Spaces: gaps, padding and margins all come from these six. */
+  --site-space-1: 4px;
+  --site-space-2: 6px;
+  --site-space-3: 8px;
+  --site-space-4: 12px;
+  --site-space-5: 16px;
+  --site-space-6: 24px;
+  --site-page: 720px; /* a page's width */
+  --site-page-pad: var(--site-space-5);
+  --site-page-gap: var(--site-space-4);
+
+  --site-radius-small: 6px;
+  --site-radius: 8px;
+  --site-radius-card: 10px;
+  --site-hairline: 1px;
+  --site-mark: 6px; /* the stripe down the side of a Version that failed */
+  --site-edge: 2px solid var(--site-accent); /* round the quiet button and every box to type in */
+  --site-field-pad: 10px;
+
+  --site-small: 0.9em;
+  --site-field-text: 1.2em;
+  --site-code-font: 0.85em ui-monospace, monospace;
+  --site-code-letters: clamp(64px, 14vw, 180px); /* the Room Code on the Screen */
+}
+
+html, body, #root { height: 100%; margin: 0; }
+body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--site-ground); color: var(--site-ink); }
+
+.page { max-width: var(--site-page); margin: 0 auto; padding: var(--site-page-pad); display: flex; flex-direction: column; gap: var(--site-page-gap); }
 .page h1 { margin: 0; }
-.page h2 { margin: 0 0 6px; font-size: 1.1em; }
-.page-notice { background: #fff3cd; border-radius: 8px; padding: 8px 12px; margin: 0; }
+.page h2 { margin: 0 0 var(--site-space-2); font-size: 1.1em; }
+.page-notice { background: var(--site-notice); border-radius: var(--site-radius); padding: var(--site-space-3) var(--site-space-4); margin: 0; }
 .page-button {
   font: inherit; font-weight: 700; text-decoration: none; text-align: center;
-  color: #fff; background: #1d3f91; border: none; border-radius: 8px;
-  padding: 12px 16px; min-height: 48px; cursor: pointer;
+  color: var(--site-on-accent); background: var(--site-accent); border: none; border-radius: var(--site-radius);
+  padding: var(--site-space-4) var(--site-space-5); min-height: 48px; cursor: pointer;
 }
 .page-button:disabled { opacity: 0.45; cursor: default; }
-.page-button-quiet { background: #fff; color: #1d3f91; border: 2px solid #1d3f91; }
-.page-button-small { min-height: 32px; padding: 4px 12px; }
-.page-quiet { margin: 0; color: #4d4d4d; font-size: 0.9em; }
-.page-link { font: inherit; background: none; border: none; color: #1d3f91; text-decoration: underline; cursor: pointer; }
+.page-button-quiet { background: var(--site-surface); color: var(--site-accent); border: var(--site-edge); }
+.page-button-small { min-height: 32px; padding: var(--site-space-1) var(--site-space-4); }
+.page-quiet { margin: 0; color: var(--site-quiet-ink); font-size: var(--site-small); }
+.page-link { font: inherit; background: none; border: none; color: var(--site-accent); text-decoration: underline; cursor: pointer; }
 
-.home-choices { display: flex; flex-direction: column; gap: 12px; }
+.home-choices { display: flex; flex-direction: column; gap: var(--site-space-4); }
 
 .account-line { margin: 0; min-height: 1.5em; text-align: right; }
-.page-form { display: flex; flex-direction: column; gap: 12px; }
+.page-form { display: flex; flex-direction: column; gap: var(--site-space-4); }
 .page-form p { margin: 0; }
-.page-form label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
-.page-form input { font: inherit; font-size: 1.2em; padding: 10px; border: 2px solid #1d3f91; border-radius: 8px; }
+.page-form label { display: flex; flex-direction: column; gap: var(--site-space-1); font-weight: 600; }
+.page-form input { font: inherit; font-size: var(--site-field-text); padding: var(--site-field-pad); border: var(--site-edge); border-radius: var(--site-radius); }
 
 .screen-lobby { max-width: 1100px; }
 .screen-code { text-align: center; }
 .screen-code p { margin: 0; }
-.screen-code-letters { font-size: clamp(64px, 14vw, 180px); font-weight: 800; letter-spacing: 0.15em; }
-.screen-seats, .screen-games { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.screen-seats li { background: #fff; border-radius: 8px; padding: 6px 12px; display: flex; gap: 8px; align-items: baseline; }
+.screen-code-letters { font-size: var(--site-code-letters); font-weight: 800; letter-spacing: 0.15em; }
+.screen-seats, .screen-games { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--site-space-3); }
+.screen-seats li { background: var(--site-surface); border-radius: var(--site-radius); padding: var(--site-space-2) var(--site-space-4); display: flex; gap: var(--site-space-3); align-items: baseline; }
 .screen-seats li[data-connected="false"] { opacity: 0.6; }
-.screen-games li { display: flex; flex-direction: column; gap: 4px; }
-.screen-result { background: #fff; border-radius: 8px; padding: 12px; }
+.screen-games li { display: flex; flex-direction: column; gap: var(--site-space-1); }
+.screen-result { background: var(--site-surface); border-radius: var(--site-radius); padding: var(--site-space-4); }
 .screen-result ol { margin: 0; }
 
 /* The Match fills the window: the stage above, the Host's bar below; nothing scrolls. */
 .screen-match { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
 .screen-stage-space { flex: 1; position: relative; overflow: hidden; min-height: 0; }
 .screen-stage { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
-.screen-match-bar { display: flex; gap: 16px; align-items: center; justify-content: flex-end; padding: 6px 12px; background: #000; color: #fff; }
+.screen-match-bar { display: flex; gap: var(--site-space-5); align-items: center; justify-content: flex-end; padding: var(--site-space-2) var(--site-space-4); background: var(--site-bar); color: var(--site-on-bar); }
 
 .play-match { min-height: 100%; display: flex; flex-direction: column; }
 .play-match > .kit-view { flex: 1 0 auto; }
-.play-join { display: flex; flex-direction: column; gap: 12px; }
-.play-join label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
-.play-join input { font: inherit; font-size: 1.3em; padding: 10px; border: 2px solid #1d3f91; border-radius: 8px; }
+.play-join { display: flex; flex-direction: column; gap: var(--site-space-4); }
+.play-join label { display: flex; flex-direction: column; gap: var(--site-space-1); font-weight: 600; }
+.play-join input { font: inherit; font-size: 1.3em; padding: var(--site-field-pad); border: var(--site-edge); border-radius: var(--site-radius); }
 
 /* "Beside" (ScreenStage.tsx): a View's drawing or picture in a left column, everything else to its
    right, top to bottom in the Game's order. */
@@ -62,61 +112,69 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; ba
 .screen-stage .kit-view[data-layout="beside"] > .kit-picture { grid-column: 1; grid-row: 1 / span 12; align-self: center; justify-self: stretch; }
 .screen-stage .kit-view[data-layout="beside"] .kit-drawing svg { width: 100%; }
 
-.screen-remove { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.screen-remove { display: flex; flex-wrap: wrap; gap: var(--site-space-3); align-items: center; }
 
 /* The Creator's pages. */
-.page-form textarea { font: inherit; font-family: ui-monospace, "Cascadia Mono", Menlo, monospace; font-size: 0.95em; padding: 8px; border: 2px solid #1d3f91; border-radius: 8px; }
-.my-games, .my-versions { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
-.my-games li { background: #fff; border-radius: 8px; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.page-form textarea { font: inherit; font-family: ui-monospace, "Cascadia Mono", Menlo, monospace; font-size: 0.95em; padding: var(--site-space-3); border: var(--site-edge); border-radius: var(--site-radius); }
+.my-games, .my-versions { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--site-space-3); }
+.my-games li { background: var(--site-surface); border-radius: var(--site-radius); padding: var(--site-space-3) var(--site-space-4); display: flex; flex-wrap: wrap; gap: var(--site-space-1) var(--site-space-5); }
 .my-games a { font-weight: 700; }
-.my-version { background: #fff; border-radius: 8px; padding: 8px 12px; }
+.my-version { background: var(--site-surface); border-radius: var(--site-radius); padding: var(--site-space-3) var(--site-space-4); }
 .my-version p { margin: 0; }
-.my-version[data-state="failed"] { border-left: 6px solid #b3261e; }
-.my-problems { margin: 6px 0 0; padding-left: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.my-version-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px !important; }
+.my-version[data-state="failed"] { border-left: var(--site-mark) solid var(--site-danger); }
+.my-problems { margin: var(--site-space-2) 0 0; padding-left: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.my-version-actions { display: flex; flex-wrap: wrap; gap: var(--site-space-3); margin-top: var(--site-space-2) !important; }
 /* What changed between Versions: each added or removed line has a sign, a word and a colour. The
    lines keep their shape and scroll sideways inside the box, never the page. */
-.my-changes { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
-.my-diff { overflow-x: auto; max-width: 100%; border: 1px solid #ccc; border-radius: 6px; font: 0.85em ui-monospace, monospace; }
-.my-diff-line { display: grid; grid-template-columns: 1.2em 5.5em 3.5em auto; white-space: pre; padding: 0 6px; min-width: max-content; }
+.my-changes { margin-top: var(--site-space-3); display: flex; flex-direction: column; gap: var(--site-space-2); }
+.my-diff { overflow-x: auto; max-width: 100%; border: var(--site-hairline) solid var(--site-line); border-radius: var(--site-radius-small); font: var(--site-code-font); }
+.my-diff-line { display: grid; grid-template-columns: 1.2em 5.5em 3.5em auto; white-space: pre; padding: 0 var(--site-space-2); min-width: max-content; }
 .my-diff-line code { font: inherit; }
-.my-diff-line[data-kind="added"] { background: #dff3e4; color: #0b4d1e; }
-.my-diff-line[data-kind="removed"] { background: #fbe3e1; color: #7a1610; }
-.my-diff-line[data-kind="unchanged"] { display: block; color: #555; font-style: italic; }
-.my-diff-number { color: #555; text-align: right; padding-right: 8px; }
+.my-diff-line[data-kind="added"] { background: var(--site-added); color: var(--site-on-added); }
+.my-diff-line[data-kind="removed"] { background: var(--site-removed); color: var(--site-on-removed); }
+.my-diff-line[data-kind="unchanged"] { display: block; color: var(--site-diff-quiet); font-style: italic; }
+.my-diff-number { color: var(--site-diff-quiet); text-align: right; padding-right: var(--site-space-3); }
 .screen-uploaded { font-style: italic; }
 
 /* The Library. A Game's title, description and Creator are a stranger's text: long words break
    rather than push the page wider than a phone. */
-.library-controls { display: flex; flex-wrap: wrap; gap: 12px; }
-.library-controls label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; flex: 1 1 180px; }
-.library-controls input, .library-controls select { font: inherit; padding: 8px; border: 2px solid #1d3f91; border-radius: 8px; background: #fff; min-width: 0; }
-.library-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+.library-controls { display: flex; flex-wrap: wrap; gap: var(--site-space-4); }
+.library-controls label { display: flex; flex-direction: column; gap: var(--site-space-1); font-weight: 600; flex: 1 1 180px; }
+.library-controls input, .library-controls select { font: inherit; padding: var(--site-space-3); border: var(--site-edge); border-radius: var(--site-radius); background: var(--site-surface); min-width: 0; }
+.library-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: var(--site-space-4); }
 /* A card is drawn in its Game's own Look: its background and text colours, the pair the Playtest checked. */
-.library-card { background: var(--kit-background); color: var(--kit-text); border-radius: 10px; padding: 12px; min-width: 0; overflow-wrap: anywhere; border: 1px solid rgba(0, 0, 0, 0.15); }
-.library-card h2 { margin: 0 0 6px; font-size: 1.15em; }
+.library-card { background: var(--kit-background); color: var(--kit-text); border-radius: var(--site-radius-card); padding: var(--site-space-4); min-width: 0; overflow-wrap: anywhere; border: var(--site-hairline) solid var(--site-card-edge); }
+.library-card h2 { margin: 0 0 var(--site-space-2); font-size: 1.15em; }
 .library-card a { color: inherit; }
 .library-card p { margin: 0; }
-.library-card-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.9em; }
-.library-card-description { margin-top: 6px !important; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.library-game-head { background: var(--kit-background); color: var(--kit-text); border-radius: 10px; padding: 16px; overflow-wrap: anywhere; }
+.library-card-facts { display: flex; flex-wrap: wrap; gap: var(--site-space-1) var(--site-space-4); font-size: var(--site-small); }
+.library-card-description { margin-top: var(--site-space-2) !important; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.library-game-head { background: var(--kit-background); color: var(--kit-text); border-radius: var(--site-radius-card); padding: var(--site-space-5); overflow-wrap: anywhere; }
 .library-game-head h1 { margin: 0; }
-.library-game-head p { margin: 4px 0 0; }
+.library-game-head p { margin: var(--site-space-1) 0 0; }
 .library-game p { margin: 0; overflow-wrap: anywhere; }
 .library-game-description { white-space: pre-line; }
 
 /* /make: the prompt box and the SDK's types keep their lines; they scroll inside themselves at phone width. */
-.make-prompt { display: flex; flex-direction: column; gap: 8px; }
+.make-prompt { display: flex; flex-direction: column; gap: var(--site-space-3); }
 .make-prompt p { margin: 0; }
-.make-prompt textarea { font: 0.85em ui-monospace, monospace; padding: 8px; border: 2px solid #1d3f91; border-radius: 8px; width: 100%; box-sizing: border-box; }
-.make-types { font-size: 0.8em; background: #fff; padding: 12px; border-radius: 8px; overflow-x: auto; max-width: 100%; box-sizing: border-box; }
+.make-prompt textarea { font: var(--site-code-font); padding: var(--site-space-3); border: var(--site-edge); border-radius: var(--site-radius); width: 100%; box-sizing: border-box; }
+.make-types { font-size: 0.8em; background: var(--site-surface); padding: var(--site-space-4); border-radius: var(--site-radius); overflow-x: auto; max-width: 100%; box-sizing: border-box; }
 .make li { overflow-wrap: anywhere; }
 
-/* Every page's foot: the privacy page's link. */
-.site-foot { max-width: 720px; margin: 24px auto 0; padding: 12px 16px 24px; border-top: 1px solid #d0d0cb; font-size: 0.9em; }
-.screen-lobby .site-foot, .page .site-foot { margin: 12px 0 0; padding: 12px 0 0; max-width: none; }
+/* Every page's foot (PageShell.tsx): the privacy page's link. It is the last thing in the page; its
+   line runs the page's full width, padding included, and it keeps its distance from the content. */
+.site-foot {
+  margin: calc(var(--site-space-6) + var(--site-page-pad) - var(--site-page-gap)) calc(-1 * var(--site-page-pad)) calc(-1 * var(--site-page-pad));
+  padding: var(--site-space-4) var(--site-page-pad) var(--site-space-6);
+  border-top: var(--site-hairline) solid var(--site-foot-line); font-size: var(--site-small);
+}
+/* On a page with nothing else on it, there is no gap above the foot to take off. */
+.site-foot:first-child { margin-top: calc(var(--site-space-6) + var(--site-page-pad)); }
+/* A Room's pages (the Screen's Lobby, a phone) keep the foot close, inside the page's own width. */
+.site-foot.site-foot-close { margin: var(--site-space-4) 0 0; padding: var(--site-space-4) 0 0; }
 .privacy section p, .privacy li { overflow-wrap: anywhere; }
-.privacy section { display: flex; flex-direction: column; gap: 8px; }
+.privacy section { display: flex; flex-direction: column; gap: var(--site-space-3); }
 .privacy section p { margin: 0; }
 
 /* The GenAI Studio key's box: its characters hidden where the browser can, without being a password
@@ -125,14 +183,14 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; ba
 
 /* The AI maker: an idea, a Generation's Track and its Concept (AiMakePage, GenerationPage). */
 .generation-where { margin: 0; font-weight: 600; }
-.generation-where[data-state="failed"] { color: #b3261e; }
+.generation-where[data-state="failed"] { color: var(--site-danger); }
 .generation-idea { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .generation textarea, .page-form textarea.prose { font-family: inherit; font-size: 1em; }
-.generation select { font: inherit; padding: 8px; border: 2px solid #1d3f91; border-radius: 8px; }
+.generation select { font: inherit; padding: var(--site-space-3); border: var(--site-edge); border-radius: var(--site-radius); }
 .generation .page-form input { min-width: 0; }
-.generation-players { display: flex; flex-wrap: wrap; gap: 12px; }
+.generation-players { display: flex; flex-wrap: wrap; gap: var(--site-space-4); }
 .generation-players label { flex: 1 1 8em; }
-.generation-phase { border: 1px solid #ccc; border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.generation-steps { margin: 0; padding-left: 24px; display: flex; flex-direction: column; gap: 6px; }
+.generation-phase { border: var(--site-hairline) solid var(--site-line); border-radius: var(--site-radius); padding: var(--site-space-3) var(--site-space-4); display: flex; flex-direction: column; gap: var(--site-space-3); min-width: 0; }
+.generation-steps { margin: 0; padding-left: var(--site-space-6); display: flex; flex-direction: column; gap: var(--site-space-2); }
 .generation-steps li { overflow-wrap: anywhere; }
-.my-ask { margin-top: 8px; }
+.my-ask { margin-top: var(--site-space-3); }

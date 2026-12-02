@@ -6,6 +6,7 @@ import { needsACreator } from "../creator/needs-a-creator.js";
 import { keyStatus, startGeneration } from "../maker/maker-api.js";
 import { useAiMaker, useSiteConfig } from "../site-config.js";
 import { Notice } from "./Notice.js";
+import { PageShell } from "./PageShell.js";
 
 export function AiMakePage() {
   const aiMaker = useAiMaker();
@@ -31,11 +32,7 @@ export function AiMakePage() {
   }
 
   return (
-    <main className="page">
-      <p>
-        <a href="/my/games">My Games</a>
-      </p>
-      <h1>Make a Game with the AI</h1>
+    <PageShell back={{ to: "/my/games", label: "My Games" }} title="Make a Game with the AI">
       <p>
         Describe the Game you want, in a few sentences. The site's AI drafts its design first (a Concept) for you to read, change and approve; then it writes the Game, and the
         site plays it through to check it works. It takes a few minutes, and uses your GenAI Studio key.
@@ -65,6 +62,6 @@ export function AiMakePage() {
           </button>
         </form>
       ) : null}
-    </main>
+    </PageShell>
   );
 }

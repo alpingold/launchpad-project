@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { post } from "../account/account-api.js";
 import { rememberWhereTo } from "../account/after-sign-in.js";
 import { Notice } from "./Notice.js";
+import { PageShell } from "./PageShell.js";
 
 export function SignInPage() {
   const [email, setEmail] = useState("");
@@ -26,8 +27,7 @@ export function SignInPage() {
   }
 
   return (
-    <main className="page page-sign-in">
-      <h1>Sign in</h1>
+    <PageShell name="page-sign-in" title="Sign in">
       {sentTo === null ? (
         <form className="page-form" onSubmit={(event) => void send(event)}>
           <p>Enter your Purdue email address. We'll email you a link that signs you in: there is no password.</p>
@@ -56,6 +56,6 @@ export function SignInPage() {
       <p>
         <a href="/">Back to the home page</a>
       </p>
-    </main>
+    </PageShell>
   );
 }

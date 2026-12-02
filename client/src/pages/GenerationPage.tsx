@@ -18,6 +18,7 @@ import {
 } from "../maker/maker-api.js";
 import { useSiteConfig } from "../site-config.js";
 import { Notice } from "./Notice.js";
+import { PageShell } from "./PageShell.js";
 
 /** How often the page asks again while the AI works. */
 const POLL_MS = 3_000;
@@ -113,21 +114,14 @@ export function GenerationPage({ id }: { id: string }) {
 
   if (shown === null) {
     return (
-      <main className="page">
-        <p>
-          <a href="/my/games">My Games</a>
-        </p>
+      <PageShell back={{ to: "/my/games", label: "My Games" }}>
         {error === null ? <p>Loading…</p> : <p role="alert">{error}</p>}
-      </main>
+      </PageShell>
     );
   }
   const over = shown.state === "ready" || shown.state === "failed" || shown.state === "cancelled";
   return (
-    <main className="page generation">
-      <p>
-        <a href="/my/games">My Games</a>
-      </p>
-      <h1>{shown.kind === "revision" ? "A change to your Game" : (shown.concept?.title ?? "A new Game")}</h1>
+    <PageShell name="generation" back={{ to: "/my/games", label: "My Games" }} title={shown.kind === "revision" ? "A change to your Game" : (shown.concept?.title ?? "A new Game")}>
       <p className="generation-where" role="status" data-state={shown.state}>
         {whereItIs(shown)}
       </p>
@@ -165,7 +159,7 @@ export function GenerationPage({ id }: { id: string }) {
         </p>
       )}
       <Track steps={shown.steps ?? []} />
-    </main>
+    </PageShell>
   );
 }
 

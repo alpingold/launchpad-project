@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { lookStyle } from "../kit/look-style.js";
 import { aboutPlays, hostAddress, libraryEntry, madeBy, playerCount, type LibraryEntry } from "../library/library-api.js";
 import { Notice } from "./Notice.js";
+import { PageShell } from "./PageShell.js";
 
 export function LibraryGamePage({ id }: { id: string }) {
   const [game, setGame] = useState<LibraryEntry | null>(null);
@@ -16,10 +17,7 @@ export function LibraryGamePage({ id }: { id: string }) {
   }, [id]);
 
   return (
-    <main className="page library-game">
-      <p>
-        <a href="/library">Library</a>
-      </p>
+    <PageShell name="library-game" back={{ to: "/library", label: "Library" }}>
       <Notice role="alert">{error}</Notice>
       {game === null ? null : (
         <>
@@ -35,6 +33,6 @@ export function LibraryGamePage({ id }: { id: string }) {
           </a>
         </>
       )}
-    </main>
+    </PageShell>
   );
 }

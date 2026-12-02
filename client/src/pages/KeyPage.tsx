@@ -5,6 +5,7 @@ import { needsACreator } from "../creator/needs-a-creator.js";
 import { deleteKey, keyStatus, saveKey, type KeyStatus } from "../maker/maker-api.js";
 import { useAiMaker } from "../site-config.js";
 import { Notice } from "./Notice.js";
+import { PageShell } from "./PageShell.js";
 
 export function KeyPage() {
   const [status, setStatus] = useState<KeyStatus | null>(null);
@@ -45,11 +46,7 @@ export function KeyPage() {
   }
 
   return (
-    <main className="page">
-      <p>
-        <a href="/my/games">My Games</a>
-      </p>
-      <h1>Your GenAI Studio key</h1>
+    <PageShell back={{ to: "/my/games", label: "My Games" }} title="Your GenAI Studio key">
       <p>
         The site's AI maker makes Games with Purdue's GenAI Studio, using your own key, so each Game it makes for you is asked for with your key and counts as your use of
         GenAI Studio. You get a key from GenAI Studio's own settings.
@@ -91,6 +88,6 @@ export function KeyPage() {
           </button>
         </form>
       ) : null}
-    </main>
+    </PageShell>
   );
 }

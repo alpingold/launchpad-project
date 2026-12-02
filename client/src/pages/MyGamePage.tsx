@@ -24,6 +24,7 @@ import { UploadBox } from "../creator/UploadBox.js";
 import { reviseVersion } from "../maker/maker-api.js";
 import { useSiteConfig } from "../site-config.js";
 import { Notice } from "./Notice.js";
+import { PageShell } from "./PageShell.js";
 
 /** How often a Version being checked is asked about. */
 export const CHECKING_POLL_MS = 2_000;
@@ -66,20 +67,13 @@ export function MyGamePage({ id }: { id: string }) {
 
   if (game === null) {
     return (
-      <main className="page">
-        <p>
-          <a href="/my/games">My Games</a>
-        </p>
+      <PageShell back={{ to: "/my/games", label: "My Games" }}>
         <Notice role="alert">{error}</Notice>
-      </main>
+      </PageShell>
     );
   }
   return (
-    <main className="page">
-      <p>
-        <a href="/my/games">My Games</a>
-      </p>
-      <h1>{titleOf(game) ?? "Untitled Game"}</h1>
+    <PageShell back={{ to: "/my/games", label: "My Games" }} title={titleOf(game) ?? "Untitled Game"}>
       {game.publishedVersionId === null ? null : (
         <p>
           <a href={`/library/${encodeURIComponent(game.id)}`}>Its page in the Library</a>, which anyone can see and host it from.
@@ -119,7 +113,7 @@ export function MyGamePage({ id }: { id: string }) {
         <h2>Upload a new Version</h2>
         <UploadBox label="Upload this Version" send={(source) => uploadVersion(game.id, source)} onSent={() => void load()} />
       </section>
-    </main>
+    </PageShell>
   );
 }
 
