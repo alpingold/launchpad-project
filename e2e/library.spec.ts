@@ -1,6 +1,6 @@
 // The Library on the real site, in each browser: a Creator publishes two Games, and a stranger,
 // signed out, finds them by searching, filters and sorts them, opens one's page and hosts it from
-// there. One database serves the whole run, so every check is scoped to this test's own Games.
+// there; and a signed-in member gives a Game their Vote and takes it back. One database serves the whole run, so every check is scoped to this test's own Games.
 import type { BrowserContext, Page } from "@playwright/test";
 import { BEST_WORD, settles, uploadGame, versionLine } from "./creator-helpers.js";
 import { expect, test } from "./fixtures.js";
@@ -72,6 +72,9 @@ test("a stranger searches the Library, filters and sorts it, opens a Game's page
   await expect(page.getByRole("listitem", { name: `Zinnia ${tag}` })).toContainText(`by ${name}`);
   await expect(page.getByRole("listitem", { name: `Zinnia ${tag}` })).toContainText("Not played yet");
 
+  // The Library opens sorted by most Votes; neither has one, nor a play, so they go by title.
+  await expect(page.getByRole("radio", { name: "Most Votes" })).toBeChecked();
+  await expect(page.getByRole("listitem", { name: `Zinnia ${tag}` })).toContainText("0 Votes");
   // Sorting: newest puts Zinnia first; A–Z puts it back; most played (both unplayed) goes by title.
   const sortBy = (order: string) => page.getByRole("radiogroup", { name: "Sort by" }).getByRole("radio", { name: order }).click();
   await sortBy("Newest");
@@ -80,6 +83,8 @@ test("a stranger searches the Library, filters and sorts it, opens a Game's page
   await sortBy("Most played");
   await expect(cardTitles(page)).toHaveText([`Aster ${tag}`, `Zinnia ${tag}`]);
   await sortBy("A–Z");
+  await expect(cardTitles(page)).toHaveText([`Aster ${tag}`, `Zinnia ${tag}`]);
+  await sortBy("Most Votes");
   await expect(cardTitles(page)).toHaveText([`Aster ${tag}`, `Zinnia ${tag}`]);
 
   // Six people: Aster takes at most 4.
@@ -105,6 +110,13 @@ test("a stranger searches the Library, filters and sorts it, opens a Game's page
   await expect(page.getByText(`Uploaded by ${name}`)).toBeVisible();
   await expect(page.getByText("3 to 8 players")).toBeVisible();
   await expect(page.getByText("Not played yet")).toBeVisible();
+  // Its Votes; signed out, the way to Vote is to sign in, and it comes back to this page.
+  await expect(page.getByText("0 Votes")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in to Vote" })).toHaveAttribute("href", `/sign-in?next=${encodeURIComponent(`/library/${zinniaId}`)}`);
+  // Its Creator sees no button: nobody Votes for their own Game.
+  await creator.goto(`${APP}/library/${zinniaId}`);
+  await expect(creator.getByText("This is your Game, so you can't Vote for it.")).toBeVisible();
+  await expect(creator.getByRole("button", { name: /Vote/ })).toHaveCount(0);
 
   // Host this Game: a Screen with a Room, offering it to anyone (not as a Creator's private try).
   await page.clock.install();
@@ -124,6 +136,33 @@ test("an Official game's page, and hosting it from there", async ({ context, ano
   await page.clock.install();
   await page.getByRole("link", { name: "Host this Game" }).click();
   await hostWithPhones(page, another, "Sum It Up");
+});
+
+test("a signed-in member gives a Game their Vote, still has it after a reload, and takes it back", async ({ context, signedIn }) => {
+  // An Official game: the shared account can't Vote for a Game of its own. One database serves the
+  // whole run and other browsers Vote for the same Game, so its count isn't checked here (the
+  // server's own tests do that): only this account's own Vote.
+  await context.addCookies(signedIn.cookies);
+  const page = context.pages()[0] ?? (await context.newPage());
+  await page.goto(`${APP}/library/allotments`);
+  const give = page.getByRole("button", { name: "Give it your Vote" });
+  const takeBack = page.getByRole("button", { name: "Take back your Vote" });
+  // A run that stopped half way may have left the Vote given.
+  await expect(give.or(takeBack)).toBeVisible();
+  if (await takeBack.isVisible()) await takeBack.click();
+  await expect(page.getByText("One Vote for each Game. You can take it back.")).toBeVisible();
+
+  await give.click();
+  await expect(takeBack).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("You voted for this Game.")).toBeVisible();
+  await expect(page.getByText(/^[\d,]+ Votes?$/)).toBeVisible();
+  await page.reload();
+  await expect(takeBack).toBeVisible();
+
+  await takeBack.click();
+  await expect(give).toHaveAttribute("aria-pressed", "false");
+  await page.reload();
+  await expect(give).toBeVisible();
 });
 
 test("a Game nobody can see has no page: the same answer as one that never existed", async ({ context }) => {

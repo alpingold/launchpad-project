@@ -4,9 +4,9 @@
  * votes.ts.)
  *
  * The list comes in the Library's own order: most Votes first, ties broken by most Counted plays.
- * Official games are ranked like any other Game. Games still level after that stay as they were
- * before there were Votes: the Official games, then the newest first. The Screen's Lobby shows
- * this list as it comes, so it has the same order.
+ * Official games are ranked like any other Game. Games still level after that go by title, as the
+ * Library page sorts them (client/src/library/shown.ts), so the Screen's Lobby, which shows this
+ * list as it comes, has the same order as the page.
  *
  * A Game here is named by its **Game id** (an Official game by its name), which lasts: a Match is
  * started with an uploaded Game's published Version's id, which changes with every publish, and a
@@ -96,9 +96,12 @@ function uploadedEntry(row: LibraryRow): LibraryEntry {
 /** What every route about a Game in the Library says when there is none with that id. */
 export const NO_SUCH_GAME = "There's no such Game in the Library.";
 
-/** The Library's own order. Games that are level keep their places: the sort is stable. */
+/** One fixed language and rule for titles: the one the Library page sorts them by. */
+const titles = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+
+/** The Library's own order. */
 function inLibraryOrder(entries: LibraryEntry[]): LibraryEntry[] {
-  return entries.sort((a, b) => b.votes - a.votes || b.plays - a.plays);
+  return entries.sort((a, b) => b.votes - a.votes || b.plays - a.plays || titles.compare(a.title, b.title) || a.id.localeCompare(b.id));
 }
 
 export function libraryRoutes(options: LibraryOptions): Router {

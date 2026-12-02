@@ -1,18 +1,19 @@
 // /library: every Official game and every published Game, one row each, with a search box, a "how
-// many of you are there?" filter and three sort orders. The whole list comes in one response and is
+// many of you are there?" filter and four sort orders (it opens on most Votes). The whole list comes in one response and is
 // searched here (library/shown.ts).
 import { MAX_SEATS } from "@boilergames/protocol";
 import { useEffect, useMemo, useState } from "react";
-import { library, playersFact, playsFact, type LibraryEntry } from "../library/library-api.js";
+import { library, playersFact, playsFact, votesFact, type LibraryEntry } from "../library/library-api.js";
 import { howMany, LIBRARY_ORDER, shown, type LibrarySort } from "../library/shown.js";
 import { Notice } from "./Notice.js";
 import { PageShell } from "./PageShell.js";
 import { MadeByLabel } from "./site-parts.js";
 
 const SORTS: readonly { readonly value: LibrarySort; readonly label: string }[] = [
-  { value: "az", label: "A–Z" },
-  { value: "newest", label: "Newest" },
+  { value: "votes", label: "Most Votes" },
   { value: "played", label: "Most played" },
+  { value: "newest", label: "Newest" },
+  { value: "az", label: "A–Z" },
 ];
 
 export function LibraryPage() {
@@ -82,12 +83,13 @@ export function LibraryPage() {
 }
 
 /**
- * One Game's row: its title, what it is, who made it and how, for how many, and its counted plays.
- * A title, a description and a Creator's name are a stranger's text: React writes them as text.
- * (Its Votes, and its Creator's Avatar and Profile, have their places here when they are built.)
+ * One Game's row: its title, what it is, who made it and how, for how many, its Votes and its
+ * counted plays. A title, a description and a Creator's name are a stranger's text: React writes
+ * them as text. (Its Creator's Avatar and Profile have their places here when they are built.)
  */
 function LibraryRow({ game }: { game: LibraryEntry }) {
   const players = playersFact(game.players);
+  const votes = votesFact(game.votes);
   const plays = playsFact(game.plays);
   return (
     <li className="library-card site-row" aria-label={game.title}>
@@ -103,6 +105,9 @@ function LibraryRow({ game }: { game: LibraryEntry }) {
       <p className="site-row-facts">
         <span className="site-fact">
           <b>{players.count}</b> <small>{players.word}</small>
+        </span>
+        <span className="site-fact site-fact-votes">
+          <b>{votes.count}</b> <small>{votes.word}</small>
         </span>
         <span className="site-fact site-fact-plays">
           {plays.count === null ? null : <b>{plays.count}</b>} <small>{plays.word}</small>

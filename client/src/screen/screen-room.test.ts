@@ -126,7 +126,7 @@ function fakeIframe(): unknown {
 
 const listing = { id: "counts", title: "Counts", players: { min: 2, max: 4 }, madeBy: "Official" };
 /** The same Game as the Library's list (/api/library) gives it: `playId` is what a Match is started with. */
-const inLibrary = { id: "counts", playId: "counts", title: "Counts", players: { min: 2, max: 4 }, description: "Count things.", creator: null, madeBy: "Official", publishedAt: null, plays: 3 };
+const inLibrary = { id: "counts", playId: "counts", title: "Counts", players: { min: 2, max: 4 }, description: "Count things.", creator: null, madeBy: "Official", publishedAt: null, votes: 0, plays: 3 };
 
 beforeEach(() => {
   // Only the clock is held still, so a timer's milliseconds left are exact.
@@ -314,7 +314,7 @@ describe("opening a Room", () => {
   });
 
   test("the Lobby lists the Library's Games: an uploaded one by its published Version's id, with its Creator's name", async () => {
-    const uploaded = { id: "g1", playId: "g1-v2", title: "Best Word", players: { min: 3, max: 8 }, look: { font: "rounded" }, description: "Words.", creator: "Ada", madeBy: "AI-made", publishedAt: 100, plays: 0 };
+    const uploaded = { id: "g1", playId: "g1-v2", title: "Best Word", players: { min: 3, max: 8 }, look: { font: "rounded" }, description: "Words.", creator: "Ada", madeBy: "AI-made", publishedAt: 100, votes: 0, plays: 0 };
     siteIs((path) => (path === "/api/library" ? answer([inLibrary, uploaded]) : workingSite(path)));
     const screen = newScreen();
     await screen.begin();

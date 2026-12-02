@@ -7,8 +7,11 @@ import { forget, load, save } from "../net/saved.js";
 
 const KEY = "boilergames.after-sign-in";
 
-/** Only the site's own Creator pages: never an address someone else could put in a link. */
-const allowed = (path: string) => /^\/my\/[A-Za-z0-9/_-]*$/.test(path) || path === "/my";
+/**
+ * Only the site's own Creator pages, and a Game's page in the Library (where signing in is for
+ * giving a Vote): never an address someone else could put in a link.
+ */
+const allowed = (path: string) => /^\/my\/[A-Za-z0-9/_-]*$/.test(path) || path === "/my" || /^\/library\/[A-Za-z0-9_-]+$/.test(path);
 
 /** Sends a signed-out visitor to sign in, to come back to `path` after. */
 export function signInFirst(path: string): void {

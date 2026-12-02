@@ -13,6 +13,7 @@ const game = (title: string, extra: Partial<LibraryEntry> = {}): LibraryEntry =>
   creator: null,
   madeBy: "Official",
   publishedAt: null,
+  votes: 0,
   plays: 0,
   ...extra,
 });
@@ -23,9 +24,11 @@ const words = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " 
 const titles = (html: string) => [...html.matchAll(/class="home-card-title"[^>]*>([^<]+)</g)].map((found) => found[1]);
 
 test("the shelf shows the first four Games in the Library's order, whatever order the list arrived in", () => {
-  const html = renderToStaticMarkup(<Shelf entries={[game("Quips"), game("Allotments"), game("Zinnia"), game("Best Word"), game("Sum It Up"), game("Doodles")]} />);
-  // The Library's own order is A to Z (library/shown.ts).
-  expect(titles(html)).toEqual(["Allotments", "Best Word", "Doodles", "Quips"]);
+  const html = renderToStaticMarkup(
+    <Shelf entries={[game("Quips"), game("Allotments"), game("Zinnia", { votes: 3 }), game("Best Word"), game("Sum It Up", { plays: 2 }), game("Doodles", { votes: 3, plays: 1 })]} />,
+  );
+  // The Library's own order is most Votes, then most counted plays, then A to Z (library/shown.ts).
+  expect(titles(html)).toEqual(["Doodles", "Zinnia", "Sum It Up", "Allotments"]);
 });
 
 test("the shelf says how many Games the Library has, on its link to the rest", () => {

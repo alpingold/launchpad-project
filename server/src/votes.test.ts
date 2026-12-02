@@ -150,14 +150,14 @@ test("a request to Vote from another site's page is refused", async () => {
   expect((await entry("adas")).votes).toBe(0);
 });
 
-test("the Library's list comes sorted by most Votes, ties broken by most Counted plays, Official games ranked like any other", async () => {
+test("the Library's list comes sorted by most Votes, ties broken by most Counted plays and then by title, Official games ranked like any other", async () => {
   // Made oldest to newest: adas, quiet, played, loved, liked. "demo" is the Official game.
   game("quiet", "ada", { madeAt: 200 });
   game("played", "ada", { madeAt: 300 });
   game("loved", "ada", { madeAt: 400 });
   game("liked", "ada", { madeAt: 500 });
-  // With no Vote and no play, as it was before Votes: the Official games, then the newest first.
-  expect(await order()).toEqual(["demo", "liked", "loved", "played", "quiet", "adas"]);
+  // With no Vote and no play, by title (each Game's title here is its id; the Official game's is "Demo").
+  expect(await order()).toEqual(["adas", "demo", "liked", "loved", "played", "quiet"]);
 
   await call("PUT", "loved", "bo");
   await call("PUT", "loved", "cy");
@@ -168,5 +168,5 @@ test("the Library's list comes sorted by most Votes, ties broken by most Counted
   addPlay(database, { gameId: "liked" });
   addPlay(database, { official: "demo" });
   // loved has 2 Votes; liked and demo have 1 each, and liked has more plays; played has only a play.
-  expect(await order()).toEqual(["loved", "liked", "demo", "played", "quiet", "adas"]);
+  expect(await order()).toEqual(["loved", "liked", "demo", "played", "adas", "quiet"]);
 });

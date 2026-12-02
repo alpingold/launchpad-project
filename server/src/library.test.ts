@@ -137,8 +137,10 @@ test(`the Library lists at most ${MAX_LIBRARY_GAMES} published Games, the newest
     const list = (await (await fetch(`http://127.0.0.1:${(listing.http.address() as AddressInfo).port}/api/library`)).json()) as { id: string; madeBy: string }[];
     const uploaded = list.filter((entry) => entry.madeBy === "Uploaded");
     expect(uploaded).toHaveLength(MAX_LIBRARY_GAMES);
-    expect(uploaded[0]?.id).toBe(`g${total}`);
-    expect(uploaded.at(-1)?.id).toBe(`g${total - MAX_LIBRARY_GAMES + 1}`);
+    // Whatever order they come in: the newest, so the first five made are the ones left out.
+    const numbers = uploaded.map((entry) => Number(entry.id.slice(1))).sort((a, b) => a - b);
+    expect(numbers[0]).toBe(total - MAX_LIBRARY_GAMES + 1);
+    expect(numbers.at(-1)).toBe(total);
     expect(list.filter((entry) => entry.madeBy === "Official")).toHaveLength(1);
   } finally {
     await listing.close();

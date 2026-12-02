@@ -1,10 +1,10 @@
 /**
- * The Library's side of the site's API (server/src/library.ts): read-only and public. A Game's
- * title, description and Creator's name are a stranger's text: React writes them into the page as
- * text, never as markup.
+ * The Library's side of the site's API (server/src/library.ts): read-only and public, but for a
+ * signed-in member's own Vote (server/src/votes.ts). A Game's title, description and Creator's name
+ * are a stranger's text: React writes them into the page as text, never as markup.
  */
 import type { Look } from "@boilergames/sdk/v1";
-import { get } from "../account/account-api.js";
+import { del, get, put, type Answer } from "../account/account-api.js";
 
 /** One Game in the Library, named by its Game id (an Official game by its name). */
 export interface LibraryEntry {
@@ -21,11 +21,34 @@ export interface LibraryEntry {
   readonly madeBy: "Official" | "Uploaded" | "AI-made";
   /** Seconds since 1970; null for an Official game. */
   readonly publishedAt: number | null;
+  /** How many accounts have given it their Vote. */
+  readonly votes: number;
   readonly plays: number;
 }
 
 export const library = () => get<readonly LibraryEntry[]>("/api/library");
 export const libraryEntry = (id: string) => get<LibraryEntry>(`/api/library/${encodeURIComponent(id)}`);
+
+/**
+ * Where the visitor's own Vote for a Game stands. "own": it is their Game, which they can't Vote for.
+ */
+export type YourVote = "signed-out" | "own" | "given" | "not-given";
+
+/** What giving a Vote or taking it back answers: the Game's Votes now, and where the visitor's stands. */
+export interface VoteChanged {
+  readonly votes: number;
+  readonly yours: YourVote;
+}
+
+const voteOf = (id: string) => `/api/library/${encodeURIComponent(id)}/vote`;
+export const yourVote = (id: string) => get<{ readonly yours: YourVote }>(voteOf(id));
+export const giveVote = (id: string): Promise<Answer<VoteChanged>> => put(voteOf(id), {});
+export const takeBackVote = (id: string): Promise<Answer<VoteChanged>> => del(voteOf(id));
+
+/** A Game's Votes in two pieces: "64" and "Votes". Exact, unlike its plays: each is one row. */
+export function votesFact(votes: number): { readonly count: string; readonly word: string } {
+  return { count: votes.toLocaleString("en-US"), word: votes === 1 ? "Vote" : "Votes" };
+}
 
 /** Where hosting a Game starts: a Screen with a Room, offering it. */
 export const hostAddress = (entry: LibraryEntry) => `/screen?play=${encodeURIComponent(entry.playId)}`;

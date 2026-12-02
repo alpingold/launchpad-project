@@ -398,7 +398,7 @@ a { color: inherit; text-underline-offset: 3px; }
 .site-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--site-space-3); }
 /* A Game's title, description and Creator are a stranger's text: long words break or are cut short
    rather than push the page wider than a phone. */
-.site-row { display: grid; grid-template-columns: minmax(0, 1fr) 84px 96px 130px; align-items: center; gap: var(--site-space-2) var(--site-narrow-pad); padding: var(--site-label-text) var(--site-narrow-pad); background: var(--site-surface); border-radius: var(--site-radius); border-left: var(--site-space-3) solid transparent; min-width: 0; }
+.site-row { display: grid; grid-template-columns: minmax(0, 1fr) 84px 96px 72px 130px; align-items: center; gap: var(--site-space-2) var(--site-narrow-pad); padding: var(--site-label-text) var(--site-narrow-pad); background: var(--site-surface); border-radius: var(--site-radius); border-left: var(--site-space-3) solid transparent; min-width: 0; }
 .site-row[data-waiting="true"] { border-left-color: var(--site-accent); }
 .site-row-words { min-width: 0; display: flex; flex-direction: column; gap: var(--site-space-2); }
 .page .site-row h2, .site-row-title { margin: 0; font: 800 var(--site-heading-4) / 1 var(--site-display); letter-spacing: var(--site-letters-1); text-transform: uppercase; overflow-wrap: anywhere; }
@@ -408,7 +408,9 @@ a { color: inherit; text-underline-offset: 3px; }
 .site-fact { grid-row: 1; grid-column: 2; display: flex; flex-direction: column; gap: var(--site-space-1); }
 .site-fact b { font: 800 var(--site-button-text) / 1 var(--site-display); letter-spacing: var(--site-letters-2); text-transform: uppercase; }
 .site-fact small { font-size: 12.5px; line-height: 1.2; color: var(--site-quiet-ink); }
-.site-fact-plays { grid-column: 4; }
+/* A Game's Votes, then its plays. */
+.site-fact-votes { grid-column: 4; }
+.site-fact-plays { grid-column: 5; }
 .site-row > .site-by { grid-row: 1; grid-column: 3; justify-self: start; }
 /* One of the Creator's own: its title over what was last said of it, how it stands, and the way in. */
 .site-row-mine { grid-template-columns: minmax(0, 1fr) auto auto; }
@@ -435,6 +437,10 @@ a { color: inherit; text-underline-offset: 3px; }
 .library-game-maker { display: flex; flex-wrap: wrap; align-items: center; gap: var(--site-space-3) var(--site-space-4); color: var(--site-quiet-ink); }
 .library-game-facts { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: var(--site-space-4); }
 .library-game-facts li { background: var(--site-surface); border-radius: var(--site-radius); padding: var(--site-space-5) var(--site-button-text); min-width: 150px; box-sizing: border-box; font-size: var(--site-small-text); color: var(--site-quiet-ink); }
+/* The Vote button and the line beside it. Given, the button turns dark and takes the Vote back. */
+.library-vote { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--site-space-4) var(--site-space-5); }
+.library-vote small { font-size: var(--site-small-text); color: var(--site-quiet-ink); }
+.library-vote-button[aria-pressed="true"] { background: var(--site-ink); color: var(--site-ground); border-color: var(--site-ink); }
 .library-game-facts b { display: block; font: 800 var(--site-button-text-big) / 1.1 var(--site-display); letter-spacing: var(--site-letters-2); text-transform: uppercase; color: var(--site-ink); }
 
 /* Forms: a small label over each box, and boxes large enough for a thumb. */
@@ -597,6 +603,7 @@ a { color: inherit; text-underline-offset: 3px; }
   .library-people { flex: 1 1 100%; }
   .library-game-description { font-size: var(--site-button-text-small); }
   .library-game-facts li { flex: 1 1 40%; min-width: 0; }
+  .library-vote .page-button { width: 100%; }
   .my-version { grid-template-columns: var(--site-space-6) minmax(0, 1fr); gap: var(--site-space-4); }
   .my-version-number { font-size: var(--site-heading-3); }
   .site-track { gap: var(--site-space-2); }
