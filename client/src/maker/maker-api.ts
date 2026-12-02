@@ -67,10 +67,11 @@ export interface Generation {
   readonly waiting: { readonly why: "rateLimited" | "unavailable"; readonly until: number } | null;
   readonly place: number | null;
   readonly builds: number;
-  readonly modelCalls: number;
-  /** How many more calls the AI may make for it: a new draft of the Concept uses some. */
-  readonly callsLeft: number;
-  /** Whether a new draft may be asked for: enough calls are left for one and then writing the Game. */
+  /** How many times the AI has been asked for it, of the 16 a Generation may use. */
+  readonly asks: number;
+  /** How many more times the AI may be asked for it: a new draft of the Concept uses some. */
+  readonly asksLeft: number;
+  /** Whether a new draft may be asked for: enough asks are left for one and then writing the Game. */
   readonly canRedraft: boolean;
   readonly gameId: string | null;
   readonly createdAt: number;

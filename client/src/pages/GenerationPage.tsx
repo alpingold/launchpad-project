@@ -150,7 +150,7 @@ export function GenerationPage({ id }: { id: string }) {
         <ConceptReview
           key={shown.updatedAt}
           concept={shown.concept}
-          callsLeft={shown.callsLeft}
+          asksLeft={shown.asksLeft}
           canRedraft={shown.canRedraft}
           busy={busy}
           onSave={(concept) => void act(() => editConcept(id, concept), "Your changes are saved.")}
@@ -202,7 +202,7 @@ function Track({ steps }: { steps: readonly Step[] }) {
 /** The Concept in review, as a form: every field the Creator may change, then approve or send back. */
 function ConceptReview(props: {
   concept: Concept;
-  callsLeft: number;
+  asksLeft: number;
   canRedraft: boolean;
   busy: boolean;
   onSave: (concept: Concept) => void;
@@ -298,7 +298,7 @@ function ConceptReview(props: {
             <textarea rows={3} maxLength={MAX_NOTE_CHARS} value={note} onChange={(event) => setNote(event.target.value)} />
           </label>
           <p className="page-quiet">
-            The AI may make {props.callsLeft} more calls for this Game. A new draft can take up to 3, and writing the Game needs the rest.
+            The AI may be asked {props.asksLeft} more times for this Game. A new draft can take up to 3, and writing the Game needs the rest.
           </p>
           <button type="submit" className="page-button page-button-quiet" disabled={props.busy || note.trim() === ""}>
             Ask for a new draft
@@ -306,7 +306,7 @@ function ConceptReview(props: {
         </form>
       ) : (
         <p className="page-quiet">
-          The AI may make only {props.callsLeft} more calls for this Game: too few for a new draft and then writing the Game. Approve this Concept, or cancel it.
+          The AI may be asked only {props.asksLeft} more times for this Game: too few for a new draft and then writing the Game. Approve this Concept, or cancel it.
         </p>
       )}
     </section>

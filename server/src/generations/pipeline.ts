@@ -7,20 +7,17 @@
  *   carries on from the start of that stage. A Generation in `review` waits for its Creator and holds
  *   no place.
  * - **The queue:** RUNNING_AT_ONCE worked on at once, one per account, MAX_WAITING_GENERATIONS
- *   waiting; and GENERATIONS_PER_DAY started per account (numbers.ts). One that fails for nothing its
- *   Creator did (GenAI Studio busy or down, the site's own check or code failing) doesn't count.
+ *   waiting; and GENERATIONS_PER_DAY started per account (numbers.ts). Every one started counts
+ *   toward its Creator's day, whatever stops it: nobody can hold a place again and again for free.
  * - **The Playtest's slots are shared with Uploads.** Generations' Playtests take one at a time, so
  *   an Upload's check never waits behind more than one of them.
- * - **GenAI Studio busy or down:** a call that failed at once is made again after each of
- *   UNAVAILABLE_WAITS_MS, the Creator shown why and until when; then the Generation fails. A call
- *   whose time ran out isn't made again, and one ask, waits included, ends by ASK_LIMIT_MS. A
- *   rejected key fails it at once.
- * - **The Creator's key** is decrypted for each call and goes nowhere but the call. Each call is
- *   counted, and the count written, before it is made: a restart can't spend a key past the cap. A
- *   call GenAI Studio turned away as busy at once is given back as its step ends, so a busy day
- *   doesn't use up the calls meant for real work; those have a cap of their own (MAX_BUSY_RETRIES),
- *   and reaching it fails the Generation without counting against the Creator's day. A restart
- *   between counting a call and giving it back leaves it counted: the safe side.
+ * - **One budget:** a Generation may ask the model MAX_ASKS times. Each ask is counted, and the
+ *   count written, before its first call: a restart can't spend a key past the budget (it repeats
+ *   the ask that was under way, which counts again: the safe side).
+ * - **GenAI Studio busy or down:** a call that failed at once is made again, inside the same ask,
+ *   after each of UNAVAILABLE_WAITS_MS, the Creator shown why and until when; then the Generation
+ *   fails. A call whose time ran out isn't made again. A rejected key fails it at once.
+ * - **The Creator's key** is decrypted for each call and goes nowhere but the call.
  *
  * It only passes text: the model's code runs in the Playtest, nowhere else. Nothing here blocks the
  * server: a call to the model is minutes of waiting, not of work.
@@ -33,10 +30,9 @@ import { storedKey } from "../db/genai-keys.js";
 import {
   beginStep,
   conceptOfVersion,
-  countModelCall,
+  countAsk,
   countStartedSince,
   createGeneration,
-  endBusyStep,
   endStep,
   FINAL,
   finishGeneration,
@@ -44,7 +40,6 @@ import {
   hasWorking,
   interruptSteps,
   moveGeneration,
-  reviewsWaitingSince,
   setWaiting,
   stepsOf,
   WORKING,
@@ -60,56 +55,44 @@ import { checkConcept, draftConcept, invalidConceptsReason, readConcept, type Co
 import type { KeySecret } from "./key-secret.js";
 import { longestCodeBlock, type ChatMessage, type Completion, type Model, type ModelFailure } from "./model.js";
 import {
-  ASK_LIMIT_MS,
-  CALLS_LEFT_FOR_A_REDRAFT,
+  ASKS_LEFT_FOR_A_REDRAFT,
   CHECK_RETRIES,
   CHECK_RETRY_WAIT_MS,
-  MAX_BUSY_RETRIES,
   MAX_INVALID_CONCEPTS,
   COMPLETION_TIMEOUT_MS,
   GENERATIONS_PER_DAY,
   MAX_IDEA_CHARS,
-  MAX_MODEL_CALLS,
+  MAX_ASKS,
   MAX_REQUEST_CHARS,
   MAX_WAITING_GENERATIONS,
   QUICK_FAILURE_MS,
-  REVIEW_EXPIRES_MS,
   REVISIONS_PER_DAY,
   RUNNING_AT_ONCE,
   UNAVAILABLE_WAITS_MS,
 } from "./numbers.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** How often Concepts left waiting are looked for. */
-const SWEEP_MS = 60 * 60 * 1000;
-
-/** Said of one that failed for nothing its Creator did. */
-const NOT_COUNTED = "this one doesn't count against your day's limit.";
-
 /** What the Creator is told, for each way a Generation can end without a Game. */
 export const REASONS = {
   keyRejected: "GenAI Studio refused your key. Check it on your key page, save it again if it changed, and start again.",
-  unavailable: `GenAI Studio was busy or down for too long. Start again later: ${NOT_COUNTED}`,
-  busy: `GenAI Studio turned the AI away as busy ${MAX_BUSY_RETRIES + 1} times. Start again later: ${NOT_COUNTED}`,
+  unavailable: "GenAI Studio was busy or down for too long. Start again later.",
   noKey: "Your GenAI Studio key is gone, or can't be read any more. Save it again, then start again.",
   cancelled: "You cancelled it.",
-  expired: "Nobody approved the Concept within 7 days.",
   tooManyGames: `You have ${GAMES_PER_ACCOUNT} Games, the most one account may have. Ask the AI for a change to one of them instead.`,
   tooManyVersions: `This Game has ${VERSIONS_PER_GAME} Versions, the most one Game may have. Start a new Game for more.`,
   baseGone: "The Version this Revision changes can't be read any more. Ask for the change again.",
-  callsUsed: "The Generation used all the model calls it may make.",
-  site: `Something went wrong on the site's side. Start again: ${NOT_COUNTED}`,
-  checkFailed: `The site's own check failed ${CHECK_RETRIES + 1} times, not your Game. This one can't be tried again, so start again: ${NOT_COUNTED}`,
-  conceptUnreadable: `Its Concept can't be read any more. Start again: ${NOT_COUNTED}`,
+  asksUsed: "The Generation used all the asks of the AI it may make.",
+  site: "Something went wrong on the site's side. Start again.",
+  checkFailed: `The site's own check failed ${CHECK_RETRIES + 1} times, not your Game. This one can't be tried again, so start again.`,
+  conceptUnreadable: "Its Concept can't be read any more. Start again.",
 } as const;
 
 /** Why a new draft didn't come, for each way a redraft can fail. */
 const NO_REDRAFT = {
   invalid: `the AI couldn't write a usable one in ${MAX_INVALID_CONCEPTS} tries.`,
-  callsUsed: "the AI has used all the calls it may make.",
+  asksUsed: "the AI has been asked as many times as it may be.",
   keyRejected: "GenAI Studio refused your key. Check it on your key page.",
   unavailable: "GenAI Studio was busy or down for too long.",
-  busy: `GenAI Studio turned the AI away as busy ${MAX_BUSY_RETRIES + 1} times.`,
   noKey: "your GenAI Studio key is gone, or can't be read any more. Save it again.",
   site: "something went wrong on the site's side.",
 } as const;
@@ -119,7 +102,7 @@ export type NoRedraft = keyof typeof NO_REDRAFT;
 export const redraftReason = (why: NoRedraft) => `The new draft didn't come: ${NO_REDRAFT[why]} Your Concept is as you sent it back.`;
 
 /** Why one couldn't carry on after a restart: the site's own doing. */
-export const restartReason = (why: string) => `This couldn't carry on after the site restarted (${why}). Start again: ${NOT_COUNTED}`;
+export const restartReason = (why: string) => `This couldn't carry on after the site restarted (${why}). Start again.`;
 
 export type Refusal = { readonly ok: false; readonly status: number; readonly error: string };
 
@@ -156,7 +139,6 @@ export class Pipeline {
   /** The pipeline's Playtests, one after another: the end of the last one asked for. */
   #playtestTurn: Promise<unknown> = Promise.resolve();
   #stopped = false;
-  #cancelSweep: () => void = () => undefined;
 
   constructor(options: PipelineOptions) {
     this.#db = options.database;
@@ -167,7 +149,6 @@ export class Pipeline {
     this.#log = options.log ?? ((line) => console.error(line));
     this.#newId = options.newId ?? (() => randomBytes(16).toString("base64url"));
     this.#resume();
-    this.#sweep();
     this.#next();
   }
 
@@ -280,8 +261,8 @@ export class Pipeline {
     const checked = edited === undefined ? undefined : checkConcept(edited);
     if (checked?.ok === false) return { ok: false, status: 400, error: "The Concept has problems.", problems: checked.problems };
     if (!canRedraft(generation)) {
-      const left = MAX_MODEL_CALLS - generation.modelCalls;
-      return { ok: false, status: 409, error: `Only ${left} model calls are left for this Game: too few for a new draft and then writing the Game. Approve this Concept, or cancel it.` };
+      const left = MAX_ASKS - generation.asks;
+      return { ok: false, status: 409, error: `The AI may be asked only ${left} more times for this Game: too few for a new draft and then writing the Game. Approve this Concept, or cancel it.` };
     }
     if (hasWorking(this.#db, accountId)) return { ok: false, status: 409, error: "The AI is already working on one of yours. Wait for it, or cancel it, then ask for a new draft." };
     if (this.#waiting.length >= MAX_WAITING_GENERATIONS) return { ok: false, status: 503, error: "The AI's line is full. Try again in a few minutes." };
@@ -312,7 +293,6 @@ export class Pipeline {
   /** Stops starting work, and gives up every call to the model. What was cut short carries on at the next start. */
   stop(): void {
     this.#stopped = true;
-    this.#cancelSweep();
     for (const { abort } of this.#running.values()) abort.abort();
   }
 
@@ -352,13 +332,10 @@ export class Pipeline {
     }
   }
 
-  /**
-   * Ends it as failed or cancelled, if it isn't over already, and stops any work on it. `counted`
-   * false: it failed for nothing its Creator did, and doesn't count against their daily limit.
-   */
-  #end(id: string, to: "failed" | "cancelled", reason: string, counted = true): boolean {
+  /** Ends it as failed or cancelled, if it isn't over already, and stops any work on it. */
+  #end(id: string, to: "failed" | "cancelled", reason: string): boolean {
     // A note asking for a new draft goes too: it is kept only until it is drafted (the privacy page).
-    const moved = moveGeneration(this.#db, id, ["concept", "review", "build", "playtest"], to, { reason, note: null, ...(counted ? {} : { counted: false }) }, this.#seconds());
+    const moved = moveGeneration(this.#db, id, ["concept", "review", "build", "playtest"], to, { reason, note: null }, this.#seconds());
     const at = this.#waiting.findIndex((waiting) => waiting.id === id);
     if (at >= 0) this.#waiting.splice(at, 1);
     this.#running.get(id)?.abort.abort();
@@ -369,14 +346,14 @@ export class Pipeline {
    * A failure while working on it: it ends as failed, unless it is a redraft, which goes back to review
    * with the Concept its Creator sent back, saying why (`noRedraft`).
    */
-  #fail(id: string, reason: string, counted: boolean, noRedraft: NoRedraft): void {
+  #fail(id: string, reason: string, noRedraft: NoRedraft): void {
     const generation = generationById(this.#db, id);
     const previous = generation?.state === "concept" && generation.note !== null ? checkConcept(generation.concept) : undefined;
     if (previous?.ok === true) {
       // The note goes, as once drafted: it is kept only until then (the privacy page).
       if (moveGeneration(this.#db, id, ["concept"], "review", { concept: previous.concept, note: null, reason: redraftReason(noRedraft) }, this.#seconds())) return;
     }
-    this.#end(id, "failed", reason, counted);
+    this.#end(id, "failed", reason);
   }
 
   // --- After a restart ------------------------------------------------------------------------------
@@ -400,7 +377,7 @@ export class Pipeline {
         const why = cantCarryOn(generation);
         if (why !== undefined) {
           this.#log(`Generations: ${id} can't carry on after a restart: ${why}`);
-          moveGeneration(this.#db, id, WORKING, "failed", { reason: restartReason(why), note: null, counted: false }, at);
+          moveGeneration(this.#db, id, WORKING, "failed", { reason: restartReason(why), note: null }, at);
           continue;
         }
         setWaiting(this.#db, id, null, at);
@@ -409,24 +386,12 @@ export class Pipeline {
         // A row that makes no sense must never stop the server from starting.
         this.#log(`Generations: ${id} couldn't be read after a restart: ${(error as Error).message}`);
         try {
-          moveGeneration(this.#db, id, WORKING, "failed", { reason: REASONS.site, note: null, counted: false }, at);
+          moveGeneration(this.#db, id, WORKING, "failed", { reason: REASONS.site, note: null }, at);
         } catch {
           // Left as it is: it is not in the line, and the site carries on.
         }
       }
     }
-  }
-
-  /** Cancels Concepts left waiting too long; again every SWEEP_MS. */
-  #sweep(): void {
-    if (this.#stopped) return;
-    const before = Math.floor((this.#clock.now() - REVIEW_EXPIRES_MS) / 1000);
-    try {
-      for (const id of reviewsWaitingSince(this.#db, before)) this.#end(id, "cancelled", REASONS.expired);
-    } catch (error) {
-      this.#log(`Generations: couldn't cancel the Concepts left waiting: ${(error as Error).message}`);
-    }
-    this.#cancelSweep = this.#clock.setTimeout(() => this.#sweep(), SWEEP_MS);
   }
 
   // --- The work -------------------------------------------------------------------------------------
@@ -441,7 +406,7 @@ export class Pipeline {
       if (error instanceof Stopped) return;
       this.#log(`Generations: ${id} failed on the site's side: ${(error as Error).message}`);
       try {
-        this.#fail(id, REASONS.site, false, "site");
+        this.#fail(id, REASONS.site, "site");
       } catch (again) {
         // The database itself is failing (or closed after a stop): the row stays as it was, and the
         // next start carries it on. Never an unhandled rejection, which would stop the server.
@@ -458,12 +423,12 @@ export class Pipeline {
   }
 
   async #concept(generation: Generation, signal: AbortSignal): Promise<void> {
-    let outOfCalls = false;
+    let outOfAsks = false;
     const ask = async (messages: readonly ChatMessage[]): Promise<Completion> => {
       const answer = await this.#ask(generation, "concept", messages, signal, conceptOutcome);
       if (answer !== undefined) return answer;
-      // No calls left: a failure to draftConcept, and the reason below says which.
-      outOfCalls = true;
+      // No asks left: a failure to draftConcept, and the reason below says which.
+      outOfAsks = true;
       return { ok: false, failure: "unavailable" };
     };
     // A redraft: the Concept the Creator sent back, and their note on what to change.
@@ -477,16 +442,16 @@ export class Pipeline {
     }
     // A redraft that fails, however, goes back to review with the Concept the Creator sent back,
     // rather than losing it (#fail). Its Track shows the tries and their problems.
-    if (draft.kind === "invalid") return void this.#fail(generation.id, invalidConceptsReason(draft.attempts), true, "invalid");
-    if (outOfCalls) return void this.#fail(generation.id, REASONS.callsUsed, true, "callsUsed");
+    if (draft.kind === "invalid") return void this.#fail(generation.id, invalidConceptsReason(draft.attempts), "invalid");
+    if (outOfAsks) return void this.#fail(generation.id, REASONS.asksUsed, "asksUsed");
     const failure = draft.failure === "keyRejected" ? "keyRejected" : "unavailable";
-    this.#fail(generation.id, failureReason(draft.failure), draft.failure === "keyRejected", failure);
+    this.#fail(generation.id, failureReason(draft.failure), failure);
   }
 
   async #build(generation: Generation, signal: AbortSignal): Promise<void> {
     // A Generation always has its Concept; a Revision has its Game's, if a Generation made the Game.
     const checked = generation.concept === null && generation.kind === "revision" ? undefined : checkConcept(generation.concept);
-    if (checked?.ok === false) return void this.#end(generation.id, "failed", REASONS.conceptUnreadable, false);
+    if (checked?.ok === false) return void this.#end(generation.id, "failed", REASONS.conceptUnreadable);
     const concept = checked?.concept;
     let first: readonly ChatMessage[];
     let context: string;
@@ -496,7 +461,7 @@ export class Pipeline {
       first = revisionMessages(concept, source, generation.idea);
       context = revisionContext(concept, generation.idea);
     } else {
-      if (concept === undefined) return void this.#end(generation.id, "failed", REASONS.conceptUnreadable, false);
+      if (concept === undefined) return void this.#end(generation.id, "failed", REASONS.conceptUnreadable);
       first = buildMessages(concept);
       context = generationContext(concept);
     }
@@ -509,7 +474,7 @@ export class Pipeline {
       from: this.#progressOf(generation),
       onProgress: (stage, progress) => {
         this.#stillWorking(generation.id, signal);
-        // Before spending a call of the Creator's key on a Game that couldn't be kept.
+        // Before spending an ask of the Creator's key on a Game that couldn't be kept.
         if (stage === "build" && generation.kind === "generation" && countGames(this.#db, generation.accountId) >= GAMES_PER_ACCOUNT) {
           this.#end(generation.id, "failed", REASONS.tooManyGames);
           throw new Stopped();
@@ -532,9 +497,7 @@ export class Pipeline {
     this.#stillWorking(generation.id, signal);
     if (!result.ok) {
       const reason = result.checkFailed === true ? REASONS.checkFailed : result.failure === undefined ? result.reason : failureReason(result.failure);
-      // GenAI Studio busy or down, or the site's own check failing: nothing the Creator did.
-      const counted = !(result.checkFailed === true || (result.failure !== undefined && result.failure !== "keyRejected"));
-      return void this.#end(generation.id, "failed", reason, counted);
+      return void this.#end(generation.id, "failed", reason);
     }
     if (generation.kind === "generation" && countGames(this.#db, generation.accountId) >= GAMES_PER_ACCOUNT) return void this.#end(generation.id, "failed", REASONS.tooManyGames);
     if (generation.kind === "revision" && countVersions(this.#db, generation.gameId ?? "") >= VERSIONS_PER_GAME) return void this.#end(generation.id, "failed", REASONS.tooManyVersions);
@@ -573,13 +536,13 @@ export class Pipeline {
   }
 
   /**
-   * One ask of the model: a call, counted and written down before it is made, and made again after
-   * each wait while GenAI Studio fails quickly (busy or down, within QUICK_FAILURE_MS). A call whose
-   * time ran out, or that failed only slowly, isn't made again, and the whole ask, waits included,
-   * ends by ASK_LIMIT_MS: each call gets only the time left, and no wait runs past it. A quick busy
-   * answer is given back (MAX_MODEL_CALLS in numbers.ts); one past MAX_BUSY_RETRIES fails the
-   * Generation. `judge` says how an answer came out, for its step's row. Undefined when the
-   * Generation has used all its calls.
+   * One ask of the model, counted against the Generation's budget and written down before its first
+   * call. While GenAI Studio fails quickly (busy or down, within QUICK_FAILURE_MS) the call is made
+   * again inside the same ask, after each of UNAVAILABLE_WAITS_MS: then the failure is the ask's
+   * answer. A call whose time ran out, or that failed only slowly, isn't made again. So an ask needs
+   * no time cap of its own: the call's timeout and the waits bound it. `judge` says how an answer
+   * came out, for its step's row (one row for each call). Undefined when the Generation has used
+   * all its asks.
    */
   async #ask(
     generation: Generation,
@@ -589,45 +552,32 @@ export class Pipeline {
     judge: (text: string) => { readonly outcome: string; readonly problems: readonly { readonly stage: string; readonly message: string }[] | null },
   ): Promise<Completion | undefined> {
     const id = generation.id;
-    const deadline = this.#clock.now() + ASK_LIMIT_MS;
-    for (let wait = 0; ; wait += 1) {
+    for (let tries = 0; ; tries += 1) {
       this.#stillWorking(id, signal);
       const key = this.#key(generation.accountId);
       if (!key.ok) {
-        this.#fail(id, REASONS.noKey, true, "noKey");
+        this.#fail(id, REASONS.noKey, "noKey");
         throw new Stopped();
       }
-      if (countModelCall(this.#db, id, MAX_MODEL_CALLS, this.#seconds()) === undefined) {
+      // Counted once, before the first call: the calls made again are part of the same ask.
+      if (tries === 0 && countAsk(this.#db, id, MAX_ASKS, this.#seconds()) === undefined) {
         this.#stillWorking(id, signal);
         return undefined;
       }
       const step = beginStep(this.#db, id, kind, this.#seconds());
       const began = this.#clock.now();
-      const answer = await this.#call(key.key, messages, signal, Math.min(COMPLETION_TIMEOUT_MS, deadline - this.#clock.now()));
+      const answer = await this.#model.complete(key.key, messages, { signal, timeoutMs: COMPLETION_TIMEOUT_MS });
       const slow = this.#clock.now() - began > QUICK_FAILURE_MS;
-      // Busy at once: GenAI Studio turned the call away before the model saw it, so it is given back,
-      // in the same write that ends its step. Only rateLimited: a quick `unavailable` (a 502, say) may
-      // have reached the model, so it stays counted. A busy answer that took minutes stays counted too.
-      const busy = !signal.aborted && !answer.ok && answer.failure === "rateLimited" && answer.timedOut !== true && !slow;
-      let givenBack = false;
-      if (busy) givenBack = endBusyStep(this.#db, id, step, MAX_BUSY_RETRIES, this.#seconds());
-      else {
-        // A call given up (the Generation cancelled, or the server stopping) came out as neither.
-        const judged = signal.aborted
-          ? { outcome: "interrupted", problems: null }
-          : answer.ok
-            ? judge(answer.text)
-            : { outcome: answer.timedOut === true ? "timedOut" : answer.failure, problems: null };
-        endStep(this.#db, id, step, judged.outcome, judged.problems, this.#seconds());
-      }
+      // A call given up (the Generation cancelled, or the server stopping) came out as neither.
+      const judged = signal.aborted
+        ? { outcome: "interrupted", problems: null }
+        : answer.ok
+          ? judge(answer.text)
+          : { outcome: answer.timedOut === true ? "timedOut" : answer.failure, problems: null };
+      endStep(this.#db, id, step, judged.outcome, judged.problems, this.#seconds());
       this.#stillWorking(id, signal);
-      if (busy && !givenBack) {
-        // Busy too many times: nothing the Creator did. A redraft goes back to review (#fail).
-        this.#fail(id, REASONS.busy, false, "busy");
-        throw new Stopped();
-      }
-      const ms = UNAVAILABLE_WAITS_MS[wait];
-      if (answer.ok || answer.failure === "keyRejected" || answer.timedOut === true || slow || ms === undefined || this.#clock.now() + ms >= deadline) {
+      const ms = UNAVAILABLE_WAITS_MS[tries];
+      if (answer.ok || answer.failure === "keyRejected" || answer.timedOut === true || slow || ms === undefined) {
         setWaiting(this.#db, id, null, this.#seconds());
         return answer;
       }
@@ -636,29 +586,6 @@ export class Pipeline {
       // Calling again: no longer waiting.
       this.#stillWorking(id, signal);
       setWaiting(this.#db, id, null, this.#seconds());
-    }
-  }
-
-  /**
-   * One call, given `ms` at most (on the site's clock, and as the call's own limit). One whose time
-   * ran out comes back as timed out, however the model said it.
-   */
-  async #call(key: string, messages: readonly ChatMessage[], signal: AbortSignal, ms: number): Promise<Completion> {
-    if (ms <= 0) return { ok: false, failure: "unavailable", timedOut: true };
-    const call = new AbortController();
-    let late = false;
-    const giveUp = () => call.abort();
-    signal.addEventListener("abort", giveUp, { once: true });
-    const cancelTimer = this.#clock.setTimeout(() => {
-      late = true;
-      call.abort();
-    }, ms);
-    try {
-      const answer = await this.#model.complete(key, messages, { signal: call.signal, timeoutMs: ms });
-      return late && !answer.ok && !signal.aborted ? { ok: false, failure: "unavailable", timedOut: true } : answer;
-    } finally {
-      cancelTimer();
-      signal.removeEventListener("abort", giveUp);
     }
   }
 
@@ -705,9 +632,9 @@ export class Pipeline {
   }
 }
 
-/** Whether enough model calls are left for a new draft of the Concept and then a whole Build (CALLS_LEFT_FOR_A_REDRAFT). */
+/** Whether enough asks are left for a new draft of the Concept and then a whole Build (ASKS_LEFT_FOR_A_REDRAFT). */
 export function canRedraft(generation: Generation): boolean {
-  return MAX_MODEL_CALLS - generation.modelCalls >= CALLS_LEFT_FOR_A_REDRAFT;
+  return MAX_ASKS - generation.asks >= ASKS_LEFT_FOR_A_REDRAFT;
 }
 
 /** Why a row in a working state can't carry on, or undefined if it can. */
