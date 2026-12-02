@@ -101,9 +101,6 @@ export type NoRedraft = keyof typeof NO_REDRAFT;
 /** What the Creator is told when a redraft fails and their Concept comes back to them as it was. */
 export const redraftReason = (why: NoRedraft) => `The new draft didn't come: ${NO_REDRAFT[why]} Your Concept is as you sent it back.`;
 
-/** Why one couldn't carry on after a restart: the site's own doing. */
-export const restartReason = (why: string) => `This couldn't carry on after the site restarted (${why}). Start again.`;
-
 export type Refusal = { readonly ok: false; readonly status: number; readonly error: string };
 
 export interface PipelineOptions {
@@ -132,9 +129,10 @@ export class Pipeline {
   readonly #clock: Clock;
   readonly #log: (line: string) => void;
   readonly #newId: () => string;
-  readonly #waiting: { readonly id: string; readonly accountId: string }[] = [];
-  /** Worked on now: each one's account, and how to give up its call to the model. */
-  readonly #running = new Map<string, { readonly accountId: string; readonly abort: AbortController }>();
+  /** The line, by id. An account has at most one in it or worked on: every way in asks hasWorking first. */
+  readonly #waiting: string[] = [];
+  /** Worked on now: how to give up each one's call to the model. */
+  readonly #running = new Map<string, AbortController>();
   readonly #inFlight = new Set<Promise<void>>();
   /** The pipeline's Playtests, one after another: the end of the last one asked for. */
   #playtestTurn: Promise<unknown> = Promise.resolve();
@@ -164,7 +162,8 @@ export class Pipeline {
     if (text === "" || text.length > MAX_IDEA_CHARS) return { ok: false, status: 400, error: `Describe your idea in 1 to ${MAX_IDEA_CHARS} characters.` };
     if (!this.#key(accountId).ok) return { ok: false, status: 409, error: "Save your GenAI Studio key first: the AI uses it to make your Game." };
     if (hasWorking(this.#db, accountId)) return { ok: false, status: 409, error: "The AI is already working on one of yours. Wait for it, or cancel it, then start another." };
-    if (countGames(this.#db, accountId) >= GAMES_PER_ACCOUNT) return { ok: false, status: 409, error: REASONS.tooManyGames };
+    const full = this.#full({ kind: "generation", accountId, gameId: null });
+    if (full !== undefined) return { ok: false, status: 409, error: full };
     const since = Math.floor((this.#clock.now() - DAY_MS) / 1000);
     if (countStartedSince(this.#db, accountId, "generation", since) >= GENERATIONS_PER_DAY) {
       return { ok: false, status: 429, error: `You can start ${GENERATIONS_PER_DAY} Generations a day. Try again tomorrow.` };
@@ -172,7 +171,7 @@ export class Pipeline {
     if (this.#waiting.length >= MAX_WAITING_GENERATIONS) return { ok: false, status: 503, error: "The AI's line is full. Try again in a few minutes." };
     const id = this.#newId();
     createGeneration(this.#db, { id, accountId, kind: "generation", idea: text, state: "concept", at: this.#seconds() });
-    this.#add(id, accountId);
+    this.#add(id);
     const generation = generationById(this.#db, id);
     if (generation === undefined) throw new Error("the Generation just made can't be read");
     return { ok: true, generation };
@@ -192,7 +191,8 @@ export class Pipeline {
     if (version.state !== "ready" || versionSource(this.#db, gameId, versionId) === undefined) return { ok: false, status: 409, error: "Only a Version that passed its check can be changed." };
     if (!this.#key(accountId).ok) return { ok: false, status: 409, error: "Save your GenAI Studio key first: the AI uses it to make the change." };
     if (hasWorking(this.#db, accountId)) return { ok: false, status: 409, error: "The AI is already working on one of yours. Wait for it, or cancel it, then ask for this change." };
-    if (countVersions(this.#db, gameId) >= VERSIONS_PER_GAME) return { ok: false, status: 409, error: REASONS.tooManyVersions };
+    const full = this.#full({ kind: "revision", accountId, gameId });
+    if (full !== undefined) return { ok: false, status: 409, error: full };
     const since = Math.floor((this.#clock.now() - DAY_MS) / 1000);
     if (countStartedSince(this.#db, accountId, "revision", since) >= REVISIONS_PER_DAY) {
       return { ok: false, status: 429, error: `You can ask for ${REVISIONS_PER_DAY} changes a day. Try again tomorrow.` };
@@ -214,7 +214,7 @@ export class Pipeline {
       builds: 1,
       at: this.#seconds(),
     });
-    this.#add(id, accountId);
+    this.#add(id);
     const generation = generationById(this.#db, id);
     if (generation === undefined) throw new Error("the Revision just made can't be read");
     return { ok: true, generation };
@@ -229,12 +229,13 @@ export class Pipeline {
     if (!checked.ok) return { ok: false, status: 400, error: "The Concept has problems.", problems: checked.problems };
     // One at a time for an account, in the line or worked on: approving one counts as starting it.
     if (hasWorking(this.#db, accountId)) return { ok: false, status: 409, error: "The AI is already working on one of yours. Wait for it, or cancel it, then approve this one." };
-    if (countGames(this.#db, accountId) >= GAMES_PER_ACCOUNT) return { ok: false, status: 409, error: REASONS.tooManyGames };
+    const full = this.#full(generation);
+    if (full !== undefined) return { ok: false, status: 409, error: full };
     if (this.#waiting.length >= MAX_WAITING_GENERATIONS) return { ok: false, status: 503, error: "The AI's line is full. Try again in a few minutes." };
     if (!moveGeneration(this.#db, id, ["review"], "build", { concept: checked.concept, code: null, builds: 1, typeFixes: 0, reason: null }, this.#seconds())) {
       return { ok: false, status: 409, error: "This Generation isn't waiting for its Concept to be approved." };
     }
-    this.#add(id, accountId);
+    this.#add(id);
     return { ok: true };
   }
 
@@ -269,7 +270,7 @@ export class Pipeline {
     if (!moveGeneration(this.#db, id, ["review"], "concept", { note: note.trim(), reason: null, ...(checked === undefined ? {} : { concept: checked.concept }) }, this.#seconds())) {
       return { ok: false, status: 409, error: "This Generation isn't waiting for its Concept to be approved." };
     }
-    this.#add(id, accountId);
+    this.#add(id);
     return { ok: true };
   }
 
@@ -286,14 +287,14 @@ export class Pipeline {
    */
   place(id: string): number | undefined {
     if (this.#running.has(id)) return 0;
-    const at = this.#waiting.findIndex((waiting) => waiting.id === id);
+    const at = this.#waiting.indexOf(id);
     return at < 0 ? undefined : at + 1;
   }
 
   /** Stops starting work, and gives up every call to the model. What was cut short carries on at the next start. */
   stop(): void {
     this.#stopped = true;
-    for (const { abort } of this.#running.values()) abort.abort();
+    for (const abort of this.#running.values()) abort.abort();
   }
 
   /** Resolves when nothing is being worked on, and nothing that could be is waiting. For tests. */
@@ -308,23 +309,20 @@ export class Pipeline {
 
   // --- The queue ------------------------------------------------------------------------------------
 
-  #add(id: string, accountId: string): void {
-    if (this.#running.has(id) || this.#waiting.some((waiting) => waiting.id === id)) return;
-    this.#waiting.push({ id, accountId });
+  #add(id: string): void {
+    if (this.#running.has(id) || this.#waiting.includes(id)) return;
+    this.#waiting.push(id);
     this.#next();
   }
 
   #next(): void {
     while (!this.#stopped && this.#running.size < RUNNING_AT_ONCE) {
-      const busy = new Set([...this.#running.values()].map((running) => running.accountId));
-      const at = this.#waiting.findIndex((waiting) => !busy.has(waiting.accountId));
-      if (at < 0) return;
-      const [chosen] = this.#waiting.splice(at, 1);
-      if (chosen === undefined) return;
+      const id = this.#waiting.shift();
+      if (id === undefined) return;
       const abort = new AbortController();
-      this.#running.set(chosen.id, { accountId: chosen.accountId, abort });
-      const work = this.#work(chosen.id, abort.signal).finally(() => {
-        this.#running.delete(chosen.id);
+      this.#running.set(id, abort);
+      const work = this.#work(id, abort.signal).finally(() => {
+        this.#running.delete(id);
         this.#inFlight.delete(work);
         this.#next();
       });
@@ -336,9 +334,9 @@ export class Pipeline {
   #end(id: string, to: "failed" | "cancelled", reason: string): boolean {
     // A note asking for a new draft goes too: it is kept only until it is drafted (the privacy page).
     const moved = moveGeneration(this.#db, id, ["concept", "review", "build", "playtest"], to, { reason, note: null }, this.#seconds());
-    const at = this.#waiting.findIndex((waiting) => waiting.id === id);
+    const at = this.#waiting.indexOf(id);
     if (at >= 0) this.#waiting.splice(at, 1);
-    this.#running.get(id)?.abort.abort();
+    this.#running.get(id)?.abort();
     return moved;
   }
 
@@ -358,39 +356,22 @@ export class Pipeline {
 
   // --- After a restart ------------------------------------------------------------------------------
 
-  /** Every Generation that was being worked on goes back in the line; one that can't carry on fails, saying why. */
+  /**
+   * Every Generation that was being worked on goes back in the line. One whose row makes no sense
+   * fails when its turn comes, as any other would: its Build says why (#build), and anything else is
+   * the site's own error (#work).
+   */
   #resume(): void {
     const at = this.#seconds();
-    let working: { readonly id: string; readonly accountId: string }[];
     try {
       interruptSteps(this.#db, at);
-      working = workingGenerations(this.#db);
+      for (const { id } of workingGenerations(this.#db)) {
+        setWaiting(this.#db, id, null, at);
+        this.#waiting.push(id);
+      }
     } catch (error) {
       // Never stops the server from starting: the Generations wait for the next start.
       this.#log(`Generations: couldn't read what was under way: ${(error as Error).message}`);
-      return;
-    }
-    for (const { id, accountId } of working) {
-      try {
-        const generation = generationById(this.#db, id);
-        if (generation === undefined) continue;
-        const why = cantCarryOn(generation);
-        if (why !== undefined) {
-          this.#log(`Generations: ${id} can't carry on after a restart: ${why}`);
-          moveGeneration(this.#db, id, WORKING, "failed", { reason: restartReason(why), note: null }, at);
-          continue;
-        }
-        setWaiting(this.#db, id, null, at);
-        this.#waiting.push({ id, accountId });
-      } catch (error) {
-        // A row that makes no sense must never stop the server from starting.
-        this.#log(`Generations: ${id} couldn't be read after a restart: ${(error as Error).message}`);
-        try {
-          moveGeneration(this.#db, id, WORKING, "failed", { reason: REASONS.site, note: null }, at);
-        } catch {
-          // Left as it is: it is not in the line, and the site carries on.
-        }
-      }
     }
   }
 
@@ -475,12 +456,9 @@ export class Pipeline {
       onProgress: (stage, progress) => {
         this.#stillWorking(generation.id, signal);
         // Before spending an ask of the Creator's key on a Game that couldn't be kept.
-        if (stage === "build" && generation.kind === "generation" && countGames(this.#db, generation.accountId) >= GAMES_PER_ACCOUNT) {
-          this.#end(generation.id, "failed", REASONS.tooManyGames);
-          throw new Stopped();
-        }
-        if (stage === "build" && generation.kind === "revision" && countVersions(this.#db, generation.gameId ?? "") >= VERSIONS_PER_GAME) {
-          this.#end(generation.id, "failed", REASONS.tooManyVersions);
+        const full = stage === "build" ? this.#full(generation) : undefined;
+        if (full !== undefined) {
+          this.#end(generation.id, "failed", full);
           throw new Stopped();
         }
         const moved = moveGeneration(
@@ -499,8 +477,9 @@ export class Pipeline {
       const reason = result.checkFailed === true ? REASONS.checkFailed : result.failure === undefined ? result.reason : failureReason(result.failure);
       return void this.#end(generation.id, "failed", reason);
     }
-    if (generation.kind === "generation" && countGames(this.#db, generation.accountId) >= GAMES_PER_ACCOUNT) return void this.#end(generation.id, "failed", REASONS.tooManyGames);
-    if (generation.kind === "revision" && countVersions(this.#db, generation.gameId ?? "") >= VERSIONS_PER_GAME) return void this.#end(generation.id, "failed", REASONS.tooManyVersions);
+    // And once more: its Creator may have reached the cap while the last file was checked.
+    const full = this.#full(generation);
+    if (full !== undefined) return void this.#end(generation.id, "failed", full);
     const current = generationById(this.#db, generation.id);
     if (current === undefined) throw new Stopped();
     const finished = finishGeneration(this.#db, {
@@ -513,6 +492,16 @@ export class Pipeline {
       at: this.#seconds(),
     });
     if (!finished) throw new Stopped();
+  }
+
+  /**
+   * The caps (games.ts), said once: why what this would make couldn't be kept, or undefined if it
+   * could. A Generation makes a Game, so its account must have room for one; a Revision makes a
+   * Version, so its Game must.
+   */
+  #full(making: Pick<Generation, "kind" | "accountId" | "gameId">): string | undefined {
+    if (making.kind === "generation") return countGames(this.#db, making.accountId) >= GAMES_PER_ACCOUNT ? REASONS.tooManyGames : undefined;
+    return countVersions(this.#db, making.gameId ?? "") >= VERSIONS_PER_GAME ? REASONS.tooManyVersions : undefined;
   }
 
   /** Where a Build carries on from, as its row says. */
@@ -635,21 +624,6 @@ export class Pipeline {
 /** Whether enough asks are left for a new draft of the Concept and then a whole Build (ASKS_LEFT_FOR_A_REDRAFT). */
 export function canRedraft(generation: Generation): boolean {
   return MAX_ASKS - generation.asks >= ASKS_LEFT_FOR_A_REDRAFT;
-}
-
-/** Why a row in a working state can't carry on, or undefined if it can. */
-function cantCarryOn(generation: Generation): string | undefined {
-  if (generation.kind === "revision") {
-    if (generation.state === "concept") return "a Revision has no Concept to draft";
-    if (generation.gameId === null || generation.baseVersionId === null) return "it doesn't say which Version it changes";
-    if (generation.concept !== null && !checkConcept(generation.concept).ok) return "its Concept can't be read";
-  } else {
-    if (generation.state === "concept") return undefined;
-    if (!checkConcept(generation.concept).ok) return "its Concept can't be read";
-  }
-  if (generation.state === "playtest" && generation.code === null) return "it has no code to check";
-  if (generation.builds < 1) return "it never began its Build";
-  return undefined;
 }
 
 function failureReason(failure: ModelFailure): string {

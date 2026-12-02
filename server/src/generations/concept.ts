@@ -244,12 +244,12 @@ export type Draft =
 /**
  * Drafts a Concept: asks the model, and sends an invalid answer back with its problems, at most
  * MAX_INVALID_CONCEPTS times. `ask` is how the pipeline asks the model (it counts each call and
- * writes it down before making it); `onAttempt` hears how each answer came out.
+ * writes it down before making it).
  */
 export async function draftConcept(
   ask: (messages: readonly ChatMessage[]) => Promise<Completion>,
   idea: string,
-  options: { readonly redraft?: { readonly previous: Concept; readonly note: string }; readonly onAttempt?: (problems: readonly string[]) => void } = {},
+  options: { readonly redraft?: { readonly previous: Concept; readonly note: string } } = {},
 ): Promise<Draft> {
   const first = conceptMessages(idea, options.redraft);
   let messages: readonly ChatMessage[] = first;
@@ -258,7 +258,6 @@ export async function draftConcept(
     const answer = await ask(messages);
     if (!answer.ok) return { kind: "failed", failure: answer.failure };
     const read = readConcept(answer.text);
-    options.onAttempt?.(read.ok ? [] : read.problems);
     if (read.ok) return { kind: "valid", concept: read.concept };
     attempts.push(read.problems);
     messages = retryMessages(first, answer.text, read.problems);
