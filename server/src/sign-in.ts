@@ -10,6 +10,7 @@
  *    cookie the page's scripts can't read, kept on the server only as a hash.
  * 4. A new account has no display name until it picks one (POST /api/me/display-name).
  * 5. POST /api/sign-out ends the session. GET /api/me says who is signed in, or nobody.
+ * 6. DELETE /api/me deletes the signed-in account and everything of it, and signs the browser out.
  *
  * A copy of the database can't sign anyone in: it holds hashes, never a token.
  */
@@ -20,6 +21,7 @@ import { z } from "zod";
 import { blockedWordIn, refusals } from "./blocked-words.js";
 import { accountByEmail, createAccount, createSession, createSignInLink, deleteExpired, deleteSession, deleteSignInLink, sessionAccount, setDisplayName, touchSession, useSignInLink, type Account } from "./db/accounts.js";
 import { transaction, type Database } from "./db/database.js";
+import { removeAccountEverywhere } from "./db/remove-account.js";
 import { WindowLimit } from "./limits.js";
 import type { Mail } from "./mail.js";
 import type { Clock } from "./rooms.js";
@@ -301,6 +303,27 @@ export function signInRoutes(options: SignInOptions): SignIn {
       return void response.status(409).json({ error: "That display name is taken. Pick another." });
     }
     response.json({ account: me({ ...account, displayName: checked.name }) });
+  });
+
+  // "Delete my account": the signed-in account, and no other (the request names no account; the
+  // session does). The address typed to confirm comes with it and is checked here too, so a request
+  // made by mistake deletes nothing. The removal is the one the owner's command runs
+  // (db/remove-account.ts): everything of the account, its Games included, overwritten, in the
+  // database and in each copy made before a migration.
+  router.delete("/api/me", (request, response) => {
+    const account = signedIn(request, response);
+    if (account === undefined) return void response.status(401).json({ error: "Sign in first." });
+    const body = z.object({ email: z.string().max(320) }).safeParse(request.body);
+    if (!body.success || body.data.email.trim().toLowerCase() !== account.email) {
+      return void response.status(400).json({ error: "Type your own email address to delete your account." });
+    }
+    const files = removeAccountEverywhere(database, account.email);
+    // The rows are gone and overwritten either way. Never the address, and not the file's name.
+    if (files.some((each) => !each.logEmptied)) {
+      console.error("An account was deleted, but a database file was too busy for its write-ahead log to be emptied: it empties at the next checkpoint.");
+    }
+    response.clearCookie(COOKIE, cookieOptions);
+    response.json({ deleted: true });
   });
 
   return { router, signedIn, stop: () => cancel() };

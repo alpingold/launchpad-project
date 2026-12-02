@@ -56,7 +56,7 @@ for the ones they like.
 
 20. As a visitor, I want to sign in by entering my Purdue email and clicking the link I'm sent, so that I never make or forget a password.
 21. As a member, I want to stay signed in on my device until I sign out, so that I don't sign in every visit.
-22. As a member, I want one button that deletes my account and everything tied to it, my Games included, so that I can leave cleanly. *(The button: to build. The owner can already do it from the server.)*
+22. As a member, I want one button that deletes my account and everything tied to it, my Games included, so that I can leave cleanly.
 
 **Making a Game with the site's AI** *(built; switched off until BUILD-PLAN's "Turn the AI maker on")*
 

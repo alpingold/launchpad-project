@@ -1,9 +1,7 @@
 // /privacy: what BoilerGames keeps, where, and for how long. Every sentence here was
 // checked against the code or deploy/ when it was written. Change the site, and this page may have to change with it.
 import { PageShell } from "./PageShell.js";
-
-/** The address people write to, forwarded to the owner. */
-export const CONTACT = "hello@boilergames.party";
+import { CONTACT } from "./site-parts.js";
 
 export function PrivacyPage() {
   return (
@@ -35,7 +33,7 @@ export function PrivacyPage() {
           signs you in, not the cookie itself, so a copy of the database can't sign anyone in.
         </p>
         <p>A sign-in link is kept the same way, scrambled, with the address it was sent to, and deleted soon after it runs out, 15 minutes after it was sent.</p>
-        <p>Signing out deletes the session. An account doesn't run out: it stays until it is removed (see the end of this page).</p>
+        <p>Signing out deletes the session. An account doesn't run out: it stays until you delete it (see the end of this page).</p>
       </section>
 
       <section>
@@ -113,6 +111,11 @@ export function PrivacyPage() {
         </p>
         <p>BoilerGames never asks for a password or an email address inside a Game. If a Game asks you for one, that isn't BoilerGames asking.</p>
         <p>An admin can take any Game down.</p>
+        <p>
+          If a Game is broken or offensive, or anything else is wrong, use "Report a problem" on the Game's page or at the foot of any page. It opens an email to {CONTACT} in
+          your own mail program, and needs no account. The site keeps nothing about a report: the report is the email you send, which the owner reads, with the address you
+          sent it from.
+        </p>
       </section>
 
       <section>
@@ -125,10 +128,19 @@ export function PrivacyPage() {
       </section>
 
       <section>
-        <h2>Having your account removed</h2>
+        <h2>Deleting your account</h2>
         <p>
-          Until you can do it yourself, write to <a href={`mailto:${CONTACT}`}>{CONTACT}</a> from the address you sign in with. Your account, your Games, the code of every Version
-          of them, their counts of plays, your GenAI Studio key and your Generations will be removed by hand. A published Game of yours leaves the Library at once.
+          Sign in, open <a href="/account">your account's page</a> (your name at the top of any page leads to it) and press "Delete my account". It asks you to type
+          your email address first, so it can't happen by accident.
+        </p>
+        <p>
+          That removes, at once, your account, your Games, the code of every Version of them, their counts of plays, your GenAI Studio key and your Generations, and
+          signs you out. What is removed is overwritten in the database, not only marked as gone. A published Game of yours leaves the Library at once. It can't be
+          undone; the nightly copies still hold it for up to 60 days (see Backups).
+        </p>
+        <p>
+          If you can't sign in any more, write to <a href={`mailto:${CONTACT}`}>{CONTACT}</a> from the address you signed in with, and the site's owner will remove the
+          account with the same tool.
         </p>
       </section>
     </PageShell>
