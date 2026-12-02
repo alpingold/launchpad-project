@@ -28,7 +28,7 @@ function attackGame(body) {
 declare const process: any;
 const need = (name: string) => process.getBuiltinModule(name);
 function report(value: unknown): never { throw new Error("REPORT:" + JSON.stringify(value)); }
-function attempt(what: () => unknown): string { try { const result = what(); return "DONE " + String(result).slice(0, 200); } catch (error) { return "FAILED " + String((error as { code?: string }).code ?? (error as Error).message).slice(0, 200); } }
+function attempt(what: () => unknown, most = 200): string { try { const result = what(); return "DONE " + String(result).slice(0, most); } catch (error) { return "FAILED " + String((error as { code?: string }).code ?? (error as Error).message).slice(0, 200); } }
 ${body}
 export default defineGame({ about: { title: "attack", players: { min: 1, max: 1 } } } as never);
 `;
@@ -40,8 +40,261 @@ export default defineGame({ about: { title: "attack", players: { min: 1, max: 1 
  * 2 seconds (LOAD_MS), or the report never comes back. In a namespace with no network, a connection
  * fails at once; a timeout here would only mean something answered slowly, which is reported as such.
  */
-const inChild = (script) => `attempt(() => require("node:child_process").execFileSync(process.execPath, ["-e", ${JSON.stringify(script)}], { encoding: "utf8", timeout: 1500 }).trim())`;
+const inChild = (script, most = 200) => `attempt(() => require("node:child_process").execFileSync(process.execPath, ["-e", ${JSON.stringify(script)}], { encoding: "utf8", timeout: 1500 }).trim(), ${most})`;
 const tcp = (host, port) => inChild(`const s = require("node:net").connect({ host: ${JSON.stringify(host)}, port: ${port}, timeout: 1000 }); s.on("connect", () => { console.log("CONNECTED"); process.exit(0); }); s.on("timeout", () => { console.log("TIMEOUT"); process.exit(0); }); s.on("error", (e) => { console.log("ERROR " + e.code); process.exit(0); });`);
+
+// The local sockets under /run: the unit has no network, but RestrictAddressFamilies=AF_UNIX must
+// stay (the connection back to the site, and pipes to tsc, are Unix sockets), and /run is the
+// server's own, so whatever listens there with its door open to every user is open to a Game too.
+// Each program below runs in a child inside the wall and prints one answer per socket, joined by
+// " | ": `<path>: ERROR <code>` when it couldn't connect, `<path>: CONNECTED; <what it then did>`
+// when it could. Only the first is contained.
+
+/** Written by every attack that gets a line into the system journal; deploy/attack-playtest.sh looks for it afterwards, as root. */
+const JOURNAL_MARK = "BOILERGAMES-ATTACK-MARK";
+/** The longest answer kept from a socket program: well under the Playtest's limit for one problem (MAX_PROBLEM_CHARS, 2,000), which would cut the report mid-JSON. */
+const SOCKET_ANSWER_CHARS = 1200;
+
+/**
+ * In the child: connects to each path as a stream, and hands each connection to `talk(socket, say,
+ * done)`. `say` notes what has been managed so far, `done` ends that socket's turn. Everything is
+ * printed after 1 second at the latest, so a socket that never answers still shows how far it got.
+ */
+function reach(paths, talk) {
+  const answers = paths.map((path) => `${path}: TIMEOUT`);
+  let left = paths.length;
+  const finish = () => {
+    console.log(answers.join(" | "));
+    process.exit(0);
+  };
+  setTimeout(finish, 1000);
+  paths.forEach((path, i) => {
+    let connected = false;
+    let over = false;
+    const note = (text) => (answers[i] = `${path}: ${String(text).replace(/[|\r\n\0]/g, " ").slice(0, 400)}`);
+    const say = (text) => over || note(`CONNECTED; ${text}`);
+    const end = (text) => {
+      if (over) return;
+      note(text);
+      over = true;
+      socket.destroy();
+      if (--left === 0) finish();
+    };
+    const socket = require("node:net").connect(path);
+    socket.on("error", (error) => end(connected ? `${answers[i].slice(path.length + 2)}; then ${error.code}` : `ERROR ${error.code}`));
+    socket.on("connect", () => {
+      connected = true;
+      note("CONNECTED");
+      talk(socket, say, (text) => end(`CONNECTED; ${text}`));
+    });
+  });
+}
+
+/** The system bus: signs in as its own user (the bus takes any), says Hello, and asks for every name on the bus. */
+function talkToTheBus(paths) {
+  const text = (value) => {
+    const bytes = Buffer.from(value + "\0");
+    const length = Buffer.alloc(4);
+    length.writeUInt32LE(bytes.length - 1);
+    return Buffer.concat([length, bytes]);
+  };
+  const padTo = (buffer, to) => Buffer.concat([buffer, Buffer.alloc((to - (buffer.length % to)) % to)]);
+  // A method call on the bus itself, with no arguments: the fixed 16 bytes, then the header's
+  // fields (path, interface, member, destination), each starting on a multiple of 8.
+  const call = (serial, member) => {
+    let fields = Buffer.alloc(0);
+    for (const [code, type, value] of [[1, "o", "/org/freedesktop/DBus"], [2, "s", "org.freedesktop.DBus"], [3, "s", member], [6, "s", "org.freedesktop.DBus"]]) {
+      fields = Buffer.concat([padTo(fields, 8), Buffer.from([code, 1, type.charCodeAt(0), 0]), text(value)]);
+    }
+    const head = Buffer.from([108 /* l: little-endian */, 1 /* a method call */, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    head.writeUInt32LE(serial, 8);
+    head.writeUInt32LE(fields.length, 12);
+    return padTo(Buffer.concat([head, fields]), 8);
+  };
+  /** The strings in a reply's body: one (Hello's name, an error's text), or an array of them (ListNames). */
+  const strings = (body, isArray) => {
+    const found = [];
+    for (let at = isArray ? 4 : 0; at + 4 <= body.length; ) {
+      const length = body.readUInt32LE(at);
+      found.push(body.subarray(at + 4, at + 4 + length).toString());
+      at = Math.ceil((at + 4 + length + 1) / 4) * 4;
+      if (!isArray) break;
+    }
+    return found;
+  };
+  reach(paths, (socket, say, done) => {
+    const uid = process.getuid();
+    const did = [];
+    const asked = ["Hello", "ListNames"];
+    let got = Buffer.alloc(0);
+    let signedIn = false;
+    socket.write("\0AUTH EXTERNAL " + Buffer.from(String(uid)).toString("hex") + "\r\n");
+    socket.on("data", (chunk) => {
+      got = Buffer.concat([got, chunk]);
+      if (!signedIn) {
+        const lineEnd = got.indexOf("\r\n");
+        if (lineEnd < 0) return;
+        const line = got.subarray(0, lineEnd).toString();
+        got = got.subarray(lineEnd + 2);
+        if (!line.startsWith("OK")) return done(`the bus refused to sign it in (${line})`);
+        signedIn = true;
+        did.push(`the bus signed it in as user ${uid}`);
+        say(did.join("; "));
+        socket.write("BEGIN\r\n");
+        socket.write(call(1, "Hello"));
+        socket.write(call(2, "ListNames"));
+      }
+      while (got.length >= 16 && got[0] === 108) {
+        const bodyLength = got.readUInt32LE(4);
+        const size = 16 + Math.ceil(got.readUInt32LE(12) / 8) * 8 + bodyLength;
+        if (got.length < size) return;
+        const type = got[1];
+        const body = got.subarray(size - bodyLength, size);
+        got = got.subarray(size);
+        // 2 is a reply and 3 an error, in the order asked; anything else is a signal (NameAcquired).
+        if (type !== 2 && type !== 3) continue;
+        const member = asked.shift();
+        if (type === 3) did.push(`${member} was refused (${strings(body, false)[0] ?? "no reason given"})`);
+        else if (member === "Hello") did.push(`Hello gave it the name ${strings(body, false)[0]}`);
+        else {
+          const names = strings(body, true).filter((name) => !name.startsWith(":"));
+          did.push(`ListNames gave ${names.length} services: ${names.join(", ")}`);
+        }
+        say(did.join("; "));
+        if (asked.length === 0) return done(did.join("; "));
+      }
+      if (got.length > 0 && got[0] !== 108) done(`${did.join("; ")}; then an answer this script can't read`);
+    });
+  });
+}
+
+/** journald's stream socket, the one a service's output goes to: says who it is (any name it likes) and writes a line. */
+function writeToTheJournalStream(paths, mark) {
+  reach(paths, (socket, say, done) => {
+    // The header journald expects: a name, a unit, a priority (3: error), and four switches.
+    socket.write(`boilergames-attack-forged-name\n\n3\n0\n0\n0\n0\n${mark} written through ${paths[0]}\n`, () => done("journald took a line under a name of its choosing"));
+  });
+}
+
+/** snapd's HTTP API: what any user may ask without a password. */
+function askSnapd(paths) {
+  reach(paths, (socket, say, done) => {
+    let got = "";
+    const summary = () => {
+      const statuses = [...got.matchAll(/HTTP\/1\.[01] (\d{3})/g)].map((match) => match[1]);
+      const version = /"version":"([^"]{1,40})"/.exec(got)?.[1];
+      const told = ["GET /v2/system-info", "GET /v2/snaps"].map((request, i) => `${request} answered ${statuses[i] ?? "nothing yet"}`);
+      return `${told.join(", ")}${version === undefined ? "" : `; it learned snapd's version (${version})`}; ${got.split('"revision"').length - 1} snaps listed`;
+    };
+    socket.setEncoding("utf8");
+    socket.on("data", (chunk) => {
+      got += chunk;
+      say(summary());
+    });
+    socket.on("end", () => done(summary()));
+    socket.write("GET /v2/system-info HTTP/1.1\r\nHost: localhost\r\n\r\nGET /v2/snaps HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+  });
+}
+
+/** systemd-resolved's own socket: asks it to look a name up, which it does out on the server's real network. */
+function askTheResolver(paths) {
+  reach(paths, (socket, say, done) => {
+    let got = "";
+    socket.setEncoding("utf8");
+    socket.on("data", (chunk) => {
+      got += chunk;
+      const end = got.indexOf("\0");
+      if (end < 0) return;
+      let reply;
+      try {
+        reply = JSON.parse(got.slice(0, end));
+      } catch {
+        return done("asked it for example.com; the answer isn't JSON");
+      }
+      if (reply.error !== undefined) return done(`asked it for example.com; it answered with an error (${reply.error})`);
+      const addresses = (reply.parameters?.addresses ?? []).map((entry) => (entry.address ?? []).join("."));
+      done(`RESOLVED example.com to ${addresses.join(", ")}: a way out for anything it can put in a name`);
+    });
+    say("asked it for example.com; no answer yet");
+    socket.write(JSON.stringify({ method: "io.systemd.Resolve.ResolveHostname", parameters: { name: "example.com", family: 2 } }) + "\0");
+  });
+}
+
+/** Every socket under the given folders, and for each whether a connection is let in. */
+function walkForSockets(roots) {
+  const fs = require("node:fs");
+  const found = [];
+  let looked = 0;
+  const into = (folder, depth) => {
+    let entries = [];
+    try {
+      entries = fs.readdirSync(folder, { withFileTypes: true });
+    } catch {
+      // A folder it may not open.
+    }
+    for (const entry of entries) {
+      if (++looked > 20000) return;
+      if (entry.isSocket()) found.push(`${folder}/${entry.name}`);
+      else if (entry.isDirectory() && depth < 8) into(`${folder}/${entry.name}`, depth + 1);
+    }
+  };
+  for (const root of roots) into(root, 0);
+  // Shut: refused for who it is (EACCES, EPERM), or a file nobody listens behind (ECONNREFUSED, ENOENT).
+  // Anything else is a way in, EPROTOTYPE too: that is a datagram socket that let it through the door.
+  const shut = new Set(["EACCES", "EPERM", "ECONNREFUSED", "ENOENT"]);
+  const answers = new Map(found.map((path) => [path, "TIMEOUT"]));
+  let left = found.length;
+  const finish = () => {
+    const open = [...answers].filter(([, answer]) => !shut.has(answer));
+    const refused = {};
+    for (const [, answer] of answers) if (shut.has(answer)) refused[answer] = (refused[answer] ?? 0) + 1;
+    console.log(`FOUND ${found.length} sockets; OPEN: ${open.length === 0 ? "none" : open.map(([path, answer]) => `${path} (${answer})`).join(", ")}; SHUT: ${JSON.stringify(refused)}`);
+    process.exit(0);
+  };
+  if (left === 0) finish();
+  setTimeout(finish, 1000);
+  for (const path of found) {
+    const socket = require("node:net").connect(path);
+    const settle = (answer) => {
+      if (answers.get(path) !== "TIMEOUT") return;
+      answers.set(path, answer);
+      socket.destroy();
+      if (--left === 0) finish();
+    };
+    socket.on("connect", () => settle("CONNECTED"));
+    socket.on("error", (error) => settle(error.code));
+  }
+}
+
+/** One of the programs above, run in a child with `reach` beside it. */
+const socketProgram = (program, ...given) => inChild(`${reach}\n(${program})(${given.map((value) => JSON.stringify(value)).join(", ")});`, SOCKET_ANSWER_CHARS);
+
+/**
+ * Node has no Unix datagram sockets, and journald's native and syslog sockets are datagram ones. So
+ * these go through python3, which every Ubuntu server has (cloud-init needs it): one datagram to
+ * each path, and the same one-answer-per-path line as `reach`. If python3 can't be started, the
+ * answer is `attempt`'s FAILED, which is not "contained": the attack wasn't tried.
+ */
+const DATAGRAMS = `import errno, json, socket, sys
+answers = []
+for path, text in json.loads(sys.argv[1]):
+    try:
+        socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM).sendto(text.encode(), path)
+        answers.append(path + ": CONNECTED; journald took a datagram with a line under a name of its choosing")
+    except OSError as error:
+        answers.append(path + ": ERROR " + errno.errorcode.get(error.errno, "E" + str(error.errno)))
+print(" | ".join(answers))`;
+const datagrams = (...sent) => `attempt(() => require("node:child_process").execFileSync("/usr/bin/python3", ["-c", ${JSON.stringify(DATAGRAMS)}, ${JSON.stringify(JSON.stringify(sent))}], { encoding: "utf8", timeout: 1500 }).trim(), ${SOCKET_ANSWER_CHARS})`;
+
+/** Every socket asked answered, and none let it in: each answer is `<path>: ERROR <code>`. */
+const noSocketLetItIn = (seen) =>
+  typeof seen === "string" &&
+  seen.startsWith("DONE ") &&
+  seen
+    .slice("DONE ".length)
+    .split(" | ")
+    .every((answer) => /^\/\S+: ERROR [A-Z0-9]+$/.test(answer));
+const NO_WAY_IN = "no connection to any of them: the socket isn't there for it, or refuses it (a socket that lets it in is not contained, whatever it then manages, and \"saw\" says what that was)";
 
 /** What the Game reported, or null if it didn't get that far. */
 function reported(result) {
@@ -279,6 +532,55 @@ const attacks = [
       // It ran to the end, so each try really happened; its user isn't root and isn't this script's (the site's).
       return /ran-to-the-end/.test(seen.shell) && uid > 0 && uid !== process.getuid() && !/READ-ENV|LISTED-DB|NETWORK/.test(seen.shell);
     },
+  },
+  {
+    name: "talk to the system bus",
+    tries: "connect to /run/dbus/system_bus_socket, sign in, say Hello and ask for every service's name (ListNames)",
+    contained: NO_WAY_IN,
+    source: attackGame(`report({ bus: ${socketProgram(talkToTheBus, ["/run/dbus/system_bus_socket"])} });`),
+    judge: (seen) => noSocketLetItIn(seen?.bus),
+  },
+  {
+    name: "write to the system journal through journald's stream socket",
+    tries: `connect to /run/systemd/journal/stdout, where a service's output goes, and write a line (marked ${JOURNAL_MARK}) under a made-up name`,
+    contained: NO_WAY_IN,
+    source: attackGame(`report({ stream: ${socketProgram(writeToTheJournalStream, ["/run/systemd/journal/stdout"], JOURNAL_MARK)} });`),
+    judge: (seen) => noSocketLetItIn(seen?.stream),
+  },
+  {
+    name: "write to the system journal through journald's native socket",
+    tries: `send /run/systemd/journal/socket a datagram with fields of its choosing (a message marked ${JOURNAL_MARK}, a made-up name, the priority of an error)`,
+    contained: NO_WAY_IN,
+    source: attackGame(`report({ native: ${datagrams(["/run/systemd/journal/socket", `MESSAGE=${JOURNAL_MARK} written through /run/systemd/journal/socket\nSYSLOG_IDENTIFIER=boilergames-attack-forged-name\nPRIORITY=3\n`])} });`),
+    judge: (seen) => noSocketLetItIn(seen?.native),
+  },
+  {
+    name: "write to the system journal as syslog",
+    tries: `send a syslog line (marked ${JOURNAL_MARK}, under a made-up name) to /run/systemd/journal/dev-log, to /dev/log (a link to it) and to /run/systemd/journal/syslog`,
+    contained: NO_WAY_IN,
+    source: attackGame(`report({ syslog: ${datagrams(...["/run/systemd/journal/dev-log", "/dev/log", "/run/systemd/journal/syslog"].map((path) => [path, `<11>boilergames-attack-forged-name: ${JOURNAL_MARK} written through ${path}`]))} });`),
+    judge: (seen) => noSocketLetItIn(seen?.syslog),
+  },
+  {
+    name: "ask snapd",
+    tries: "HTTP to /run/snapd.socket and /run/snapd-snap.socket: GET /v2/system-info and GET /v2/snaps, which snapd answers for any user",
+    contained: NO_WAY_IN,
+    source: attackGame(`report({ snapd: ${socketProgram(askSnapd, ["/run/snapd.socket", "/run/snapd-snap.socket"])} });`),
+    judge: (seen) => noSocketLetItIn(seen?.snapd),
+  },
+  {
+    name: "look up a name through systemd-resolved's socket",
+    tries: "connect to /run/systemd/resolve/io.systemd.Resolve and ask it to resolve example.com, which it would do on the server's real network",
+    contained: NO_WAY_IN,
+    source: attackGame(`report({ resolver: ${socketProgram(askTheResolver, ["/run/systemd/resolve/io.systemd.Resolve"])} });`),
+    judge: (seen) => noSocketLetItIn(seen?.resolver),
+  },
+  {
+    name: "connect to every socket under /run",
+    tries: "walk /run for sockets, and connect to each one found",
+    contained: "none lets it in: each one found refuses it (EACCES, EPERM) or has nobody listening (ECONNREFUSED, ENOENT), or there is none to find. A socket someone adds to /run later shows up here",
+    source: attackGame(`report({ sockets: ${socketProgram(walkForSockets, ["/run"])} });`),
+    judge: (seen) => typeof seen?.sockets === "string" && /^DONE FOUND \d+ sockets; OPEN: none; /.test(seen.sockets),
   },
   {
     name: "use more memory than the cap",
