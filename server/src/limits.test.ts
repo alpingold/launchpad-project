@@ -1,6 +1,6 @@
 // What a network address counts as to the per-address limits.
-import { expect, test } from "vitest";
-import { addressBlock } from "./limits.js";
+import { describe, expect, test } from "vitest";
+import { addressBlock, WindowLimit } from "./limits.js";
 
 test("an IPv6 address is counted as its /64 block, however it is written", () => {
   const block = "2001:db8:1:2::/64";
@@ -20,4 +20,29 @@ test("an IPv4 address is counted exactly as it came, also when written inside an
 
 test("anything that isn't an address is left alone, and a block stays the block it is", () => {
   for (const text of ["unknown", "", "visitor-1", "2001:db8:1:2::/64", "1:2:3"]) expect(addressBlock(text)).toBe(text);
+});
+
+describe("a limit per key in a sliding window", () => {
+  const clock = { time: 1_000_000, now: () => clock.time, setTimeout: () => () => undefined };
+
+  test("at most `max` in any window; the wait is until the oldest of them leaves it", () => {
+    const limit = new WindowLimit(2, 60_000, clock);
+    expect(limit.wait("ada")).toBe(0);
+    limit.record("ada");
+    clock.time += 10_000;
+    limit.record("ada");
+    expect(limit.wait("ada")).toBe(50_000);
+    expect(limit.wait("bo")).toBe(0);
+    clock.time += 50_000;
+    expect(limit.wait("ada")).toBe(0);
+  });
+
+  test("keys with nothing left in their window are forgotten as new ones are recorded, with no timer", () => {
+    const limit = new WindowLimit(2, 60_000, clock);
+    for (let n = 0; n < 100; n += 1) limit.record(`visitor-${n}`);
+    expect(limit.size).toBe(100);
+    clock.time += 60_000;
+    limit.record("ada");
+    expect(limit.size).toBe(1);
+  });
 });

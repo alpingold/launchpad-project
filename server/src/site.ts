@@ -169,7 +169,6 @@ export function createSite(options: SiteOptions & SiteParts): Site {
     stop: () => {
       signIn.stop();
       games.stop();
-      plays.stop();
       keys.stop();
       pipeline?.stop();
     },
