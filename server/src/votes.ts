@@ -8,6 +8,9 @@
  * the Library's own "not found", to the Game's owner too, so these routes tell nobody which private
  * Games exist. A Vote given while a Game was published stays with it while it is unpublished, unseen.
  *
+ * One Vote per account is one per person only because sign-in admits only Purdue addresses, one
+ * account each (sign-in.ts, purdueEmail): if sign-in ever opens wider, Votes need another guard.
+ *
  * The count is public and comes with the Library's entries (library.ts). Whose Votes they are is
  * told to nobody: an account can only ask about its own.
  */

@@ -2,8 +2,8 @@
 // which opens a Screen offering it, its Votes with the button that gives or takes back the
 // visitor's own, and Report a problem with this Game, which opens an email to the owner. Between
 // the site's top bar and its foot the page is drawn in the Game's own Look, filled in the way a
-// Match fills it (kit/look-style.ts): its colours, its typeface, its corners. Its Creator's name leads to
-// their Profile; their Avatar has a place here when it is built.
+// Match fills it (kit/look-style.ts): its colours, its typeface, its corners. Its Creator's name, with
+// their Avatar beside it, leads to their Profile.
 import { useEffect, useState, type ReactNode } from "react";
 import "../kit/fonts.css";
 import { lookStyle } from "../kit/look-style.js";

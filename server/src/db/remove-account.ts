@@ -25,8 +25,10 @@
  *
  * Removed means overwritten. By default SQLite only marks a deleted row's space as free, so the code
  * and the address would stay readable in the file until something else happened to be written
- * there. So `secure_delete` is turned on first, which makes SQLite overwrite what it deletes with
- * zeros, and afterwards `emptyLog` empties the write-ahead log, where the database's newest pages
+ * there. So `secure_delete` is on, which makes SQLite overwrite what it deletes with zeros: every
+ * connection the server opens has it on from the start (database.ts, openDatabase), and
+ * `removeAccount` turns it on again for the connections that don't come from there (each copy, and
+ * the owner's command). Afterwards `emptyLog` empties the write-ahead log, where the database's newest pages
  * (the deleted rows' old contents among them) wait before they are written into the file.
  *
  * `removeAccountEverywhere` does both on the database and on each copy the server made of it before
@@ -62,7 +64,8 @@ export interface Removed {
  */
 export function removeAccount(db: Database, email: string): Removed | undefined {
   const address = email.trim().toLowerCase();
-  // For this connection: what is deleted is overwritten with zeros, not only marked as free.
+  // What is deleted is overwritten with zeros, not only marked as free. Already on for the server's
+  // own connection (openDatabase); not for a copy's, or the owner's command's.
   db.exec("PRAGMA secure_delete = ON");
   const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => String(row["name"])));
   const run = (table: string, sql: string, ...values: string[]) => (tables.has(table) ? Number(db.prepare(sql).run(...values).changes) : 0);

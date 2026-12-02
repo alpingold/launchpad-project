@@ -323,6 +323,9 @@ export function signInRoutes(options: SignInOptions): SignIn {
       return void response.status(400).json({ error: "Type your own email address to delete your account." });
     }
     options.beforeDelete?.(account.id);
+    // Synchronous on purpose: the removal is one transaction per file and a log emptied, so no
+    // other request can see it half done. It holds the server for a few milliseconds per file,
+    // which is fine for a database of a few megabytes and a handful of kept copies.
     const files = removeAccountEverywhere(database, account.email);
     // The rows are gone and overwritten either way. Never the address, and not the file's name.
     if (files.some((each) => !each.logEmptied)) {

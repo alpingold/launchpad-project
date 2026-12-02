@@ -2,7 +2,7 @@
  * Profiles: a Creator's public page. GET /api/profiles/<display name> is their display name, their
  * Avatar, the description they wrote and their published Games, as the Library lists them. Public and
  * read-only, and the same answer whoever asks: nothing private is in it. The email least of all:
- * the query behind it (db/accounts.ts, publicAccount) never reads that column.
+ * the query behind it (db/accounts.ts, publicAccountByNameKey) never reads that column.
  *
  * A Profile is found by its Creator's display name, which is unique (however its capitals are
  * typed: sign-in.ts, displayNameKey) and is already public wherever their Games are. So a "made by"
