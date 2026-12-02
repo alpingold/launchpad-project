@@ -12,7 +12,7 @@ import { PhoneSeat, type PhoneState } from "../play/phone-seat.js";
 import { summarise } from "./match-result.js";
 import { Notice } from "./Notice.js";
 import { PageShell } from "./PageShell.js";
-import { CODE_LETTERS, CodeField, NameStrip, SiteNav } from "./site-parts.js";
+import { CODE_LETTERS, CodeField, NameStrip, ReportProblem, SiteNav } from "./site-parts.js";
 
 export function PlayPage() {
   const seat = useMemo(() => new PhoneSeat(), []);
@@ -113,6 +113,7 @@ export function Phone({
           </button>
           <footer className="site-foot site-foot-close">
             <a href="/privacy">Privacy</a>
+            <ReportProblem />
           </footer>
         </section>
       )}

@@ -90,6 +90,18 @@ test("the phone has no Stop the Match button and no way to change the Game: thos
   expect(draw(seated({ room: { ...room, match: { gameId: "g", title: "Hot Takes", look: {} } }, view: { parts: [{ kind: "text", text: "Hello" }] } }))).not.toContain("Stop");
 });
 
+test("a seated phone's foot has Report a problem beside Privacy, in the Lobby and on the result; during a Match the Controller has no foot", () => {
+  const foot = (html: string) => /<footer[\s\S]*<\/footer>/.exec(html)?.[0] ?? "";
+  const lastMatch = { title: "Hot Takes", reason: "finished", scores: { s19: 3 } } as const;
+  for (const html of [draw(seated()), draw(seated({ room: { ...room, lastMatch } }))]) {
+    expect(foot(html)).toContain('<a href="/privacy">Privacy</a>');
+    expect(foot(html)).toMatch(/<a href="mailto:hello@boilergames\.party[^"]*">Report a problem<\/a>/);
+  }
+  const playing = draw(seated({ room: { ...room, match: { gameId: "g", title: "Hot Takes", look: {} } }, view: { parts: [{ kind: "text", text: "Hello" }] } }));
+  expect(playing).not.toContain("<footer");
+  expect(playing).not.toContain("Report a problem");
+});
+
 test("the Lobby names the Game the Host has chosen", () => {
   const said = words(draw(seated({ room: { ...room, chosen: "Dorm Detective" } })));
   expect(said).toContain("Chosen Dorm Detective");
