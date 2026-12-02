@@ -24,9 +24,11 @@ jobs:
       - run: npm run build
       - run: npm test
 
-  # The browser tests, in Chromium, Firefox and WebKit, each in a fresh and a saved profile. The walls
+  # The browser tests, in Chromium, Firefox and WebKit, in fresh and saved profiles. The walls
   # around a Game (nothing gets out of the Game frame, nothing passes between Games) differ from one
-  # browser to another, so they are checked on every push, not only on one person's machine.
+  # browser to another, so they are checked on every push, not only on one person's machine, in all
+  # three browsers and both profiles. Other tests run only where they could come out differently
+  # (e2e/playwright.config.ts).
   #
   # Split in two halves that run side by side (Playwright's --shard), each with its own 30 minutes:
   # one job took 21 of its 30 on the last push, and every milestone adds tests. Each half starts its
