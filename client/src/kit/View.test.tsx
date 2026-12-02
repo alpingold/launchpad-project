@@ -92,9 +92,15 @@ describe("each Part", () => {
 
   test("picture: a shape is tappable only if it carries an Action and the page can send one", () => {
     const shapes = [{ shape: "circle" as const, x: 1, y: 1, r: 1, action: { type: "tap" } }];
-    expect(draw([{ kind: "picture", width: 10, height: 10, shapes }])).toContain('role="button"');
+    const phone = draw([{ kind: "picture", width: 10, height: 10, shapes }]);
+    expect(phone).toContain('role="button"');
+    // A screen reader is told what the shape is, and the picture is a group: inside role="img" its buttons would be hidden from it.
+    expect(phone).toContain('aria-label="circle"');
+    expect(phone).toMatch(/<svg class="kit-picture"[^>]*role="group"/);
     const screen = renderToStaticMarkup(<View kind="screen" view={{ parts: [{ kind: "picture", width: 10, height: 10, shapes: [{ shape: "circle", x: 1, y: 1, r: 1 }] }] }} look={undefined} names={names} timerEndsAt={null} />);
     expect(screen).not.toContain('role="button"');
+    expect(screen).toMatch(/<svg class="kit-picture"[^>]*role="img"/);
+    expect(screen).not.toContain('aria-label="circle"');
   });
 
   test("button: its label; disabled when the Game says so", () => {
@@ -108,9 +114,12 @@ describe("each Part", () => {
   });
 
   test("drawingPad: a 1000-square surface and the Game's pens, or the site's", () => {
-    const html = draw([{ kind: "drawingPad", action: { type: "draw" }, colors: ["#111111", "#222222"] }]);
+    const html = draw([{ kind: "drawingPad", action: { type: "draw" }, colors: ["#111111", "#444444"] }]);
     expect(html).toContain('aria-label="drawing pad"');
-    expect(html).toContain('aria-label="#111111"');
+    // Each pen is named by its colour in words, never by its code.
+    expect(html).toContain('aria-label="black"');
+    expect(html).toContain('aria-label="dark grey"');
+    expect(html).not.toContain('aria-label="#');
     expect(html.match(/class="kit-pen"/g)).toHaveLength(2);
     expect(draw([{ kind: "drawingPad", action: { type: "draw" } }]).match(/class="kit-pen"/g)!.length).toBeGreaterThan(2);
   });

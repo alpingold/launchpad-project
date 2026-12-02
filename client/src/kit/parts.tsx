@@ -20,6 +20,7 @@ import { DEFAULT_TEXT_INPUT_LENGTH, DRAWING_SIZE } from "@boilergames/sdk/v1/che
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
 import { Ink } from "./ink.js";
 import { cssColor } from "./look-style.js";
+import { penNames, shapeNames } from "./names.js";
 
 /** What every Part may need besides its own fields. */
 export interface PartContext {
@@ -124,17 +125,21 @@ export function DrawingView({ part, context }: { part: DrawingPart; context: Par
 }
 
 export function Picture({ part, context }: { part: PicturePart<unknown>; context: PartContext }) {
+  // With something to tap in it, the picture is a group of buttons, each with a name (names.ts): a
+  // screen reader skips whatever is inside role="img".
+  const tappable = context.onAction !== undefined && part.shapes.some((shape) => shape.action !== undefined);
+  const names = tappable ? shapeNames(part.shapes) : [];
   return (
-    <svg className="kit-picture" viewBox={`0 0 ${part.width} ${part.height}`} role="img" aria-label="a picture">
+    <svg className="kit-picture" viewBox={`0 0 ${part.width} ${part.height}`} role={tappable ? "group" : "img"} aria-label="a picture">
       {part.shapes.map((shape, i) => (
-        <PictureShape key={i} shape={shape} onAction={context.onAction} />
+        <PictureShape key={i} shape={shape} name={names[i] ?? undefined} onAction={context.onAction} />
       ))}
     </svg>
   );
 }
 
 /** One shape: its own fields, by name, and a tap only where the shape carries an Action and the page can send one. */
-function PictureShape({ shape, onAction }: { shape: Shape<unknown>; onAction: PartContext["onAction"] }) {
+function PictureShape({ shape, name, onAction }: { shape: Shape<unknown>; name: string | undefined; onAction: PartContext["onAction"] }) {
   const tappable = shape.action !== undefined && onAction !== undefined;
   const style = {
     fill: cssColor(shape.fill) ?? (shape.shape === "line" ? "none" : "var(--kit-text)"),
@@ -148,6 +153,7 @@ function PictureShape({ shape, onAction }: { shape: Shape<unknown>; onAction: Pa
     ? {
         onClick: () => onAction(shape.action),
         role: "button",
+        "aria-label": name,
         tabIndex: 0,
         onKeyDown: (event: { key: string }) => {
           if (event.key === "Enter" || event.key === " ") onAction(shape.action);
@@ -216,6 +222,8 @@ const PEN_WIDTH = 12;
 
 export function DrawingPad({ part, context }: { part: DrawingPadPart<unknown>; context: PartContext }) {
   const pens = part.colors ?? SITE_PENS;
+  // What a screen reader calls each pen: its colour in words (names.ts).
+  const names = penNames(pens);
   const [pen, setPen] = useState<Hex>(pens[0] ?? "#000000");
   const ink = useRef(new Ink());
   // Redrawn from the Ink after each change: the Ink holds the truth.
@@ -255,8 +263,8 @@ export function DrawingPad({ part, context }: { part: DrawingPadPart<unknown>; c
         <Strokes drawing={drawing} />
       </svg>
       <div className="kit-pad-pens" role="radiogroup" aria-label="pen colour">
-        {pens.map((color) => (
-          <button key={color} type="button" role="radio" aria-checked={color === pen} aria-label={color} className="kit-pen" style={{ background: color }} onClick={() => setPen(color)} />
+        {pens.map((color, i) => (
+          <button key={color} type="button" role="radio" aria-checked={color === pen} aria-label={names[i]} className="kit-pen" style={{ background: color }} onClick={() => setPen(color)} />
         ))}
       </div>
       <div className="kit-pad-actions">
