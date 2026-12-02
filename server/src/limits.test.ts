@@ -37,12 +37,18 @@ describe("a limit per key in a sliding window", () => {
     expect(limit.wait("ada")).toBe(0);
   });
 
-  test("keys with nothing left in their window are forgotten as new ones are recorded, with no timer", () => {
-    const limit = new WindowLimit(2, 60_000, clock);
+  test("forgetting old keys as new ones are recorded frees only what has left the window", () => {
+    const limit = new WindowLimit(1, 60_000, clock);
     for (let n = 0; n < 100; n += 1) limit.record(`visitor-${n}`);
-    expect(limit.size).toBe(100);
-    clock.time += 60_000;
+    expect(limit.wait("visitor-0")).toBe(60_000);
+    clock.time += 30_000;
+    limit.record("bo");
+    // A full window after the first hundred: recording now goes through every key.
+    clock.time += 30_000;
     limit.record("ada");
-    expect(limit.size).toBe(1);
+    for (let n = 0; n < 100; n += 1) expect(limit.wait(`visitor-${n}`)).toBe(0);
+    // Bo is still inside the window, so still refused, for the half of it that is left.
+    expect(limit.wait("bo")).toBe(30_000);
+    expect(limit.wait("ada")).toBe(60_000);
   });
 });

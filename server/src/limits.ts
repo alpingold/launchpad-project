@@ -63,19 +63,14 @@ export class WindowLimit {
    */
   record(key: string): void {
     const now = this.clock.now();
-    if (now - this.#sweptAt >= this.windowMs) this.sweep();
+    if (now - this.#sweptAt >= this.windowMs) this.#sweep();
     const recent = this.#recent(key);
     recent.push(now);
     this.#events.set(key, recent);
   }
 
-  /** How many keys are held. */
-  get size(): number {
-    return this.#events.size;
-  }
-
-  /** What `record` does once a window. Nothing needs to call it. */
-  sweep(): void {
+  /** What `record` does once a window. */
+  #sweep(): void {
     this.#sweptAt = this.clock.now();
     for (const key of [...this.#events.keys()]) this.#recent(key);
   }
