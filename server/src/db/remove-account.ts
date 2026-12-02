@@ -19,7 +19,8 @@
  * 5. Its sessions (which would go with the account anyway: their key says ON DELETE CASCADE).
  * 6. Its GenAI Studio key, encrypted (the same).
  * 7. Sign-in links sent to its email address.
- * 8. The account.
+ * 8. The account, and with it its Profile: the display name and the description are columns of its
+ *    row, and the Profile's Games went at 4.
  *
  * Removed means overwritten. By default SQLite only marks a deleted row's space as free, so the code
  * and the address would stay readable in the file until something else happened to be written

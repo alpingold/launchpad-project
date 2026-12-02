@@ -3,10 +3,10 @@
 // owner. In the site's own style for now: wearing the Game's Look, its Votes and its Creator's
 // Avatar each have a place here when they are built.
 import { useEffect, useState } from "react";
-import { hostAddress, libraryEntry, madeBy, playersFact, playsFact, type LibraryEntry } from "../library/library-api.js";
+import { hostAddress, libraryEntry, madeByWords, playersFact, playsFact, type LibraryEntry } from "../library/library-api.js";
 import { Notice } from "./Notice.js";
 import { PageShell } from "./PageShell.js";
-import { MadeByLabel, ReportProblem } from "./site-parts.js";
+import { CreatorName, MadeByLabel, ReportProblem } from "./site-parts.js";
 
 export function LibraryGamePage({ id }: { id: string }) {
   const [game, setGame] = useState<LibraryEntry | null>(null);
@@ -41,7 +41,15 @@ export function GameShown({ game }: { game: LibraryEntry }) {
       </p>
       {game.description === "" ? null : <p className="library-game-description">{game.description}</p>}
       <p className="library-game-maker">
-        <span>{madeBy(game)}</span>
+        <span>
+          {madeByWords(game)}
+          {game.creator === null ? null : (
+            <>
+              {" "}
+              <CreatorName creator={game.creator} />
+            </>
+          )}
+        </span>
         <MadeByLabel madeBy={game.madeBy} />
       </p>
       <ul className="library-game-facts">

@@ -1,11 +1,96 @@
-// /account: the signed-in account's own page. Who is signed in, signing out, and "Delete my
+// /account: the signed-in account's own page. Who is signed in; the display name and the Profile's
+// description, each with its own Save, and the way to the Profile; signing out; and "Delete my
 // account", which is confirmed on a second step: it lists what goes, says what the backups keep,
 // and only deletes once the account's own email address has been typed.
 import { useEffect, useState, type FormEvent } from "react";
-import { deleteAccount, signOut, whoIsSignedIn, type Me } from "../account/account-api.js";
+import { deleteAccount, post, signOut, whoIsSignedIn, type Me } from "../account/account-api.js";
 import { myGames } from "../creator/creator-api.js";
+import { profileAddress } from "../library/library-api.js";
+import { useSiteConfig, type SiteConfig } from "../site-config.js";
 import { Notice } from "./Notice.js";
 import { PageShell } from "./PageShell.js";
+
+/** Which of the two was just saved, so the page can say so. */
+type Saved = "name" | "description";
+
+/**
+ * The public part of the account, edited: the display name, then the Profile and its description.
+ * Each has its own Save; the server checks both again (their lengths, the blocked words, and that
+ * a name isn't taken) and its refusal is shown as it says it. `lengths` are the site's own numbers.
+ * (Changing the Avatar has its place in the "Your Profile" board when it is built.)
+ */
+export function ProfileEditor({
+  me,
+  lengths,
+  saved = null,
+  onSaved,
+}: {
+  me: Me;
+  lengths: Pick<SiteConfig["lengths"], "displayNameMin" | "displayNameMax" | "profileDescriptionMax"> | undefined;
+  saved?: Saved | null;
+  onSaved: (me: Me, what: Saved) => void;
+}) {
+  const [name, setName] = useState(me.displayName ?? "");
+  const [description, setDescription] = useState(me.description);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<{ readonly at: Saved; readonly text: string } | null>(null);
+
+  async function save(event: FormEvent, what: Saved): Promise<void> {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    const reply = what === "name" ? await post<{ account: Me }>("/api/me/display-name", { displayName: name }) : await post<{ account: Me }>("/api/me/description", { description });
+    setBusy(false);
+    if (reply.ok) return onSaved(reply.value.account, what);
+    setError({ at: what, text: reply.error });
+  }
+
+  return (
+    <>
+      <form className="page-form" onSubmit={(event) => void save(event, "name")}>
+        <label>
+          Display name
+          <input autoComplete="nickname" required minLength={lengths?.displayNameMin} maxLength={lengths?.displayNameMax} value={name} onChange={(event) => setName(event.target.value)} />
+        </label>
+        <Notice role="alert">{error?.at === "name" ? error.text : null}</Notice>
+        <div className="page-bar">
+          <p className="page-quiet">Shown on your Profile and on every Game you publish.</p>
+          <button className="page-button" type="submit" disabled={busy || name.trim() === "" || name === me.displayName}>
+            Save name
+          </button>
+        </div>
+        <Notice role="status">{saved === "name" ? "Your name is saved." : null}</Notice>
+      </form>
+
+      {me.displayName === null ? null : (
+        <section className="site-board account-profile">
+          <h2>Your Profile</h2>
+          <p className="page-quiet">Your name, a description and your published Games, on a public page.</p>
+          <p className="page-actions">
+            <a className="page-button page-button-small page-button-quiet" href={profileAddress(me.displayName)}>
+              See your Profile
+            </a>
+          </p>
+        </section>
+      )}
+
+      <form className="page-form" onSubmit={(event) => void save(event, "description")}>
+        <label>
+          Profile description
+          <textarea rows={4} maxLength={lengths?.profileDescriptionMax} value={description} onChange={(event) => setDescription(event.target.value)} />
+        </label>
+        <Notice role="alert">{error?.at === "description" ? error.text : null}</Notice>
+        <div className="page-bar">
+          <p className="page-quiet">Plain text. No links, no pictures.</p>
+          <button className="page-button" type="submit" disabled={busy || description === me.description}>
+            Save description
+          </button>
+        </div>
+        <Notice role="status">{saved === "description" ? "Your description is saved." : null}</Notice>
+      </form>
+    </>
+  );
+}
 
 /** "your 3 Games", "your 1 Game"; "your Games" while the count isn't known; "any Games you make" for none. */
 function theirGames(count: number | undefined): string {
@@ -39,7 +124,7 @@ export function DeleteAccountStep({ me, games, onKeep, onDeleted }: { me: Me; ga
       <h1>Delete your account?</h1>
       <p>This removes everything the site holds about you, at once, and it can't be undone:</p>
       <ul className="my-problems">
-        <li>your account and your display name</li>
+        <li>your account, your display name and your Profile</li>
         <li>{theirGames(games)}, every Version of them and their code. They leave the Library straight away</li>
         <li>your Generations, with their ideas and Concepts, and your saved GenAI Studio key</li>
       </ul>
@@ -66,6 +151,8 @@ export function AccountPage() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const [games, setGames] = useState<number | undefined>(undefined);
   const [step, setStep] = useState<"account" | "confirm" | "deleted">("account");
+  const [saved, setSaved] = useState<Saved | null>(null);
+  const lengths = useSiteConfig()?.lengths;
   useEffect(() => {
     void whoIsSignedIn().then(setMe);
     void myGames().then((reply) => {
@@ -101,12 +188,19 @@ export function AccountPage() {
       </PageShell>
     );
   }
+  // Keyed by the name: once a new one is saved, the top bar is drawn afresh and shows it.
   return (
-    <PageShell nav width="narrow" name="account" title="Your account">
-      <p className="page-lead">
-        Signed in as {me.email}
-        {me.displayName === null ? "" : `, with the display name ${me.displayName}`}. Your email is never shown to anyone.
-      </p>
+    <PageShell key={me.displayName} nav width="narrow" name="account" title="Your account">
+      <p className="page-lead">Signed in as {me.email}. Your email is never shown to anyone.</p>
+      <ProfileEditor
+        me={me}
+        lengths={lengths}
+        saved={saved}
+        onSaved={(now, what) => {
+          setMe(now);
+          setSaved(what);
+        }}
+      />
       <div className="page-actions account-end">
         <button
           className="page-button page-button-quiet"

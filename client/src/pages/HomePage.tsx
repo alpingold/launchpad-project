@@ -10,7 +10,7 @@ import { library, playerCount, type LibraryEntry } from "../library/library-api.
 import { LIBRARY_ORDER, shown } from "../library/shown.js";
 import { Notice } from "./Notice.js";
 import { PageShell } from "./PageShell.js";
-import { CODE_LETTERS, CodeField, MadeByLabel, SiteNav } from "./site-parts.js";
+import { CODE_LETTERS, CodeField, CreatorName, MadeByLabel, SiteNav } from "./site-parts.js";
 
 /** How many Games the shelf shows (pages.css shows one fewer on a phone). */
 const SHELF_GAMES = 4;
@@ -106,7 +106,10 @@ export function Shelf({ entries }: { entries: readonly LibraryEntry[] }) {
             </a>
             <span className="home-card-facts">{playerCount(game.players)}</span>
             <span className="site-madeby">
-              made by <b>{game.creator ?? "BoilerGames"}</b>
+              made by{" "}
+              <b>
+                <CreatorName creator={game.creator} />
+              </b>
             </span>
             <MadeByLabel madeBy={game.madeBy} />
           </li>

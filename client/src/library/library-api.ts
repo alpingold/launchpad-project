@@ -16,7 +16,7 @@ export interface LibraryEntry {
   /** A ready Version's Look: already checked for readable contrast by the Playtest. */
   readonly look?: Look;
   readonly description: string;
-  /** Null for an Official game. */
+  /** The Creator's display name, which their Profile is found by (profileAddress); null for an Official game. */
   readonly creator: string | null;
   readonly madeBy: "Official" | "Uploaded" | "AI-made";
   /** Seconds since 1970; null for an Official game. */
@@ -26,6 +26,19 @@ export interface LibraryEntry {
 
 export const library = () => get<readonly LibraryEntry[]>("/api/library");
 export const libraryEntry = (id: string) => get<LibraryEntry>(`/api/library/${encodeURIComponent(id)}`);
+
+/** A Creator's Profile (server/src/profiles.ts): public, and nothing private is in it. */
+export interface Profile {
+  readonly name: string;
+  readonly description: string;
+  /** Their published Games, newest first. */
+  readonly games: readonly LibraryEntry[];
+}
+
+export const profile = (name: string) => get<Profile>(`/api/profiles/${encodeURIComponent(name)}`);
+
+/** Where a Creator's Profile is: its address ends in their display name. */
+export const profileAddress = (name: string) => `/profile/${encodeURIComponent(name)}`;
 
 /** Where hosting a Game starts: a Screen with a Room, offering it. */
 export const hostAddress = (entry: LibraryEntry) => `/screen?play=${encodeURIComponent(entry.playId)}`;
@@ -58,9 +71,8 @@ export function playersFact(players: LibraryEntry["players"]): { readonly count:
   return { count: `${players.min} to ${players.max}`, word: "players" };
 }
 
-/** Who made it, and how. */
-export function madeBy(entry: LibraryEntry): string {
+/** How it was made, in the words that come before who made it: "AI-made by", "Uploaded by". An Official game says it whole. */
+export function madeByWords(entry: LibraryEntry): string {
   if (entry.madeBy === "Official") return "An Official game, made by BoilerGames";
-  if (entry.madeBy === "AI-made") return `AI-made by ${entry.creator ?? "a Creator"}`;
-  return `Uploaded by ${entry.creator ?? "a Creator"}`;
+  return entry.madeBy === "AI-made" ? "AI-made by" : "Uploaded by";
 }

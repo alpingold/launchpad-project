@@ -61,6 +61,11 @@ export function openDatabase(options: OpenOptions): Database {
     // Write-ahead logging: a reader never waits for a writer, and a crash mid-write loses nothing
     // committed. An in-memory database has no log, and says "memory".
     if (options.file !== IN_MEMORY) db.exec("PRAGMA journal_mode = WAL");
+    // Whatever a change frees is overwritten with zeros, not only marked as free. Removing an
+    // account turns this on for itself (remove-account.ts), but that is too late for a row changed
+    // before then: rewriting an account's row (a new description, say) leaves the old copy of the
+    // row, email address and all, in the page's free space, where no later delete reaches it.
+    db.exec("PRAGMA secure_delete = ON");
     migrate(db, options.file, readMigrations(options.migrations ?? MIGRATIONS), now, log);
     return db;
   } catch (error) {

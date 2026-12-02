@@ -11,7 +11,10 @@ export function PrivacyPage() {
       <section>
         <h2>If you have an account</h2>
         <p>To make Games you sign in with your Purdue email address: the site emails you a link, and there is no password.</p>
-        <p>The site keeps your email address, the display name you pick, when your account was made, and the Games you upload with the code of every Version of them.</p>
+        <p>
+          The site keeps your email address, the display name you pick, the description you write for your Profile, when your account was made, and the Games you upload
+          with the code of every Version of them.
+        </p>
         <p>
           If you save a Purdue GenAI Studio key, the site keeps it encrypted, with its last 4 characters and when you saved it. It never shows the key again, only those
           4 characters, and you can delete it at any time. The secret it is encrypted with is kept on the server apart from the database, so the database's copies
@@ -24,6 +27,12 @@ export function PrivacyPage() {
           the AI to make to a Game the same way, with what you asked for. They stay until your account is removed.
         </p>
         <p>Your display name is public: it is shown with every Game you publish. Your email address is never shown on the site.</p>
+        <p>
+          Your Profile is a public page that anyone can open, signed in or not, from your name on a Game or at an address that ends in your display name. It shows
+          your display name, the description you wrote for it, and the Games you have published, and nothing else: not your email address, not when your account was
+          made, and none of your Games that aren't published. You have a Profile once you have picked a display name, even with no Games published. The description is
+          plain text, which you can change or empty on your account's page.
+        </p>
         <p>
           While a Game is published, anyone can see its title and description, and load the built code of each of its Versions that passed the check: your code made
           into one readable file. The file you uploaded, as you uploaded it, is shown only to you.

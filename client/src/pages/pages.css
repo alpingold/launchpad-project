@@ -83,6 +83,8 @@
   --site-page: 720px; /* a page's width */
   --site-page-wide: 1184px; /* the home page's, and any page under the site's top bar */
   --site-page-narrow: 640px; /* a column of words, or one form */
+  --site-avatar-profile: 160px; /* the Avatar's place on a Profile */
+  --site-avatar-profile-phone: 96px; /* the same, at phone width */
   --site-page-pad: var(--site-space-5);
   --site-page-gap: var(--site-space-4);
   --site-narrow: 700px; /* written out again in the @media lines below: CSS can't read a variable there */
@@ -174,6 +176,16 @@ a { color: inherit; text-underline-offset: 3px; }
 /* The account page: signing out and the quiet way to delete, set apart under a seam. Its confirm step is a notice that holds a form. */
 .account-end { justify-content: space-between; border-top: var(--site-thick) solid var(--site-line); padding-top: var(--site-space-6); }
 .account-delete.page-notice { padding-bottom: var(--site-space-6); }
+.account-profile { display: flex; flex-direction: column; gap: var(--site-space-3); }
+.page .account-profile h2 { margin: 0; }
+/* A Profile: the Avatar's place beside the Creator's name and description, then their Games in the Library's rows. Empty, the Avatar's place takes no room. */
+.profile-head { display: flex; align-items: center; gap: var(--site-space-6); min-width: 0; }
+.profile-avatar { flex: none; width: var(--site-avatar-profile); aspect-ratio: 1; }
+.profile-avatar:empty { display: none; }
+.profile-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--site-space-3); }
+.profile-words > * { margin: 0; }
+.profile-description { max-width: 62ch; white-space: pre-line; overflow-wrap: anywhere; }
+.site-madeby a, .library-game-maker a { color: inherit; }
 
 /* Two wordings of one thing, for a wide window and a narrow one (a phone): the page holds both. */
 .site-narrow-only { display: none; }
@@ -604,6 +616,8 @@ a { color: inherit; text-underline-offset: 3px; }
   .site-sort button { padding-inline: var(--site-space-3); font-size: var(--site-text); }
   .library-people { flex: 1 1 100%; }
   .library-game-description { font-size: var(--site-button-text-small); }
+  .profile-head { gap: var(--site-space-4); }
+  .profile-avatar { width: var(--site-avatar-profile-phone); }
   .library-game-facts li { flex: 1 1 40%; min-width: 0; }
   .my-version { grid-template-columns: var(--site-space-6) minmax(0, 1fr); gap: var(--site-space-4); }
   .my-version-number { font-size: var(--site-heading-3); }

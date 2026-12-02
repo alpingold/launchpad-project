@@ -271,7 +271,10 @@ for the ones they like.
   checked for readable contrast. The description is the only text a Creator writes for it.
 - A **Profile** is a public page: the Creator's display name, their **Avatar**, a short description
   they write (checked against the blocked words) and their published Games. No uploaded pictures
-  and no links: those would turn an unreviewed site into a moderation job.
+  and no links: those would turn an unreviewed site into a moderation job. Its address ends in the
+  display name (`/profile/<name>`), which is unique and already public, so no account's id is
+  told to anyone else; it moves when the name changes. An account has one once it has a display
+  name, with or without published Games.
 - An **Avatar** is choices, not a picture: which head, eyes and mouth (about 6 of each), which brows
   and nose (about 4 of each), and a face colour and a background colour (8 of each). The account
   stores the choices; the site draws them, at any size, from its own shapes. A new account gets a

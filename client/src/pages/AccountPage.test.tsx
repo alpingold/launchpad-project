@@ -3,11 +3,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import { DeleteAccountStep } from "./AccountPage.js";
 
-const ME = { id: "a", email: "ada@purdue.edu", displayName: "Ada" };
+const ME = { id: "a", email: "ada@purdue.edu", displayName: "Ada", description: "" };
 const step = (games: number | undefined) => renderToStaticMarkup(<DeleteAccountStep me={ME} games={games} onKeep={() => undefined} onDeleted={() => undefined} />);
 
 test("before the confirmation, the step says the Games go too and that the backups keep the data up to 60 days", () => {
   const html = step(3);
+  expect(html).toContain("your account, your display name and your Profile");
   expect(html).toContain("your 3 Games, every Version of them and their code. They leave the Library straight away");
   expect(html).toContain("The nightly backups still hold a copy for up to 60 days");
   expect(html).toContain("can&#x27;t be undone");

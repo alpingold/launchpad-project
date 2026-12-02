@@ -3,7 +3,7 @@
 // a Room Code is typed into. How each looks is in pages.css.
 import type { CSSProperties, ReactNode } from "react";
 import { SignedInLine } from "../account/SignedInLine.js";
-import type { LibraryEntry } from "../library/library-api.js";
+import { profileAddress, type LibraryEntry } from "../library/library-api.js";
 import { seatColour } from "./seat-colour.js";
 
 /** A Room Code is four letters. */
@@ -34,6 +34,16 @@ export function ReportProblem({ game }: { game?: Pick<LibraryEntry, "id" | "titl
       <span>{CONTACT}</span>
     </span>
   );
+}
+
+/**
+ * Who made a Game: the Creator's display name, as a link to their Profile; "BoilerGames", and no
+ * link, for an Official game. A name is a stranger's text: React writes it as text. (The Creator's
+ * Avatar has its place before the name when it is built.)
+ */
+export function CreatorName({ creator }: { creator: string | null }) {
+  if (creator === null) return <>BoilerGames</>;
+  return <a href={profileAddress(creator)}>{creator}</a>;
 }
 
 /** The top of a page:the site's name, the Library, and who is signed in. */

@@ -9,6 +9,8 @@ export interface Me {
   readonly id: string;
   readonly email: string;
   readonly displayName: string | null;
+  /** What they wrote for their Profile; "" until they write one. */
+  readonly description: string;
 }
 
 /** What a request came back with: its JSON when it worked, or the server's words when it didn't. */

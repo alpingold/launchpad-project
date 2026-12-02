@@ -7,7 +7,7 @@ import { library, playersFact, playsFact, type LibraryEntry } from "../library/l
 import { howMany, LIBRARY_ORDER, shown, type LibrarySort } from "../library/shown.js";
 import { Notice } from "./Notice.js";
 import { PageShell } from "./PageShell.js";
-import { MadeByLabel } from "./site-parts.js";
+import { CreatorName, MadeByLabel } from "./site-parts.js";
 
 const SORTS: readonly { readonly value: LibrarySort; readonly label: string }[] = [
   { value: "az", label: "A–Z" },
@@ -84,9 +84,10 @@ export function LibraryPage() {
 /**
  * One Game's row: its title, what it is, who made it and how, for how many, and its counted plays.
  * A title, a description and a Creator's name are a stranger's text: React writes them as text.
- * (Its Votes, and its Creator's Avatar and Profile, have their places here when they are built.)
+ * The Creator's name leads to their Profile, which lists its Games in this same row.
+ * (Its Votes and its Creator's Avatar have their places here when they are built.)
  */
-function LibraryRow({ game }: { game: LibraryEntry }) {
+export function LibraryRow({ game }: { game: LibraryEntry }) {
   const players = playersFact(game.players);
   const plays = playsFact(game.plays);
   return (
@@ -97,7 +98,10 @@ function LibraryRow({ game }: { game: LibraryEntry }) {
         </h2>
         {game.description === "" ? null : <p className="library-card-description">{game.description}</p>}
         <p className="site-madeby">
-          made by <b>{game.creator ?? "BoilerGames"}</b>
+          made by{" "}
+          <b>
+            <CreatorName creator={game.creator} />
+          </b>
         </p>
       </div>
       <p className="site-row-facts">

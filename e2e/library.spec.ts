@@ -106,6 +106,16 @@ test("a stranger searches the Library, filters and sorts it, opens a Game's page
   await expect(page.getByText("3 to 8 players")).toBeVisible();
   await expect(page.getByText("Not played yet")).toBeVisible();
 
+  // The Creator's name leads to their Profile, which lists their published Games, and back.
+  await page.getByRole("link", { name, exact: true }).click();
+  await expect(page).toHaveURL(`${APP}/profile/${encodeURIComponent(name)}`);
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Published Games" })).toBeVisible();
+  await expect(page.getByRole("listitem", { name: `Aster ${tag}` })).toContainText("3 to 4 players");
+  await expect(page.getByRole("link", { name: "Edit name and description" })).toHaveCount(0);
+  await page.getByRole("link", { name: `Zinnia ${tag}` }).click();
+  await expect(page).toHaveURL(`${APP}/library/${zinniaId}`);
+
   // Host this Game: a Screen with a Room, offering it to anyone (not as a Creator's private try).
   await page.clock.install();
   await page.getByRole("link", { name: "Host this Game" }).click();

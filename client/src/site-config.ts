@@ -10,7 +10,7 @@ export interface SiteConfig {
   readonly frameUrl: string;
   readonly limits: GameLimits;
   /** How long what a visitor types may be, in characters: the server's own numbers, which it enforces. */
-  readonly lengths: { readonly displayNameMin: number; readonly displayNameMax: number; readonly descriptionMax: number; readonly ideaMax: number; readonly noteMax: number };
+  readonly lengths: { readonly displayNameMin: number; readonly displayNameMax: number; readonly descriptionMax: number; readonly profileDescriptionMax: number; readonly ideaMax: number; readonly noteMax: number };
   /** Whether the site's AI maker is on: a model and a key secret are both set on the server. */
   readonly aiMaker: boolean;
 }
