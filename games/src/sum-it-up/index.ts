@@ -3,7 +3,7 @@
  *
  * Three rounds. Each round the Screen shows something everyday ("cold pizza"), and everyone sums it
  * up in one word on their phone. Then everyone votes for the best word that isn't their own. A vote
- * is a point. Between rounds the Screen shows who got the most votes.
+ * is a point. After each round, the last one too, the Screen shows who got the most votes.
  *
  * Late joiners are welcome: whatever the round is doing, they join in at once, writing or voting.
  */
@@ -73,20 +73,19 @@ function startRound(state: State, round: number): Step<State> {
 
 function startVoting(state: State, ctx: Context): Step<State> {
   // With fewer than two words there is nothing to choose between: straight to the results.
-  if (Object.keys(state.words).filter((id) => ctx.players.some((p) => p.id === id)).length < 2) return endRound(state, ctx);
+  if (Object.keys(state.words).filter((id) => ctx.players.some((p) => p.id === id)).length < 2) return endRound(state);
   return { state: { ...state, phase: { kind: "voting" } }, timer: VOTING_MS };
 }
 
-function endRound(state: State, ctx: Context): Step<State> {
+function endRound(state: State): Step<State> {
   const scores = { ...state.scores };
   const received: Record<string, number> = {};
   for (const target of Object.values(state.votes)) received[target] = (received[target] ?? 0) + 1;
   for (const [id, count] of Object.entries(received)) scores[id] = (scores[id] ?? 0) + count;
   const top = Math.max(0, ...Object.values(received));
   const best = top === 0 ? [] : Object.keys(received).filter((id) => received[id] === top);
-  const next = { ...state, scores };
-  if (state.round + 1 >= ROUNDS) return { state: next, end: { scores: present(scores, ctx.players) } };
-  return { state: { ...next, phase: { kind: "results", best } }, timer: RESULTS_MS };
+  // The last round's result is shown like the others': the Match ends when its time is up (`onTimer`).
+  return { state: { ...state, scores, phase: { kind: "results", best } }, timer: RESULTS_MS };
 }
 
 /** Scores for the Players still here, 0 for anyone who never got a vote. */
@@ -97,7 +96,7 @@ function present(scores: Readonly<Record<string, number>>, players: readonly Pla
 /** Moves on once nobody still here is being waited for. */
 function advance(state: State, ctx: Context): Step<State> {
   if (state.phase.kind === "writing" && ctx.players.every((p) => p.id in state.words)) return startVoting(state, ctx);
-  if (state.phase.kind === "voting" && ctx.players.every((p) => p.id in state.votes || choices(state, p.id, ctx.players).length === 0)) return endRound(state, ctx);
+  if (state.phase.kind === "voting" && ctx.players.every((p) => p.id in state.votes || choices(state, p.id, ctx.players).length === 0)) return endRound(state);
   return { state };
 }
 
@@ -129,8 +128,9 @@ export default defineGame<State, Action>({
       case "writing":
         return startVoting(state, ctx);
       case "voting":
-        return endRound(state, ctx);
+        return endRound(state);
       case "results":
+        if (state.round + 1 >= ROUNDS) return { state, end: { scores: present(state.scores, ctx.players) } };
         return startRound(state, state.round + 1);
     }
   },

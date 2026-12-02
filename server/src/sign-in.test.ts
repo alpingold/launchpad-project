@@ -11,6 +11,7 @@ import {
   displayName,
   EMAILS_PER_ADDRESS,
   EMAILS_PER_DAY,
+  EMAILS_PER_VISITOR_PER_DAY,
   EMAILS_PER_VISITOR_PER_HOUR,
   purdueEmail,
   SESSION_MS,
@@ -356,6 +357,49 @@ describe("limits", () => {
     expect(refused.body["error"]).toMatch(/Try again in 60 minutes\.$/);
     expect((await call("POST", "/api/sign-in", { body: { email: "late@purdue.edu" }, headers: { "x-test-visitor": "elsewhere" } })).status).toBe(200);
     clock.advance(60 * MINUTE);
+    await askForLink("later@purdue.edu");
+  });
+
+  test("IPv6 addresses in one /64 block are one visitor, and IPv4 addresses are each their own", async () => {
+    for (let i = 0; i < EMAILS_PER_VISITOR_PER_HOUR; i++) await askForLink(`p${i}@purdue.edu`, `2001:db8:1:2::${(i + 1).toString(16)}`);
+    const refused = await call("POST", "/api/sign-in", { body: { email: "late@purdue.edu" }, headers: { "x-test-visitor": "2001:db8:1:2:aaaa:bbbb:cccc:dddd" } });
+    expect(refused.status).toBe(429);
+    await askForLink("late@purdue.edu", "2001:db8:1:3::1");
+    // Fifty neighbours on IPv4 are fifty visitors.
+    for (let i = 0; i < EMAILS_PER_VISITOR_PER_HOUR; i++) await askForLink(`q${i}@purdue.edu`, `198.51.100.${i}`);
+    await askForLink("last@purdue.edu", "198.51.100.200");
+  });
+
+  test("one visitor can use only a share of the site's day of sign-in emails, so everyone else can still sign in", async () => {
+    // As fast as the hourly limit lets them, for a whole day.
+    let sent = 0;
+    for (let hour = 0; hour < 24; hour++) {
+      for (let i = 0; i < EMAILS_PER_VISITOR_PER_HOUR; i++) {
+        const reply = await call("POST", "/api/sign-in", { body: { email: `flood${hour}x${i}@purdue.edu` }, headers: { "x-test-visitor": "flooder" } });
+        if (reply.status === 200) sent += 1;
+        else expect(reply.status).toBe(429);
+      }
+      clock.advance(59 * MINUTE);
+    }
+    expect(sent).toBeLessThanOrEqual(EMAILS_PER_DAY / 4);
+    expect(mail.sent).toHaveLength(sent);
+    await askForLink("ada@purdue.edu", "someone-else");
+  });
+
+  test(`${EMAILS_PER_VISITOR_PER_DAY} from one visitor's address in a day; a refusal says how long to wait`, async () => {
+    expect(EMAILS_PER_VISITOR_PER_DAY).toBe(60);
+    // Slowly enough that the hourly limit never matters: one every two minutes.
+    for (let i = 0; i < 60; i++) {
+      await askForLink(`p${i}@purdue.edu`);
+      clock.advance(2 * MINUTE);
+    }
+    const refused = await call("POST", "/api/sign-in", { body: { email: "late@purdue.edu" } });
+    expect(refused.status).toBe(429);
+    // The first was sent two hours ago, so its place comes free in 22.
+    expect(refused.body["error"]).toBe("Too many sign-in emails have been asked for. Try again in 22 hours.");
+    expect(mail.sent).toHaveLength(60);
+    await askForLink("late@purdue.edu", "elsewhere");
+    clock.advance(22 * 60 * MINUTE);
     await askForLink("later@purdue.edu");
   });
 

@@ -15,6 +15,12 @@ interface Saved {
 
 const SAVED = "boilergames.phone";
 
+/** The browser's wake lock, as much of it as is used here. */
+interface WakeLock {
+  release(): Promise<void>;
+  addEventListener(type: "release", listener: () => void): void;
+}
+
 export interface PhoneState {
   /** form: not in a Room; joining; seated; gone: this page's Seat is over and it won't reconnect. */
   readonly phase: "form" | "joining" | "seated" | "gone";
@@ -34,7 +40,11 @@ export class PhoneSeat {
   #saved: Saved | undefined = load<Saved>(SAVED);
   #joining: { code: string; name: string } | undefined;
   #connection: Connection<ServerToPhone> | undefined;
-  #wakeLock: { release(): Promise<void> } | undefined;
+  /** Whether the phone should be kept awake now: a Match is on. */
+  #awake = false;
+  #wakeLock: WakeLock | undefined;
+  #asking = false;
+  #watchingPage = false;
 
   subscribe(listener: () => void): () => void {
     this.#listeners.add(listener);
@@ -151,17 +161,41 @@ export class PhoneSeat {
     void this.#keepAwake(false);
   }
 
-  /** During a Match, asks the phone not to dim its screen. Not every browser can; nothing breaks if not. */
+  /**
+   * During a Match, asks the phone not to dim its screen. Not every browser can; nothing breaks if
+   * not. The browser takes the lock back whenever the page is hidden (the phone slept, or went in a
+   * pocket), so it is asked for again each time the page is back.
+   */
   async #keepAwake(on: boolean): Promise<void> {
+    this.#awake = on;
     try {
-      if (on && this.#wakeLock === undefined) {
-        const wake = (navigator as { wakeLock?: { request(type: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock;
-        this.#wakeLock = await wake?.request("screen");
-      } else if (!on && this.#wakeLock !== undefined) {
+      if (!on) {
         const lock = this.#wakeLock;
         this.#wakeLock = undefined;
-        await lock.release();
+        await lock?.release();
+        return;
       }
+      if (!this.#watchingPage && typeof document !== "undefined") {
+        this.#watchingPage = true;
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") void this.#keepAwake(this.#awake);
+        });
+      }
+      if (this.#wakeLock !== undefined || this.#asking) return;
+      this.#asking = true;
+      let lock: WakeLock | undefined;
+      try {
+        lock = await (navigator as { wakeLock?: { request(type: "screen"): Promise<WakeLock> } }).wakeLock?.request("screen");
+      } finally {
+        this.#asking = false;
+      }
+      if (lock === undefined) return;
+      // The Match ended while the browser was answering.
+      if (!this.#awake) return await lock.release();
+      this.#wakeLock = lock;
+      lock.addEventListener("release", () => {
+        if (this.#wakeLock === lock) this.#wakeLock = undefined;
+      });
     } catch {
       // Refused (the page is hidden, or the browser doesn't allow it): the phone may dim, that's all.
     }

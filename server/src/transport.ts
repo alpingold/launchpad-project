@@ -72,10 +72,8 @@ export function attachRooms(server: Server, options: TransportOptions): { readon
   });
 
   // maxPayload: a bigger message closes the socket (code 1009) before any of it is read.
-  // autoPong off: ws 8.22.1 answers every ping it gets, and a client that floods pings while not
-  // reading the answers can make it buffer them until the process runs out of memory (fixed in
-  // ws 8.23.0). Browsers never send pings, so the server has nothing to answer.
-  const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES, autoPong: false });
+  // A client's ping is answered by ws itself, which drops a socket that has 60 answers still unsent.
+  const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
   wss.on("error", (error) => console.error("WebSocket server error:", error));
 
   const refuse = (socket: { end(data: string): void }, status: string) => socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);

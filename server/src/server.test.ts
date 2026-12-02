@@ -11,7 +11,7 @@ import { WebSocket } from "ws";
 import * as playtest from "@boilergames/playtest";
 import { playsOf } from "./db/plays.js";
 import { UPLOADS_PER_DAY, UPLOADS_PER_HOUR } from "./games.js";
-import { createServer, forwardedAddress, IN_MEMORY, MAX_SOCKETS_PER_ADDRESS, openDatabase, realClock, WEBSOCKET_PATH, type RunningServer } from "./index.js";
+import { createServer, forwardedAddress, IN_MEMORY, MAX_SOCKETS_PER_ADDRESS, OPEN_ROOMS_PATH, openDatabase, realClock, WEBSOCKET_PATH, type RunningServer } from "./index.js";
 import { MIN_COUNTED_MATCH_MS } from "./plays.js";
 
 let server: RunningServer;
@@ -71,6 +71,18 @@ class Client {
     this.#ws.send(data, { binary });
   }
 
+  /** Sends a ping; resolves true once the server's pong arrives, false if none does in time. */
+  pinged(): Promise<boolean> {
+    return new Promise((resolve) => {
+      const giveUp = setTimeout(() => resolve(false), 1_000);
+      this.#ws.once("pong", () => {
+        clearTimeout(giveUp);
+        resolve(true);
+      });
+      this.#ws.ping();
+    });
+  }
+
   /** The first message of this type from index `from` on, waiting for it if need be. */
   async next(type: string, from = 0): Promise<{ type: string; [key: string]: unknown }> {
     for (let waited = 0; waited < 3_000; waited += 10) {
@@ -115,6 +127,30 @@ describe("HTTP", () => {
     for (const path of ["/api/games/nope/bundle.js", "/api/games/__proto__/bundle.js", "/api/games/..%2Fgames.json/bundle.js", "/frame/v1/", "/dist-frame/v1/"]) {
       expect((await fetch(`http://${base}${path}`)).status, path).toBe(404);
     }
+  });
+});
+
+describe("how many Rooms are open, asked by the release installer on the server itself", () => {
+  const openRooms = async () => ((await (await fetch(`http://${base}${OPEN_ROOMS_PATH}`)).json()) as { open: number }).open;
+
+  test("answers the count to a request made on the same machine, and it follows Rooms opening and closing", async () => {
+    const before = await openRooms();
+    const screen = await Client.open();
+    screen.send({ type: "openRoom", v: 1 });
+    await screen.next("roomOpened");
+    expect(await openRooms()).toBe(before + 1);
+    screen.send({ type: "closeRoom" });
+    await screen.closed;
+    expect(await openRooms()).toBe(before);
+  });
+
+  test("is not there for a visitor: a request that came through the proxy gets the same 404 as any unknown path", async () => {
+    // Caddy writes X-Forwarded-For on every request it passes on, and a visitor can't take it off.
+    const visitor = await fetch(`http://${base}${OPEN_ROOMS_PATH}`, { headers: { "X-Forwarded-For": "203.0.113.9" } });
+    expect(visitor.status).toBe(404);
+    expect(await visitor.text()).toBe("Not found");
+    // Only reading: nothing else can be done there, from anywhere.
+    expect((await fetch(`http://${base}${OPEN_ROOMS_PATH}`, { method: "DELETE" })).status).not.toBe(200);
   });
 });
 
@@ -267,6 +303,11 @@ describe("who may open a socket", () => {
       await proxied.close();
     }
   });
+});
+
+test("a ping from a client is answered with a pong, as the WebSocket protocol asks", async () => {
+  const client = await Client.open();
+  expect(await client.pinged()).toBe(true);
 });
 
 test("a phone that stops answering pings is dropped: its Seat shows connected: false and waits for it", async () => {
