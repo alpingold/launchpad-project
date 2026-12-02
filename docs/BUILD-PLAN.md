@@ -74,10 +74,11 @@ On `finish`, as of 2026-12-02: Steps 1 to 5 are done, and so is the agent's work
 account and reporting a problem), with the fixes from a code review of those steps. What waits on
 the owner:
 
-- Step 6's second half: the live eval in full. Two runs on 2026-12-02 stopped early (2 ideas,
-  then 1) when a call to GenAI Studio failed after about 5 minutes while the service itself was
-  up. The site now streams the answer (as the old site did, for this reason) and records why a
-  call failed; the next run will show whether that was the cause. Then Step 7 (turning the AI maker on).
+- Step 6's second half: the live eval in full. Three runs on 2026-12-02 stopped early. The first
+  two (2 ideas, then 1) asked for each answer whole, and a call failed after about 5 minutes. The
+  third streamed, and GenAI Studio sent nothing at all, not even a status, for 2 minutes, while
+  its front door answered normally: consistent with the request waiting in line for the model.
+  Then Step 7 (turning the AI maker on).
 - Step 9's last line: looking at each page on their own phone.
 - Step 14: the play-test night (the database was started again from the baseline on
   2026-12-02, and the owner is an Admin again).

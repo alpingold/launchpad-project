@@ -455,7 +455,7 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--rule);
 
 <section id="ai">
   <h2><span class="n">10</span>The AI maker <span class="todo">built, switched off</span></h2>
-  <p>A Creator describes an idea and the site turns it into a Game. <b>This is built, tested and deployed, but it is switched off on the live site.</b> Against the real model it has been tried twice, on 2 December 2026, and both runs stopped early when a call failed after about five minutes: one idea passed, one was still being fixed. It turns on when the server is given three settings (which model to ask, where, and a secret to encrypt keys with); the server's settings file has none of them, so the maker's pages say it isn't available yet and its routes refuse. Every number below is a starting point until it has been run against the real model.</p>
+  <p>A Creator describes an idea and the site turns it into a Game. <b>This is built, tested and deployed, but it is switched off on the live site.</b> Against the real model it has been tried three times, on 2 December 2026, and every run stopped early on a call that got no answer in time: one idea passed, one was still being fixed. It turns on when the server is given three settings (which model to ask, where, and a secret to encrypt keys with); the server's settings file has none of them, so the maker's pages say it isn't available yet and its routes refuse. Every number below is a starting point until it has been run against the real model.</p>
   <figure>
     <div class="scroll">
     <svg viewBox="0 0 760 190" role="img" aria-label="A Generation's states: concept, then review by the Creator, then build, then playtest, then ready. Review can send it back to concept for a redraft. A failed playtest sends it back to build with every problem found.">
@@ -564,7 +564,7 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--rule);
   <h2><span class="n">13</span>What is not done yet</h2>
   <p>Honestly, in the order it has to happen. Each of the first three needs the owner present.</p>
   <ul>
-    <li><b>The live eval.</b> Two runs on a throwaway server on 2 December 2026 stopped early (after 2 ideas, then 1), each when a call to the model failed after about five minutes while GenAI Studio itself was up. The site asked for each answer all at once then; it now streams it, and records why a call failed. It has to run in full before any number in section 10 means anything.</li>
+    <li><b>The live eval.</b> Three runs on a throwaway server on 2 December 2026 stopped early. The first two asked for each answer all at once, and a call failed after about five minutes. The third streamed, and recorded why it failed: GenAI Studio sent nothing at all for two minutes while its front door answered, which looks like waiting in line for the model. It has to run in full before any number in section 10 means anything.</li>
     <li><b>Turning the AI maker on.</b> It waits on those numbers. Until then every limit in section 10 is a guess, and ADR 0008 stays "proposed".</li>
     <li><b>The play-test night.</b> No real group has played yet. Timers, difficulty and Player counts have only been tuned on simulated Players. From that night, SDK v1 is frozen.</li>
   </ul>
