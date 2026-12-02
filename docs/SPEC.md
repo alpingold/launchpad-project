@@ -371,3 +371,14 @@ Stories above are marked *(to build)* where the site doesn't do them yet.
 
 **Design.** The site's look is chosen in BUILD-PLAN's design step: three directions on three
 pages, one picked by the owner, then every page. Until then the pages are bare on purpose.
+The owner picked the direction called "Spike Tape" on 2026-12-02, and kept two things the
+directions showed that the site didn't have:
+
+- *A colour for each Player.* The site gives each Seat one of 16 colours, by the Seat's number,
+  and shows it wherever the site itself shows that Player: the Screen's Lobby and the top of the
+  phone. Nothing is stored and a Game never sees it; inside a Match the Game's own Look still
+  decides every colour.
+- *Games on the home page.* The home page shows the first few Games of the Library's list, in the
+  Library's order, each with its "made by" line, and a link to the rest.
+
+The phone already shows the Room Code and Game rows already say who made them; both stay.
