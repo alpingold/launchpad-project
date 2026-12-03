@@ -75,8 +75,9 @@ account and reporting a problem), with the fixes from a code review of those ste
 the owner:
 
 - Step 6's second half is done: the live eval with `qwen3.8:27b` on 2026-12-03 (release 9983bf5)
-  passed 12 of 12 in 2 h 42 min and 46 asks (numbers in the README). Next is Step 7 (turning the
-  AI maker on), the owner's step.
+  passed 12 of 12 in 2 h 42 min and 46 asks (numbers in the README). ADR 0008 accepted
+  2026-12-03. Step 7 (turning the AI maker on) is under way: the settings are in
+  `deploy/boilergames.env`; left are the live server's steps and the owner's first Game.
 - Step 9's last line: looking at each page on their own phone.
 - Step 14: the play-test night (the database was started again from the baseline on
   2026-12-02, and the owner is an Admin again).

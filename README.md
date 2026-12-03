@@ -265,17 +265,20 @@ Worth knowing:
 
 ### Turning on the AI maker
 
-The first push of the maker deploys it off. Turning it on is the owner's step, on the server:
+The maker is on: `deploy/boilergames.env` has its three settings (since 2026-12-03). So a server,
+the live one or a throwaway, needs the key secret before the site starts, in this order:
 
-1. Make the key secret, readable by the site's user only, outside the database's folder (the
+1. Run `deploy/setup-server.sh`. It installs the settings, and the Playtest's service file with the
+   line that hides the secret from the Playtest's runs. It doesn't restart the site.
+2. Make the key secret, readable by the site's user only, outside the database's folder (the
    nightly backups copy the database alone, so they never hold it). The command refuses to replace
    a secret that is already there (`set -C`): a new secret makes every saved key unusable.
    `sudo sh -c 'set -C && umask 027 && openssl rand -hex 32 > /etc/boilergames-key-secret && chgrp boilergames /etc/boilergames-key-secret'`
-2. Add to `deploy/boilergames.env`: `KEY_SECRET_FILE=/etc/boilergames-key-secret`,
-   `GENAI_BASE_URL=https://genai.rcac.purdue.edu/api` and `GENAI_MODEL=qwen3.8:27b`. Run
-   `deploy/setup-server.sh` again (it also hides the secret from the Playtest's runs), then
-   `sudo systemctl restart boilergames`: the settings are read only when the site starts.
-3. Check: `curl -s https://boilergames.party/api/config` says `"aiMaker":true`.
+3. `sudo systemctl restart boilergames` (or install a release): the settings are read only when
+   the site starts.
+4. Check: `curl -s https://boilergames.party/api/config` says `"aiMaker":true`.
+
+To turn the maker off again, take the three lines out of the settings, run step 1 and restart.
 
 With `KEY_SECRET_FILE` set, a missing or damaged secret file stops the site from starting, on
 purpose: make it again (step 1) and restart. A new secret loses every saved key: the key page says
