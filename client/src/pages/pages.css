@@ -228,6 +228,8 @@ a { color: inherit; text-underline-offset: 3px; }
 .site-nav-library::before { content: ""; display: inline-block; width: 9px; aspect-ratio: 1; margin-right: var(--site-space-3); background: var(--site-accent); transform: rotate(45deg); }
 .site-nav-links .site-nav-box { border: var(--site-thin) solid var(--site-line); padding-inline: var(--site-space-5); }
 .account-line { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--site-space-1) var(--site-space-3); }
+/* The signed-in member's name leads to their account, and looks it. */
+.account-line-member .site-creator strong { text-decoration: underline; }
 
 /* A Player's name, on a strip of tape in their Seat's colour (site-parts.tsx, NameStrip). */
 .seat-strip { display: inline-block; box-sizing: border-box; max-width: 100%; font-family: var(--site-hand); font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--site-on-accent); background: var(--seat, var(--site-accent)); clip-path: var(--site-torn); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
@@ -623,6 +625,14 @@ a { color: inherit; text-underline-offset: 3px; }
 @media (max-width: 700px) {
   .site-wide-only { display: none; }
   .site-narrow-only { display: revert; }
+  /* The signed-in top bar in two rows: the wordmark and the Library, then the member's name (cut
+     short if it must be) and My Games. Signed out, the bar is as it is on a laptop. */
+  .site-nav-links:has(.account-line-member) { display: contents; }
+  .account-line-member { flex: 1 1 100%; flex-wrap: nowrap; justify-content: space-between; min-width: 0; }
+  .account-line-member .site-creator { min-width: 0; }
+  .account-line-member a { white-space: nowrap; }
+  /* Cut short, with room above and below so the clipping keeps the underline. */
+  .account-line-member .site-creator strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-block: var(--site-space-1); }
   /* On a phone: joining first, and the Host's door is the quiet one. */
   .page.page-home { padding: var(--site-space-5) var(--site-narrow-pad); }
   .page .home-pitch { margin-top: var(--site-space-6); }
@@ -675,7 +685,8 @@ a { color: inherit; text-underline-offset: 3px; }
   .library-game { --library-game-edge: var(--site-narrow-pad); }
   .library-game-look { padding-block: var(--site-space-6); }
   .library-game-description { font-size: var(--site-button-text-small); }
-  .profile-head { gap: var(--site-space-4); }
+  /* A Profile's Avatar above the name, so a long name has the page's whole width. */
+  .profile-head { flex-direction: column; align-items: stretch; gap: var(--site-space-4); }
   .profile-avatar { width: var(--site-avatar-profile-phone); }
   /* The Avatar's editor, for one thumb: the preview stays at the top of the window and Save at its
      bottom, both in reach while the rows scroll between them; six choices fill a row, and Save is
