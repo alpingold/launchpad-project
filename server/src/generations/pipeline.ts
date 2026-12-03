@@ -73,7 +73,7 @@ import {
 } from "./numbers.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** What the Creator is told, for each way a Generation can end without a Game. */
+/** What the Creator is told, for each way a Generation can end without a Game: what failed, in their words, never the problems the site told the AI. */
 export const REASONS = {
   keyRejected: "GenAI Studio refused your key. Check it on your key page, save it again if it changed, and start again.",
   unavailable: "GenAI Studio was busy or down for too long. Start again later.",
@@ -82,7 +82,7 @@ export const REASONS = {
   tooManyGames: `You have ${GAMES_PER_ACCOUNT} Games, the most one account may have. Ask the AI for a change to one of them instead.`,
   tooManyVersions: `This Game has ${VERSIONS_PER_GAME} Versions, the most one Game may have. Start a new Game for more.`,
   baseGone: "The Version this Revision changes can't be read any more. Ask for the change again.",
-  asksUsed: "The Generation used all the asks of the AI it may make.",
+  asksUsed: "The AI has been asked as many times as it may be, and the Concept still wasn't usable.",
   site: "Something went wrong on the site's side. Start again.",
   checkFailed: `The site's own check failed ${CHECK_RETRIES + 1} times, not your Game. This one can't be tried again, so start again.`,
   conceptUnreadable: "Its Concept can't be read any more. Start again.",
@@ -432,7 +432,7 @@ export class Pipeline {
     }
     // A redraft that fails, however, goes back to review with the Concept the Creator sent back,
     // rather than losing it (#fail). Its Track shows the tries and their problems.
-    if (draft.kind === "invalid") return void this.#fail(generation.id, invalidConceptsReason(draft.attempts), "invalid");
+    if (draft.kind === "invalid") return void this.#fail(generation.id, invalidConceptsReason(draft.attempts.length), "invalid");
     if (outOfAsks) return void this.#fail(generation.id, REASONS.asksUsed, "asksUsed");
     const failure = draft.failure === "keyRejected" ? "keyRejected" : "unavailable";
     this.#fail(generation.id, failureReason(draft.failure), failure);

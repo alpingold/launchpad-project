@@ -1,7 +1,7 @@
 // The Track's marks: the stages a Generation goes through, and which are done, under way, failed or still to come.
 import { expect, test } from "vitest";
 import type { Generation, Step } from "./maker-api.js";
-import { trackMarks } from "./track.js";
+import { stepLines, trackMarks } from "./track.js";
 
 const step = (kind: Step["kind"], number: number): Step => ({ number, kind, beganAt: 0, endedAt: 1, outcome: null, problems: null });
 
@@ -58,4 +58,34 @@ test("cancelled: it stopped at the last step's mark, which isn't marked as faile
 test("a Revision has no Concept of its own: its Track starts at Build", () => {
   expect(said(made({ kind: "revision", state: "build", builds: 1 }))).toEqual(["Build: now (Build 1)", "Playtest: todo", "Ready: todo"]);
   expect(said(made({ kind: "revision", state: "ready", builds: 1 }))).toEqual(["Build: done (1 Build)", "Playtest: done (passed)", "Ready: now (made)"]);
+});
+
+// "Each step so far": a problem the step before it (of the same stage) also found is shown once, where
+// it first came up, with how many tries in a row it came up in.
+const found = (kind: Step["kind"], number: number, ...problems: (string | [number, string])[]): Step => ({
+  ...step(kind, number),
+  outcome: "invalid",
+  problems: problems.map((problem) => (typeof problem === "string" ? { stage: "concept", message: problem } : { stage: "play", line: problem[0], message: problem[1] })),
+});
+
+/** Each step as "number: problem (tries), ... +how many it repeats". */
+const lines = (steps: readonly Step[]) =>
+  stepLines(steps).map((line) => `${line.step.number}: ${line.problems.map((problem) => `${problem.text} (${problem.tries})`).join(", ")}${line.repeated === 0 ? "" : ` +${line.repeated}`}`);
+
+test("a problem every Concept draft came up with is shown once, with the number of tries", () => {
+  const same = "The answer holds no JSON object.";
+  expect(lines([found("concept", 1, same), found("concept", 2, same), found("concept", 3, same)])).toEqual([`1: ${same} (3)`, "2:  +1", "3:  +1"]);
+});
+
+test("only what repeats is left out: a new problem in a later try is shown there", () => {
+  expect(lines([found("concept", 1, "A", "B"), found("concept", 2, "A", "C"), found("concept", 3, "C")])).toEqual(["1: A (2), B (1)", "2: C (2) +1", "3:  +1"]);
+});
+
+test("a Playtest repeats the Playtest before it, though a Build's step comes between them", () => {
+  const steps = [step("build", 1), found("playtest", 2, [12, "Never ends."]), step("build", 3), found("playtest", 4, [12, "Never ends."]), step("build", 5), found("playtest", 6, [14, "Never ends."])];
+  expect(lines(steps)).toEqual(["1: ", "2: Line 12: Never ends. (2)", "3: ", "4:  +1", "5: ", "6: Line 14: Never ends. (1)"]);
+});
+
+test("a problem that skipped a try is shown again: it repeats only the step right before", () => {
+  expect(lines([found("concept", 1, "A"), found("concept", 2, "B"), found("concept", 3, "A")])).toEqual(["1: A (1)", "2: B (1)", "3: A (1)"]);
 });
