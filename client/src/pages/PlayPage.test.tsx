@@ -1,5 +1,6 @@
 // What a phone shows in a Room, outside a Match: the Lobby, a latecomer's wait, the last Match's
-// result, and the lost-connection notice. (A browser test plays a Match on real phones.)
+// result, and the lost-connection notice; and, in a Match, that the phone's countdown is the Match's
+// timer. (A browser test plays a Match on real phones.)
 import type { Room } from "@boilergames/protocol";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
@@ -82,6 +83,20 @@ test("with the connection lost, the phone says the Seat is kept and offers Try n
   expect(said).toContain("Room FWKP");
 });
 
+test("with the connection lost, a quiet link to the home page sits below Try now, which stays the main button, and there is no Leave", () => {
+  const html = draw(seated({ online: false }));
+  const lost = /<section class="play-area play-lost"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+  const tryNow = lost.search(/<button [^>]*>Try now<\/button>/);
+  const home = lost.search(/<a [^>]*href="\/"[^>]*>Go to the home page<\/a>/);
+  expect(tryNow).toBeGreaterThan(-1);
+  expect(home).toBeGreaterThan(tryNow);
+  // Try now is the big button; the link is quiet and small.
+  expect(lost).toMatch(/<button [^>]*class="[^"]*page-button-big[^"]*"[^>]*>Try now/);
+  expect(lost).not.toMatch(/<a [^>]*class="[^"]*page-button-big[^"]*"[^>]*>Go to the home page/);
+  // A leave can't be sent while offline.
+  expect(html).not.toContain("Leave the Room");
+});
+
 test("while connected there is no Try now", () => {
   expect(draw(seated())).not.toContain("Try now");
 });
@@ -117,4 +132,10 @@ test("with no Game chosen yet, the Lobby says the Host is picking one", () => {
 test("after a Match, the result also names the Game chosen for the next one", () => {
   const said = words(draw(seated({ room: { ...room, chosen: "Allotments", lastMatch: { title: "Hot Takes", reason: "finished", scores: { s19: 3 } } } })));
   expect(said).toContain("Chosen Allotments");
+});
+
+test("during a Match, a timer Part on the phone counts down to the end of the Match's timer the phone was sent", () => {
+  const timerEndsAt = Date.now() + 30_000;
+  const html = draw(seated({ room: { ...room, match: { gameId: "g", title: "Hot Takes", look: {} } }, view: { parts: [{ kind: "timer" }] }, timerEndsAt }));
+  expect(html).toContain('role="timer" aria-label="30 seconds left"');
 });

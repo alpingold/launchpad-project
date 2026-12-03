@@ -62,3 +62,9 @@ test("the home page has what a phone needs: joining, and for a Host the advice t
   expect(words(page)).toContain("Do this on the laptop that is plugged into the TV, not on a phone.");
   expect(page).toMatch(/<a [^>]*href="\/screen"[^>]*>.*Open a Room here anyway/);
 });
+
+test("the Join card tells a Player that no account is needed, at every width", () => {
+  const page = renderToStaticMarkup(<HomePage />);
+  // A plain line, with no narrow-only or wide-only class around it.
+  expect(page).toContain("<p>Type the Room Code from the Screen. No account needed.</p>");
+});

@@ -1,7 +1,7 @@
-// The site's AI maker, in each browser, against the development fake (nothing leaves this machine)
-// and the real Playtest in a child process: an idea to a Concept, edited and approved, to a Game
-// that is published and says AI-made in the Library; and a failed Generation with its reason. At
-// phone width, with no page scrolling sideways.
+// The site's AI maker, against the development fake (nothing leaves this machine) and the real
+// Playtest in a child process: an idea to a Concept, edited and approved, to a Game that is published
+// and says AI-made in the Library; a failed Generation with its reason in plain words and each problem
+// once; and a cancel that asks first. At phone width, with no page scrolling sideways.
 import type { Page } from "@playwright/test";
 import { FAKE_CHANGED, FAKE_FAIL } from "../server/src/generations/dev-fake.js";
 import { BEST_WORD, signInFromMyGames, someone, uploadGame, versionLine } from "./creator-helpers.js";
@@ -71,12 +71,41 @@ test("a Generation that fails says why, and leaves no Game", async ({ context },
   await signInFromMyGames(page, email, name);
   await saveAKey(page);
   await makeFromIdea(page, `A game the fake can't design ${FAKE_FAIL}`);
-  await expect(page.getByRole("status")).toContainText("Failed. The AI couldn't write a usable Concept in 3 tries.", { timeout: 15_000 });
+  // The reason in the Creator's words; what the site told the AI only in the steps, and once.
+  await expect(page.getByRole("status")).toHaveText("Failed. The AI couldn't write a usable Concept in 3 tries.", { timeout: 15_000 });
   await expect(page.getByRole("listitem").filter({ hasText: "Drafting the Concept: not usable" })).toHaveCount(3);
+  const told = page.getByRole("list", { name: "What the site told the AI" });
+  await expect(told).toHaveCount(1);
+  await expect(told.getByRole("listitem")).toHaveText(["The answer holds no JSON object. Answer with the Concept as one JSON object. (in 3 tries)"]);
+  await expect(page.getByText("The same as the last try, shown above.")).toHaveCount(2);
   expect(await scrollsSideways(page)).toBe(false);
   await page.getByRole("navigation").getByRole("link", { name: "My Games" }).click();
   await expect(page.getByText("You haven't uploaded a Game yet.")).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "A game the fake can't design" })).toContainText("failed");
+});
+
+test("cancelling a Generation asks first: Keep going leaves it as it was, and confirming cancels it", async ({ context }, info) => {
+  const page = context.pages()[0] ?? (await context.newPage());
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { email, name } = someone(info.project.name);
+  await signInFromMyGames(page, email, name);
+  await saveAKey(page);
+  await makeFromIdea(page, "A game where everyone taps their phone, and then votes.");
+  const waiting = "Waiting on you: read the Concept, change it if you like, and approve it.";
+  await expect(page.getByRole("status")).toHaveText(waiting, { timeout: 15_000 });
+
+  const ask = page.getByRole("dialog", { name: "Cancel this Generation" });
+  await page.getByRole("button", { name: "Cancel this Generation…" }).click();
+  await expect(ask).toContainText("Cancel? It still counts toward today's Generations.");
+  expect(await scrollsSideways(page)).toBe(false);
+  await ask.getByRole("button", { name: "Keep going" }).click();
+  await expect(ask).toBeHidden();
+  await expect(page.getByRole("status")).toHaveText(waiting);
+
+  await page.getByRole("button", { name: "Cancel this Generation…" }).click();
+  await ask.getByRole("button", { name: "Yes, cancel it" }).click();
+  await expect(page.getByRole("status")).toHaveText("Cancelled. You cancelled it.");
+  await expect(page.getByRole("button", { name: "Cancel this Generation…" })).toBeHidden();
 });
 
 test("the AI changes an uploaded Game: a new Version, not published, whose changed lines can be seen", async ({ context }, info) => {

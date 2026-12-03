@@ -385,6 +385,7 @@ a { color: inherit; text-underline-offset: 3px; }
 .play-lost { padding-top: 36px; }
 .play-lost::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: var(--site-hazard-band); background: var(--site-hazard); }
 .play-lost p { margin: var(--site-space-4) 0 0; font-size: var(--site-button-text-small); color: var(--site-quiet-ink); }
+.play-lost-home { align-self: center; margin-top: var(--site-space-4); padding: var(--site-space-3); font-size: var(--site-button-text-small); color: var(--site-quiet-ink); }
 /* During a Match the area is the Game's: its View, in its own Look, fills it. */
 .play-match { flex: 1 0 auto; display: flex; flex-direction: column; border-radius: var(--site-radius-area); overflow: hidden; }
 .play-match[hidden] { display: none; }
@@ -410,7 +411,8 @@ a { color: inherit; text-underline-offset: 3px; }
 .screen-stage .kit-view[data-layout="beside"] > .kit-picture { grid-column: 1; grid-row: 1 / span 12; align-self: center; justify-self: stretch; }
 .screen-stage .kit-view[data-layout="beside"] .kit-drawing svg { width: 100%; }
 
-.screen-remove { display: flex; flex-wrap: wrap; gap: var(--site-space-3); align-items: center; }
+/* Two steps to remove a Player (the Screen) or cancel a Generation: what it does, then yes or no. */
+.screen-remove, .generation-cancel { display: flex; flex-wrap: wrap; gap: var(--site-space-3); align-items: center; }
 
 /* A page under the site's top bar (PageShell with nav): as wide as the home page, the bar first,
    then what the page shows in one column. A page that is mostly words, or one form, keeps that
@@ -615,6 +617,7 @@ a { color: inherit; text-underline-offset: 3px; }
 .generation-steps > li { padding: var(--site-field-pad) 0; border-top: var(--site-thin) solid var(--site-line); overflow-wrap: anywhere; }
 .generation-steps > li > span > b { font: 800 var(--site-button-text-small) / 1.25 var(--site-display); letter-spacing: var(--site-letters-wide); text-transform: uppercase; color: var(--site-quiet-ink); }
 .generation-steps .my-problems { margin-top: var(--site-space-3); }
+.generation-steps :is(.site-label, .page-quiet) { margin-top: var(--site-space-3); }
 
 /* A narrow window: a phone. Everything that changes there is in this one block. */
 @media (max-width: 700px) {

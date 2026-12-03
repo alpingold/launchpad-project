@@ -1,6 +1,6 @@
 // /my/generations/<id>: one Generation. Its Track: where it is, whether it waits on the AI, on the
 // Creator, or failed and why (one line, and four marks on a line of tape: maker/track.ts), and each
-// step with the problems it found. While the AI works, the page
+// step with the problems it found, each shown once. Cancelling asks first. While the AI works, the page
 // asks again every few seconds; otherwise not. In review, the Concept to read, change, send back for
 // a new draft with a note, or approve.
 import { MAX_SEATS } from "@boilergames/protocol";
@@ -17,7 +17,7 @@ import {
   type Generation,
   type Step,
 } from "../maker/maker-api.js";
-import { trackMarks } from "../maker/track.js";
+import { stepLines, trackMarks } from "../maker/track.js";
 import { useSiteConfig } from "../site-config.js";
 import { Notice } from "./Notice.js";
 import { PageShell } from "./PageShell.js";
@@ -167,13 +167,7 @@ export function GenerationPage({ id }: { id: string }) {
           onRedraft={(note, concept) => void act(() => redraft(id, note, concept), "Sent back: the AI drafts it again.")}
         />
       ) : null}
-      {over ? null : (
-        <p className="page-actions">
-          <button type="button" className="page-button page-button-small page-button-quiet" disabled={busy} onClick={() => void act(() => cancelGeneration(id), "Cancelled.")}>
-            {shown.kind === "revision" ? "Cancel this change" : "Cancel this Generation"}
-          </button>
-        </p>
-      )}
+      {over ? null : <CancelAsksFirst kind={shown.kind} busy={busy} onCancel={() => void act(() => cancelGeneration(id), "Cancelled.")} />}
       <Track steps={shown.steps ?? []} />
     </PageShell>
   );
@@ -215,27 +209,68 @@ function WhereItIs({ generation }: { generation: Generation }) {
   );
 }
 
-/** Every step, in order, with what it found. */
+/**
+ * Cancelling, in two steps like the Screen's "Remove a Player…": the first click asks, saying it still
+ * counts toward the day (a Generation toward today's Generations, a Revision toward today's changes).
+ */
+function CancelAsksFirst({ kind, busy, onCancel }: { kind: Generation["kind"]; busy: boolean; onCancel: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const what = kind === "revision" ? "Cancel this change" : "Cancel this Generation";
+  if (!asking) {
+    return (
+      <p className="page-actions">
+        <button type="button" className="page-button page-button-small page-button-quiet" disabled={busy} onClick={() => setAsking(true)}>
+          {what}…
+        </button>
+      </p>
+    );
+  }
+  return (
+    <div className="generation-cancel" role="dialog" aria-label={what}>
+      <span>Cancel? It still counts toward today's {kind === "revision" ? "changes" : "Generations"}.</span>
+      <button type="button" className="page-button page-button-small" disabled={busy} onClick={onCancel}>
+        Yes, cancel it
+      </button>
+      {/* The safe answer has the focus. */}
+      <button type="button" className="page-button page-button-small page-button-quiet" autoFocus onClick={() => setAsking(false)}>
+        Keep going
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Every step, in order, with what it found: the problems are what the site told the AI. A problem that
+ * repeats the step before it is shown once, with the number of tries it came up in (maker/track.ts).
+ */
 function Track({ steps }: { steps: readonly Step[] }) {
   if (steps.length === 0) return null;
   return (
     <section>
       <h2>Each step so far</h2>
       <ol className="generation-steps">
-        {steps.map((step) => (
+        {stepLines(steps).map(({ step, problems, repeated }) => (
           <li key={step.number}>
             <span>
               <b>{KINDS[step.kind]}</b>: {step.outcome === null ? "under way" : (OUTCOMES[step.outcome] ?? step.outcome)}
             </span>
-            {step.problems === null || step.problems.length === 0 ? null : (
-              <ul className="my-problems">
-                {step.problems.map((problem, n) => (
-                  <li key={n}>
-                    {problem.line === undefined ? "" : `Line ${problem.line}: `}
-                    {problem.message}
-                  </li>
-                ))}
-              </ul>
+            {problems.length === 0 ? null : (
+              <>
+                <p className="site-label" id={`told-${step.number}`}>
+                  What the site told the AI
+                </p>
+                <ul className="my-problems" aria-labelledby={`told-${step.number}`}>
+                  {problems.map((problem, n) => (
+                    <li key={n}>
+                      {problem.text}
+                      {problem.tries === 1 ? "" : ` (in ${problem.tries} tries)`}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {repeated === 0 ? null : (
+              <p className="page-quiet">{problems.length === 0 ? "The same as the last try, shown above." : `And ${repeated === 1 ? "one problem" : `${repeated} problems`} the same as the last try, shown above.`}</p>
             )}
           </li>
         ))}

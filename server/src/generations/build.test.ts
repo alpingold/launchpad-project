@@ -288,7 +288,7 @@ describe("each cap ends the Build with a reason", () => {
   test(`${MAX_BUILDS} Builds that fail in play`, async () => {
     const { model, heard, run } = build(Array(MAX_BUILDS + 2).fill(PLAY_FAILURE));
     const result = await run;
-    expect(result).toMatchObject({ ok: false, reason: `The Game still failed its check after ${MAX_BUILDS} Builds.` });
+    expect(result).toMatchObject({ ok: false, reason: `The AI couldn't write a Game that passes its Playtest in ${MAX_BUILDS} Builds.` });
     expect(model.calls).toHaveLength(MAX_BUILDS);
     // Where it stood at the end, the last file it wrote with it: what the Generation's row keeps.
     expect(stood(heard).at(-1)).toEqual(["playtest", MAX_BUILDS, 0]);
@@ -298,14 +298,25 @@ describe("each cap ends the Build with a reason", () => {
   test(`${MAX_TYPE_FIXES_PER_BUILD} type fixes in one Build`, async () => {
     const { model, heard, run } = build(Array(MAX_TYPE_FIXES_PER_BUILD + 3).fill(TYPE_ERROR));
     const result = await run;
-    expect(result).toMatchObject({ ok: false, reason: `The Game's code still had type errors after ${MAX_TYPE_FIXES_PER_BUILD} fixes in one Build.` });
+    expect(result).toMatchObject({ ok: false, reason: `The AI couldn't write the Game's code without mistakes in ${1 + MAX_TYPE_FIXES_PER_BUILD} tries.` });
     expect(model.calls).toHaveLength(1 + MAX_TYPE_FIXES_PER_BUILD);
     expect(stood(heard).at(-1)).toEqual(["playtest", 1, MAX_TYPE_FIXES_PER_BUILD]);
   });
 
+  // The tries of one Build can end on an answer with no file at all: the reason says that, not "mistakes".
+  test("a Build whose last answer was cut off says so", async () => {
+    const { run } = build([...Array(MAX_TYPE_FIXES_PER_BUILD).fill(TYPE_ERROR), { text: GOOD.slice(0, 400), cutOff: true }]);
+    expect(await run).toMatchObject({ ok: false, reason: `The AI couldn't write the Game's code in ${1 + MAX_TYPE_FIXES_PER_BUILD} tries: its last answer was too long, and was cut off.` });
+  });
+
+  test("a Build whose last answer had no code says so", async () => {
+    const { run } = build(Array(1 + MAX_TYPE_FIXES_PER_BUILD).fill("I'd rather not write code today."));
+    expect(await run).toMatchObject({ ok: false, reason: `The AI couldn't write the Game's code in ${1 + MAX_TYPE_FIXES_PER_BUILD} tries: its last answer had no code.` });
+  });
+
   test("the Generation's asks", async () => {
     const { model, run } = build(Array(10).fill(TYPE_ERROR), 3);
-    expect(await run).toMatchObject({ ok: false, reason: "The Generation used all the asks of the AI it may make, before the Game passed its check." });
+    expect(await run).toMatchObject({ ok: false, reason: "The AI has been asked as many times as it may be, and the Game still hadn't passed its Playtest." });
     expect(model.calls).toHaveLength(3);
   });
 
@@ -357,6 +368,8 @@ describe("the skeleton and the prompt", () => {
     expect(system?.content).toContain("Every phase must happen in every Match");
     expect(system?.content).toContain("Players who act at random");
     expect(system?.content).toContain("must end whatever the Players do");
+    // In words only: a timer the Players race shows on their phones too.
+    expect(system?.content).toContain("When Players race a timer, show the timer Part on their phones as well as on the Screen");
     expect(user?.content).toContain(JSON.stringify(CONCEPT, null, 2));
     expect(user?.content).toContain(skeleton(CONCEPT));
     const everything = `${system?.content}\n${user?.content}`;

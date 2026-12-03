@@ -1,6 +1,6 @@
 // The restyled pages people play on, in a real browser: what only a browser can show. The home
 // page at a laptop's width and a phone's, its shelf of Games, a Player's colour on the Screen and
-// on their own phone, and "Try now" after a phone loses its connection.
+// on their own phone, and "Try now" after a phone loses its connection or a Screen can't reach the Room.
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
 import { APP } from "./origins.js";
@@ -18,6 +18,7 @@ test("on a laptop the home page offers the Host's door first, beside joining", a
   expect(Math.abs(host.y - join.y)).toBeLessThan(2);
   await expect(page.getByRole("link", { name: "Open a Room", exact: true })).toHaveAttribute("href", "/screen");
   await expect(page.getByText("not on a phone")).toBeHidden();
+  await expect(page.getByText("Type the Room Code from the Screen. No account needed.")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
 });
 
@@ -27,6 +28,7 @@ test("on a phone the home page puts joining first, and tells a Host to use a lap
   const [host, join] = [await top(phone, "For the Host"), await top(phone, "On your phone")];
   expect(join.y + join.height).toBeLessThanOrEqual(host.y);
   await expect(phone.getByText("Do this on the laptop that is plugged into the TV, not on a phone.")).toBeVisible();
+  await expect(phone.getByText("Type the Room Code from the Screen. No account needed.")).toBeVisible();
   await expect(phone.getByRole("link", { name: "Open a Room here anyway" })).toHaveAttribute("href", "/screen");
   // The Join button is at least 56 pixels tall and as wide as its door.
   const button = (await phone.getByRole("button", { name: "Join" }).boundingBox())!;
@@ -48,6 +50,27 @@ test("a Room Code typed on the home page is carried to the phone's page, which a
   await phone.getByRole("button", { name: "Join" }).click();
   await expect(phone.getByRole("heading", { name: "You're in" })).toBeVisible();
   await expect(screen.locator(".screen-seat")).toHaveCount(1);
+});
+
+test("a refused Room Code leaves the code and the name in the join form, and the name is still there after leaving", async ({ context, another }) => {
+  const { code } = await openScreen(context);
+  const wrong = code === "ZZZZ" ? "YYYY" : "ZZZZ";
+  const phone = await (await another("phone", PHONE)).newPage();
+  await phone.goto(`${APP}/play`);
+  await phone.getByLabel("Room Code").fill(wrong);
+  await phone.getByLabel("Your name").fill("Bram");
+  await phone.getByRole("button", { name: "Join" }).click();
+  await expect(phone.getByText("There's no Room with that code.")).toBeVisible();
+  await expect(phone.getByLabel("Room Code")).toHaveValue(wrong);
+  await expect(phone.getByLabel("Your name")).toHaveValue("Bram");
+
+  // Fixing the code is all it takes.
+  await phone.getByLabel("Room Code").fill(code);
+  await phone.getByRole("button", { name: "Join" }).click();
+  await expect(phone.getByRole("heading", { name: "You're in" })).toBeVisible();
+  await phone.getByRole("button", { name: "Leave the Room" }).click();
+  await expect(phone.getByText("You left the Room.")).toBeVisible();
+  await expect(phone.getByLabel("Your name")).toHaveValue("Bram");
 });
 
 test("the home page lists the first Games of the Library, in the Library's order, and says how many there are", async ({ another }) => {
@@ -145,6 +168,9 @@ test("a phone that loses its connection says its Seat is kept, and Try now bring
   // The name and the Room Code stay where they were.
   await expect(phone.locator(".play-who")).toContainText("Ada");
   await expect(phone.locator(".play-room")).toContainText(code);
+  // A way home if it never comes back, and no Leave: a leave couldn't be sent.
+  await expect(phone.getByRole("link", { name: "Go to the home page" })).toHaveAttribute("href", "/");
+  await expect(phone.getByRole("button", { name: "Leave the Room" })).toHaveCount(0);
   // Still cut: Try now tries, and the notice stays.
   await phone.getByRole("button", { name: "Try now" }).click();
   await expect(phone.getByRole("heading", { name: "Lost the connection" })).toBeVisible();
@@ -153,4 +179,39 @@ test("a phone that loses its connection says its Seat is kept, and Try now bring
   await phone.getByRole("button", { name: "Try now" }).click();
   await expect(phone.getByRole("heading", { name: "You're in" })).toBeVisible();
   await expect(phone.getByRole("button", { name: "Try now" })).toHaveCount(0);
+});
+
+test("a Screen that can't reach the Room says it is still trying, with Try now and a way home, and Try now opens the Lobby once it can", async ({ another }) => {
+  const screen = await (await another("Screen", LAPTOP)).newPage();
+  // The site's pages and its answers come through; the Room's socket is refused until `cut` is lifted.
+  let cut = true;
+  let refused = 0;
+  await screen.routeWebSocket(/\/ws$/, async (ws) => {
+    if (cut) return void (refused++, await ws.close());
+    ws.connectToServer();
+  });
+  await screen.clock.install();
+  await screen.goto(`${APP}/screen`);
+  await expect(screen.getByText("Opening a Room…")).toBeVisible();
+  // The site has answered and the socket is being tried: from here the page waits its few seconds.
+  await expect.poll(() => refused).toBeGreaterThan(0);
+  // Nothing new for the first few seconds: a Room that opens in that time shows only its Lobby.
+  await expect(screen.getByRole("button", { name: "Try now" })).toHaveCount(0);
+
+  await screen.clock.runFor(6_000);
+  await expect(screen.getByRole("heading", { name: "Can't reach the Room yet" })).toBeVisible();
+  await expect(screen.getByText("Trying again every few seconds")).toBeVisible();
+  // Still a waiting page, not an error page.
+  await expect(screen.getByText("Opening a Room…")).toBeVisible();
+  await expect(screen.getByRole("link", { name: "Go to the home page" })).toHaveAttribute("href", "/");
+
+  // Still refused: Try now tries, and the notice stays.
+  await screen.getByRole("button", { name: "Try now" }).click();
+  await expect(screen.getByRole("heading", { name: "Can't reach the Room yet" })).toBeVisible();
+
+  cut = false;
+  await screen.getByRole("button", { name: "Try now" }).click();
+  await expect(screen.getByLabel("Room Code")).toHaveText(/^[A-HJ-NP-Z]{4}$/);
+  await expect(screen.getByRole("button", { name: "Try now" })).toHaveCount(0);
+  await expect(screen.getByRole("heading", { name: "Can't reach the Room yet" })).toHaveCount(0);
 });
