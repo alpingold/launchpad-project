@@ -159,13 +159,16 @@ test("a Screen that can't reach the Room says it is still trying, with Try now a
   const screen = await (await another("Screen", LAPTOP)).newPage();
   // The site's pages and its answers come through; the Room's socket is refused until `cut` is lifted.
   let cut = true;
+  let refused = 0;
   await screen.routeWebSocket(/\/ws$/, async (ws) => {
-    if (cut) return void (await ws.close());
+    if (cut) return void (refused++, await ws.close());
     ws.connectToServer();
   });
   await screen.clock.install();
   await screen.goto(`${APP}/screen`);
   await expect(screen.getByText("Opening a Room…")).toBeVisible();
+  // The site has answered and the socket is being tried: from here the page waits its few seconds.
+  await expect.poll(() => refused).toBeGreaterThan(0);
   // Nothing new for the first few seconds: a Room that opens in that time shows only its Lobby.
   await expect(screen.getByRole("button", { name: "Try now" })).toHaveCount(0);
 
