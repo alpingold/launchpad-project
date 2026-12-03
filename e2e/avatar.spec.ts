@@ -144,3 +144,35 @@ test("on a phone the editor is one column for a thumb: every choice is large eno
   await save.tap();
   await expect(page.getByRole("status")).toContainText("Your Avatar is saved.");
 });
+
+test("on a phone Save Avatar is pinned to the bottom of the window: in reach before any scrolling and at the last row of choices, and it saves", async ({ another }, info) => {
+  const { email, name } = someone(`${info.project.name}-pinned`);
+  const context = await another("pinned", PHONE);
+  const page = context.pages()[0] ?? (await context.newPage());
+  await signInFromMyGames(page, email, name);
+  await page.goto(`${APP}/account/avatar`);
+  await expect(preview(page)).toBeVisible();
+  const save = page.getByRole("button", { name: "Save Avatar" });
+  // The choices run past the bottom of the window, so there is something to scroll.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)).toBe(true);
+
+  // Before any scrolling, Save is whole in the window.
+  await expect(save).toBeInViewport({ ratio: 1 });
+
+  // Scrolled to the last row, Save is still whole in the window, and it covers none of that row.
+  const last = choice(page, "Background colour", "Yellow");
+  await last.scrollIntoViewIfNeeded();
+  await expect(save).toBeInViewport({ ratio: 1 });
+  const lastBox = (await last.boundingBox())!;
+  expect(lastBox.y + lastBox.height).toBeLessThanOrEqual((await save.boundingBox())!.y);
+
+  // Back up at the mouths, a choice is pressed, and Save, still in the window, saves it.
+  const mouths = page.getByRole("group", { name: "Mouth", exact: true }).getByRole("button");
+  const mouth = (await choicesOf(preview(page)))[2] === 0 ? 1 : 0;
+  await mouths.nth(mouth).tap();
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await save.tap();
+  await expect(page.getByRole("status")).toContainText("Your Avatar is saved.");
+  await page.reload();
+  expect((await choicesOf(preview(page)))[2]).toBe(mouth);
+});

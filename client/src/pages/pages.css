@@ -228,6 +228,8 @@ a { color: inherit; text-underline-offset: 3px; }
 .site-nav-library::before { content: ""; display: inline-block; width: 9px; aspect-ratio: 1; margin-right: var(--site-space-3); background: var(--site-accent); transform: rotate(45deg); }
 .site-nav-links .site-nav-box { border: var(--site-thin) solid var(--site-line); padding-inline: var(--site-space-5); }
 .account-line { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--site-space-1) var(--site-space-3); }
+/* The signed-in member's name leads to their account, and looks it. */
+.account-line-member .site-creator strong { text-decoration: underline; }
 
 /* A Player's name, on a strip of tape in their Seat's colour (site-parts.tsx, NameStrip). */
 .seat-strip { display: inline-block; box-sizing: border-box; max-width: 100%; font-family: var(--site-hand); font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--site-on-accent); background: var(--seat, var(--site-accent)); clip-path: var(--site-torn); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
@@ -462,8 +464,10 @@ a { color: inherit; text-underline-offset: 3px; }
 .site-fact-votes { grid-column: 4; }
 .site-fact-plays { grid-column: 5; }
 .site-row > .site-by { grid-row: 1; grid-column: 3; justify-self: start; }
-/* One of the Creator's own: its title over what was last said of it, how it stands, and the way in. */
-.site-row-mine { grid-template-columns: minmax(0, 1fr) auto auto; }
+/* One of the Creator's own: its title over what was last said of it, how it stands, and the way in.
+   The title is the link, and it reaches over the whole row, so a tap anywhere on the row opens it. */
+.site-row-mine { grid-template-columns: minmax(0, 1fr) auto auto; position: relative; }
+.site-row-mine > .site-row-title::after { content: ""; position: absolute; inset: 0; }
 .site-row-mine > .site-row-title { grid-column: 1; }
 .site-row-mine > .site-by { grid-row: 1 / span 2; grid-column: 2; }
 .site-row-said { grid-column: 1; font-size: var(--site-small-text); color: var(--site-quiet-ink); overflow-wrap: anywhere; }
@@ -627,6 +631,14 @@ a { color: inherit; text-underline-offset: 3px; }
 @media (max-width: 700px) {
   .site-wide-only { display: none; }
   .site-narrow-only { display: revert; }
+  /* The signed-in top bar in two rows: the wordmark and the Library, then the member's name (cut
+     short if it must be) and My Games. Signed out, the bar is as it is on a laptop. */
+  .site-nav-links:has(.account-line-member) { display: contents; }
+  .account-line-member { flex: 1 1 100%; flex-wrap: nowrap; justify-content: space-between; min-width: 0; }
+  .account-line-member .site-creator { min-width: 0; }
+  .account-line-member a { white-space: nowrap; }
+  /* Cut short, with room above and below so the clipping keeps the underline. */
+  .account-line-member .site-creator strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-block: var(--site-space-1); }
   /* On a phone: joining first, and the Host's door is the quiet one. */
   .page.page-home { padding: var(--site-space-5) var(--site-narrow-pad); }
   .page .home-pitch { margin-top: var(--site-space-6); }
@@ -672,23 +684,31 @@ a { color: inherit; text-underline-offset: 3px; }
   .site-fact small { font-size: var(--site-small-text); }
   .site-row-mine > .site-by { grid-row: 1; }
   .site-row-said { grid-column: 1 / -1; }
+  /* One of the Creator's own: an arrow at the end of the row, in place of its Open button. The
+     arrow is written twice: a browser that can't keep it from a screen reader still draws it. */
   .site-row-open { display: none; }
+  .site-row-mine { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .site-row-mine > .site-row-said { grid-column: 1 / span 2; }
+  .site-row-mine::after { content: "\2192"; content: "\2192" / ""; grid-row: 1 / span 2; grid-column: 3; align-self: center; font: 800 var(--site-heading-4) / 1 var(--site-display); color: var(--site-quiet-ink); }
   .site-sort { width: 100%; }
   .site-sort button { padding-inline: var(--site-space-3); font-size: var(--site-text); }
   .library-people { flex: 1 1 100%; }
   .library-game { --library-game-edge: var(--site-narrow-pad); }
   .library-game-look { padding-block: var(--site-space-6); }
   .library-game-description { font-size: var(--site-button-text-small); }
-  .profile-head { gap: var(--site-space-4); }
+  /* A Profile's Avatar above the name, so a long name has the page's whole width. */
+  .profile-head { flex-direction: column; align-items: stretch; gap: var(--site-space-4); }
   .profile-avatar { width: var(--site-avatar-profile-phone); }
-  /* The Avatar's editor, for one thumb: the preview stays at the top of the window while the rows
-     scroll under it, six choices fill a row, and Save is last, the width of the page. */
+  /* The Avatar's editor, for one thumb: the preview stays at the top of the window and Save at its
+     bottom, both in reach while the rows scroll between them; six choices fill a row, and Save is
+     after the last row, the width of the page. */
   .avatar-editor { display: flex; flex-direction: column; align-items: stretch; gap: var(--site-space-5); }
   .avatar-side { display: contents; }
-  .avatar-preview { position: sticky; top: 0; z-index: 1; flex-direction: row; align-items: flex-end; background: var(--site-ground); margin-inline: calc(-1 * var(--site-narrow-pad)); padding: var(--site-space-3) var(--site-narrow-pad); border-bottom: var(--site-thin) solid var(--site-line); }
+  .avatar-preview, .avatar-save { position: sticky; z-index: 1; background: var(--site-ground); margin-inline: calc(-1 * var(--site-narrow-pad)); padding: var(--site-space-3) var(--site-narrow-pad); }
+  .avatar-preview { top: 0; flex-direction: row; align-items: flex-end; border-bottom: var(--site-thin) solid var(--site-line); }
   .avatar-preview-big { width: var(--site-avatar-preview-phone); flex: none; }
   .avatar-sizes > :is(.site-avatar:first-child, .page-quiet) { display: none; }
-  .avatar-save { order: 1; }
+  .avatar-save { order: 1; bottom: 0; border-top: var(--site-thin) solid var(--site-line); }
   .avatar-save > .page-button { align-self: stretch; }
   .avatar-choices { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--site-space-2); }
   .avatar-choice { box-sizing: border-box; width: auto; height: auto; aspect-ratio: 1; }

@@ -377,7 +377,7 @@ test("screenshots, the Library and the Creator's pages: signing in, My Games, a 
   await shootAll(used, "sign-in-link-ran-out-phone");
 
   // My Games, empty; then a Game with three Versions: one published, one failed, one newer.
-  await expect(page.getByText("You haven't uploaded a Game yet.")).toBeVisible();
+  await expect(page.getByText("You haven't made or uploaded a Game yet.")).toBeVisible();
   await shootBoth(page, "my-games-empty");
   await uploadGame(page, BEST_WORD);
   await settles(page, 1, "Ready");
@@ -420,6 +420,9 @@ test("screenshots, the Library and the Creator's pages: signing in, My Games, a 
   await page.getByRole("button", { name: "Draft a Concept" }).click();
   await expect(page.getByRole("status")).toContainText("Failed", { timeout: 15_000 });
   await shootBoth(page, "generation-failed");
+  await page.getByRole("link", { name: "Try again with this idea" }).click();
+  await expect(page.getByLabel("Your idea")).not.toHaveValue("");
+  await shootBoth(page, "ai-make-try-again");
   await page.goto(`${APP}/my/games`);
   await expect(page.locator(".site-row").first()).toBeVisible();
   await shootBoth(page, "my-games");
