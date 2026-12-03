@@ -180,22 +180,27 @@ export default defineGame<State, Action>({
   },
 
   controller(state, player) {
+    // While Players draw or pick, every phone counts down the same timer as the Screen, so nobody
+    // has to look up to see the time left.
+    const timer = { kind: "timer" as const };
     switch (state.phase.kind) {
       case "drawing":
-        if (player.id in state.drawings) return { parts: [{ kind: "text", text: "Sent. Waiting for the others to finish." }] };
+        if (player.id in state.drawings) return { parts: [timer, { kind: "text", text: "Sent. Waiting for the others to finish." }] };
         return {
           parts: [
+            timer,
             { kind: "text", size: "big", tone: "accent", text: `Draw: ${state.secrets[player.id] ?? ""}` },
             { kind: "text", tone: "quiet", text: "No letters or numbers. Keep it secret." },
             { kind: "drawingPad", action: { type: "draw" }, colors: PENS },
           ],
         };
       case "picking": {
-        if (player.id === state.phase.artist) return { parts: [{ kind: "text", size: "big", text: "This one is yours. No hints!" }] };
-        if (player.id in state.picks) return { parts: [{ kind: "text", text: `You picked "${state.picks[player.id] ?? ""}".` }] };
+        if (player.id === state.phase.artist) return { parts: [timer, { kind: "text", size: "big", text: "This one is yours. No hints!" }] };
+        if (player.id in state.picks) return { parts: [timer, { kind: "text", text: `You picked "${state.picks[player.id] ?? ""}".` }] };
         const buttons: ButtonPart<Action>[] = state.phase.choices.map((word) => ({ kind: "button", label: word, action: { type: "pick", word } }));
         return {
           parts: [
+            timer,
             { kind: "text", text: "What is the drawing on the Screen?" },
             { kind: "row", parts: buttons.slice(0, 2) },
             { kind: "row", parts: buttons.slice(2) },

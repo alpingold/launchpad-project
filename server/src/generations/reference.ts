@@ -7,6 +7,9 @@
 import { checkSteps, fileRules, SDK_TYPES } from "@boilergames/sdk/v1/reference";
 import { GAME_LIMITS } from "../games.js";
 
+/** How a timed phase should play, in the same words as /make: a timer Players race shows on their phones too. */
+export { TIMER_RULE } from "@boilergames/sdk/v1/reference";
+
 /** The rules a file must follow, with the site's limits, one per line. */
 export function rulesText(): string {
   return fileRules(GAME_LIMITS)

@@ -74,3 +74,27 @@ test("the longest words and the most Players still fit: every View stays within 
     expect(outcome.status).not.toBe("broken");
   }
 });
+
+/** Whether a View holds the Kit's timer Part, which counts down the Match's one timer. */
+const hasTimer = (view: { readonly parts: readonly { readonly kind: string }[] }) => view.parts.some((part) => part.kind === "timer");
+
+test("every phone shows the countdown while Players write or vote, done or not, and none shows it on the round's result", () => {
+  const match = begin(3);
+  const phones = () => Object.values(match.views().controllers);
+  // Writing: p1 has written, the others haven't.
+  match.act("p1", { type: "write", text: "soggy" });
+  expect(phones()).toHaveLength(3);
+  expect(hasTimer(match.views().screen)).toBe(true);
+  expect(phones().every(hasTimer)).toBe(true);
+  // Voting: p1 has voted, the others haven't.
+  match.act("p2", { type: "write", text: "sad" });
+  match.act("p3", { type: "write", text: "breakfast" });
+  match.act("p1", { type: "vote", for: "p2" });
+  expect(hasTimer(match.views().screen)).toBe(true);
+  expect(phones().every(hasTimer)).toBe(true);
+  // The round's result: no countdown on the Screen, nor on any phone.
+  match.act("p2", { type: "vote", for: "p1" });
+  match.act("p3", { type: "vote", for: "p1" });
+  expect(hasTimer(match.views().screen)).toBe(false);
+  expect(phones().some(hasTimer)).toBe(false);
+});

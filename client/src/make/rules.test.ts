@@ -17,6 +17,8 @@ test("the prompt holds the rules, the SDK's types whole, and a place for the ide
   for (const rule of [...fileRules(ODD), ...playtestSteps(ODD)]) expect(prompt).toContain(rule);
   expect(prompt).toContain(sdkTypes.trim());
   expect(prompt).toContain("My idea for the Game:");
+  // In words only: a timer the Players race shows on their phones too.
+  expect(prompt).toContain("When Players race a timer, show the timer Part on their phones as well as on the Screen");
   // An example Game would be a defineGame({ call with a body; the rules only name its parts.
   expect(prompt).not.toMatch(/defineGame(<[^>]*>)?\(\{\s*about\s*:/);
 });

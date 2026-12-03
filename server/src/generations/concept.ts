@@ -303,8 +303,10 @@ export async function draftConcept(
   return { kind: "invalid", attempts };
 }
 
-/** Why a Generation failed when every draft was invalid, in words a person can read. */
-export function invalidConceptsReason(attempts: readonly (readonly string[])[]): string {
-  const last = attempts.at(-1) ?? [];
-  return `The AI couldn't write a usable Concept in ${attempts.length} tries. The last one's problems: ${last.slice(0, 5).join(" ")}${last.length > 5 ? ` (and ${last.length - 5} more)` : ""}`;
+/**
+ * Why a Generation failed when every draft was invalid, in the Creator's words: what failed, never
+ * the problems the site told the AI (its Track shows those, step by step).
+ */
+export function invalidConceptsReason(tries: number): string {
+  return `The AI couldn't write a usable Concept in ${tries} tries.`;
 }

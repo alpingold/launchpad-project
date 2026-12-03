@@ -321,6 +321,16 @@ test("screenshots, the pages people play on: home, the Screen and the phone, fro
   await cant.goto(`${APP}/screen`);
   await expect(cant.getByRole("heading", { name: "Can't open a Room right now" })).toBeVisible();
   await shoot(cant, "screen-cant-open");
+  // The Screen whose first requests worked, but whose Room's socket is refused.
+  const unreached = await (await another("unreached", SCREEN)).newPage();
+  let refused = 0;
+  await unreached.routeWebSocket(/\/ws$/, (ws) => (refused++, ws.close()));
+  await unreached.clock.install();
+  await unreached.goto(`${APP}/screen`);
+  await expect.poll(() => refused).toBeGreaterThan(0);
+  await unreached.clock.runFor(6_000);
+  await expect(unreached.getByRole("heading", { name: "Can't reach the Room yet" })).toBeVisible();
+  await shoot(unreached, "screen-cant-reach");
   const hostPhone = await (await another("host-phone", PHONE)).newPage();
   await hostPhone.goto(`${APP}/screen`);
   await expect(hostPhone.getByLabel("Room Code")).toBeVisible();
@@ -399,6 +409,9 @@ test("screenshots, the Library and the Creator's pages: signing in, My Games, a 
   await page.getByRole("button", { name: "Draft a Concept" }).click();
   await expect(page.getByRole("status")).toContainText("Waiting on you", { timeout: 15_000 });
   await shootBoth(page, "generation-concept-to-review");
+  await page.getByRole("button", { name: "Cancel this Generation…" }).click();
+  await shootBoth(page, "generation-cancel-asks");
+  await page.getByRole("button", { name: "Keep going" }).click();
   await page.getByRole("button", { name: "Approve and make the Game" }).click();
   await expect(page.getByRole("status")).toContainText("Ready", { timeout: 60_000 });
   await shootBoth(page, "generation-ready");

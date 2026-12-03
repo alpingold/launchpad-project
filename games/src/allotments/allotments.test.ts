@@ -62,6 +62,26 @@ test("the full board is shown on the Screen with the final patches before the Ma
   expect(ended.status === "ended" && ended.end.scores).toEqual(scoreboard?.kind === "scoreboard" ? scoreboard.scores : undefined);
 });
 
+/** Whether a View holds the Kit's timer Part, which counts down the Match's one timer. */
+const hasTimer = (view: { readonly parts: readonly { readonly kind: string }[] }) => view.parts.some((part) => part.kind === "timer");
+
+test("every gardener's phone shows the turn's countdown, not only the one whose turn it is, and none once the board is full", () => {
+  const begun = startMatch(allotments, { players: [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }], seed: 1 });
+  if (!begun.ok) throw new Error(begun.why);
+  for (let turn = 0; turn < 3; turn++) {
+    const { screen, controllers } = begun.match.views();
+    expect(Object.keys(controllers)).toHaveLength(3);
+    expect(hasTimer(screen)).toBe(true);
+    expect(Object.values(controllers).every(hasTimer)).toBe(true);
+    begun.match.timerFired();
+  }
+
+  const { match } = fillBoard();
+  const { screen, controllers } = match.views();
+  expect(hasTimer(screen)).toBe(false);
+  expect(Object.values(controllers).some(hasTimer)).toBe(false);
+});
+
 test("a gardener leaving while the full board is shown doesn't keep it up any longer", () => {
   const { match } = fillBoard();
   expect(match.setPlayers([{ id: "a", name: "A" }])).not.toMatchObject({ timer: expect.anything() });

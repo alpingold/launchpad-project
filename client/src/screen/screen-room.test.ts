@@ -345,6 +345,84 @@ describe("opening a Room", () => {
   });
 });
 
+describe("a Room that can't be reached", () => {
+  test("a Room that opens within a few seconds: the Host is never told it is still trying", async () => {
+    siteIs(workingSite);
+    const screen = newScreen();
+    await screen.begin();
+    await vi.advanceTimersByTimeAsync(2_000);
+    FakeSocket.latest.open();
+    FakeSocket.latest.say(roomOpened);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(screen.state.stillTrying).toBe(false);
+  });
+
+  test("a socket that won't open: after about 5 seconds the Host is told it is still trying, and the Room opening ends that", async () => {
+    siteIs(workingSite);
+    const screen = newScreen();
+    await screen.begin();
+    FakeSocket.latest.close();
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(screen.state.stillTrying).toBe(false);
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(screen.state.stillTrying).toBe(true);
+    expect(screen.state.cantOpen).toBeNull();
+
+    FakeSocket.latest.open();
+    FakeSocket.latest.say(roomOpened);
+    expect(screen.state.stillTrying).toBe(false);
+    expect(screen.state.room?.code).toBe("ABCD");
+  });
+
+  test("Try now opens a fresh socket at once, without waiting out the pause between tries", async () => {
+    siteIs(workingSite);
+    const screen = newScreen();
+    await screen.begin();
+    for (let i = 0; i < 5; i++) {
+      FakeSocket.latest.close();
+      await vi.advanceTimersByTimeAsync(10_000);
+    }
+    FakeSocket.latest.close();
+    const tries = FakeSocket.all.length;
+    screen.tryNow();
+    expect(FakeSocket.all).toHaveLength(tries + 1);
+    FakeSocket.latest.open();
+    expect(FakeSocket.latest.sent).toEqual([{ type: "openRoom", v: 2 }]);
+  });
+
+  test("a socket that opens but hears nothing back is still trying too", async () => {
+    siteIs(workingSite);
+    const screen = newScreen();
+    await screen.begin();
+    FakeSocket.latest.open();
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(screen.state.stillTrying).toBe(true);
+  });
+
+  test("a new Room, after the last one is gone, gets its few seconds again before the Host is told", async () => {
+    siteIs(workingSite);
+    const screen = newScreen();
+    await screen.begin();
+    FakeSocket.latest.open();
+    FakeSocket.latest.say(roomOpened);
+    FakeSocket.latest.say({ type: "closed", reason: "hostClosed" });
+    screen.openNewRoom();
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(screen.state.stillTrying).toBe(false);
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(screen.state.stillTrying).toBe(true);
+  });
+
+  test("a closed page doesn't tell anyone it is still trying", async () => {
+    siteIs(workingSite);
+    const screen = newScreen();
+    await screen.begin();
+    screen.close();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(screen.state.stillTrying).toBe(false);
+  });
+});
+
 describe("a Screen page that is closed", () => {
   test("before the site answered: it opens no Room", async () => {
     siteIs(workingSite);

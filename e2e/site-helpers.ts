@@ -136,6 +136,62 @@ export async function scribble(phone: Page): Promise<void> {
 /** Sixteen characters each, the longest a name may be; the first comes twice, so one gets " (2)". */
 export const LONG_NAMES = ["Alexandria Jones", "Bartholomew Ross", "Christopherson B", "Dorothea Marquez", "Evangeline Pratt", "Fitzgerald Moore", "Guinevere Holmes", "Alexandria Jones"];
 
+/** A full Room: sixteen names of sixteen characters, "Alexandria Jones" twice. */
+export const SIXTEEN_LONG_NAMES = [...LONG_NAMES, "Henrietta Clarke", "Isabella Montoya", "Jonathan Whitley", "Kristoffer Lunde", "Leopoldine Marsh", "Maximilian Ortiz", "Nathaniel Brooks", "Octavia Fairbank"];
+
+/**
+ * How the Screen's Lobby sits in the window: every element that reaches outside it, whether the page
+ * scrolls, the smallest text in real pixels, and each Seat's name as it is seen whole. A name is
+ * whole when its strip shows all of it (nothing cut off, no "…") and no line of it is under the
+ * Seat's remove button. The strips' slight tilt is taken off while measuring.
+ */
+export async function lobbyReport(screen: Page): Promise<{ outside: string[]; scrolls: boolean; smallestTextPx: number; wholeNames: string[]; cutNames: string[] }> {
+  await screen.waitForTimeout(150);
+  return screen.evaluate(() => {
+    const page = document.querySelector(".page.screen-lobby")!;
+    const outside: string[] = [];
+    let smallestTextPx = Infinity;
+    for (const element of [page, ...page.querySelectorAll("*")]) {
+      const whole = element.getBoundingClientRect();
+      if (whole.width === 0 && whole.height === 0) continue;
+      // Only the part not hidden by a list that scrolls inside itself (the Games) is on the Screen.
+      const box = { left: whole.left, top: whole.top, right: whole.right, bottom: whole.bottom };
+      for (let up = element.parentElement; up !== null && up !== page.parentElement; up = up.parentElement) {
+        if (getComputedStyle(up).overflowY === "visible") continue;
+        const clip = up.getBoundingClientRect();
+        box.left = Math.max(box.left, clip.left);
+        box.top = Math.max(box.top, clip.top);
+        box.right = Math.min(box.right, clip.right);
+        box.bottom = Math.min(box.bottom, clip.bottom);
+      }
+      if (box.right <= box.left || box.bottom <= box.top) continue;
+      if (box.left < -0.5 || box.top < -0.5 || box.right > innerWidth + 0.5 || box.bottom > innerHeight + 0.5) outside.push(`${element.tagName.toLowerCase()}.${element.getAttribute("class") ?? ""}`);
+      const hasText = [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "");
+      if (hasText && element.closest("svg") === null) smallestTextPx = Math.min(smallestTextPx, parseFloat(getComputedStyle(element).fontSize));
+    }
+    const scrolls = document.documentElement.scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1;
+    const wholeNames: string[] = [];
+    const cutNames: string[] = [];
+    for (const seat of page.querySelectorAll<HTMLElement>(".screen-seat")) {
+      const strip = seat.querySelector<HTMLElement>(".seat-strip")!;
+      const remove = seat.querySelector(".screen-seat-remove")!;
+      const tilt = strip.style.transform;
+      strip.style.transform = "none";
+      const box = strip.getBoundingClientRect();
+      const button = remove.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(strip);
+      const lines = [...range.getClientRects()].filter((line) => line.width > 0);
+      const inside = lines.every((line) => line.left >= box.left - 1 && line.right <= box.right + 1 && line.top >= box.top - 1 && line.bottom <= box.bottom + 1);
+      const underButton = lines.some((line) => line.right > button.left + 1 && line.left < button.right - 1 && line.bottom > button.top + 1 && line.top < button.bottom - 1);
+      const fits = strip.scrollWidth <= strip.clientWidth + 1 && strip.scrollHeight <= strip.clientHeight + 1;
+      strip.style.transform = tilt;
+      (inside && !underButton && fits ? wholeNames : cutNames).push(strip.textContent ?? "");
+    }
+    return { outside, scrolls, smallestTextPx: Math.round(smallestTextPx * 10) / 10, wholeNames, cutNames };
+  });
+}
+
 /**
  * How the Screen's View sits in the window: every element that reaches outside the visible area
  * (the space above the Host's bar), the stage's scale, and the smallest text there in real pixels
