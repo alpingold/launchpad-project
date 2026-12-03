@@ -124,7 +124,7 @@ function fakeIframe(): unknown {
   return { contentWindow, setAttribute() {}, remove() {} };
 }
 
-const listing = { id: "counts", title: "Counts", players: { min: 2, max: 4 }, madeBy: "Official" };
+const listing = { id: "counts", title: "Counts", players: { min: 2, max: 4 }, madeBy: "Official", description: "Count things." };
 /** The same Game as the Library's list (/api/library) gives it: `playId` is what a Match is started with. */
 const inLibrary = { id: "counts", playId: "counts", title: "Counts", players: { min: 2, max: 4 }, description: "Count things.", creator: null, madeBy: "Official", publishedAt: null, votes: 0, plays: 3 };
 
@@ -313,12 +313,12 @@ describe("opening a Room", () => {
     expect(screen.state.games).toEqual([listing]);
   });
 
-  test("the Lobby lists the Library's Games: an uploaded one by its published Version's id, with its Creator's name", async () => {
+  test("the Lobby lists the Library's Games: an uploaded one by its published Version's id, with its Creator's name and its description", async () => {
     const uploaded = { id: "g1", playId: "g1-v2", title: "Best Word", players: { min: 3, max: 8 }, look: { font: "rounded" }, description: "Words.", creator: "Ada", madeBy: "AI-made", publishedAt: 100, votes: 0, plays: 0 };
     siteIs((path) => (path === "/api/library" ? answer([inLibrary, uploaded]) : workingSite(path)));
     const screen = newScreen();
     await screen.begin();
-    expect(screen.state.games).toEqual([listing, { id: "g1-v2", title: "Best Word", players: { min: 3, max: 8 }, look: { font: "rounded" }, creator: "Ada", uploaded: true, madeBy: "AI-made" }]);
+    expect(screen.state.games).toEqual([listing, { id: "g1-v2", title: "Best Word", players: { min: 3, max: 8 }, look: { font: "rounded" }, creator: "Ada", uploaded: true, madeBy: "AI-made", description: "Words." }]);
   });
 
   test("a site that answers with an error, for its config or its Games: the Host is told, and no Room is asked for", async () => {

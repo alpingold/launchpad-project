@@ -327,6 +327,8 @@ a { color: inherit; text-underline-offset: 3px; }
 .screen-chosen-row { display: flex; align-items: flex-end; justify-content: space-between; gap: calc(16 * var(--site-u)); margin-top: calc(8 * var(--site-u)); }
 .screen-chosen-row > div { min-width: 0; }
 .screen-chosen-name { margin: 0; font: 900 calc(42 * var(--site-u)) / 0.95 var(--site-display); text-transform: uppercase; overflow-wrap: anywhere; }
+/* The chosen Game's description: three lines at most, so a long one can't push the Lobby off the Screen. */
+.screen-chosen-about { margin: calc(8 * var(--site-u)) 0 0; font-size: calc(17 * var(--site-u)); line-height: 1.3; color: var(--site-quiet-ink); white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 .screen-need { margin: calc(8 * var(--site-u)) 0 0; font-size: calc(20 * var(--site-u)); line-height: 1.25; }
 .screen-need b { color: var(--site-accent); font-weight: 600; }
 .screen-start { flex: none; font: 900 calc(40 * var(--site-u)) / 1 var(--site-display); letter-spacing: var(--site-letters-5); text-transform: uppercase; padding: calc(18 * var(--site-u)) calc(30 * var(--site-u)) calc(16 * var(--site-u)); border-radius: var(--site-radius); color: var(--site-on-accent); background: var(--site-accent); border: calc(3 * var(--site-u)) solid var(--site-accent); cursor: pointer; }

@@ -11,27 +11,37 @@ const SIZES = [
   { name: "1080p", width: 1920, height: 1080, smallestTextPx: 21 },
 ] as const;
 
-test("the Screen's Lobby fits the window at 720p and 1080p with 16 Players of the longest names, every name whole", async ({ context, another }) => {
+/** The longest descriptions a Game can have (300 characters, server/src/games.ts): one of long words, one of many short lines. */
+const LONGEST_DESCRIPTIONS = ["Everyone writes one extraordinarily wordy answer, then votes for the best. ".repeat(5).slice(0, 300), Array.from({ length: 60 }, (_, i) => `Ln ${i}`).join("\n").slice(0, 300)];
+
+test("the Screen's Lobby fits the window at 720p and 1080p with 16 Players of the longest names, every name whole, and the longest description chosen", async ({ context, another }) => {
   test.setTimeout(180_000);
   // A Library of a dozen Games, whatever the tests before this one published: the list scrolls in its place.
   await context.route("**/api/library", async (route) => {
     const listing = (await (await route.fetch()).json()) as { id: string; title: string }[];
     const dozen = Array.from({ length: 12 }, (_, i) => listing.map((game) => ({ ...game, id: `${game.id}-${i}`, title: `${game.title} ${i}` }))).flat().slice(0, 12);
-    await route.fulfill({ json: dozen });
+    await route.fulfill({ json: dozen.map((game, i) => ({ ...game, description: LONGEST_DESCRIPTIONS[i % 2] })) });
   });
   const { screen, code } = await openScreen(context);
   for (const name of SIXTEEN_LONG_NAMES) await joinPhone(another, code, name);
   await expect(screen.locator(".screen-seat")).toHaveCount(16);
+  // The way home sits with the Lobby's foot.
+  await expect(screen.locator(".screen-lobby .site-foot").getByRole("link", { name: "Home", exact: true })).toHaveAttribute("href", "/");
   // The second "Alexandria Jones" is told apart by the server.
   const expected = [...SIXTEEN_LONG_NAMES.slice(0, 7), "Alexandria Jones (2)", ...SIXTEEN_LONG_NAMES.slice(8)];
-  for (const size of SIZES) {
-    await screen.setViewportSize({ width: size.width, height: size.height });
-    const report = await lobbyReport(screen);
-    expect(report.cutNames, `names cut at ${size.name}`).toEqual([]);
-    expect(report.wholeNames, `whole names at ${size.name}`).toEqual(expected);
-    expect(report.outside, `outside the window at ${size.name}`).toEqual([]);
-    expect(report.scrolls, `the Lobby scrolls at ${size.name}`).toBe(false);
-    expect(report.smallestTextPx, `the smallest text in the Lobby at ${size.name}`).toBeGreaterThanOrEqual(size.smallestTextPx);
+  for (const [chosen, game] of (await screen.locator(".screen-game").all()).slice(0, 2).entries()) {
+    await game.click();
+    await expect(screen.locator(".screen-chosen-about")).toBeVisible();
+    for (const size of SIZES) {
+      const at = `${size.name}, with description ${chosen + 1} chosen`;
+      await screen.setViewportSize({ width: size.width, height: size.height });
+      const report = await lobbyReport(screen);
+      expect(report.cutNames, `names cut at ${at}`).toEqual([]);
+      expect(report.wholeNames, `whole names at ${at}`).toEqual(expected);
+      expect(report.outside, `outside the window at ${at}`).toEqual([]);
+      expect(report.scrolls, `the Lobby scrolls at ${at}`).toBe(false);
+      expect(report.smallestTextPx, `the smallest text in the Lobby at ${at}`).toBeGreaterThanOrEqual(size.smallestTextPx);
+    }
   }
   // The remove buttons still work, each named for its Player: the duplicate goes, the first stays.
   await screen.getByRole("button", { name: "Remove Alexandria Jones (2)", exact: true }).click();
@@ -67,6 +77,8 @@ test("the Screen's View fits the window at 720p and 1080p, with 8 Players and th
   // Sum It Up: writing, voting (seven 24-letter words each), the round's results.
   await startGame(screen, "Sum It Up");
   await expect(screen.getByText("Sum it up in one word")).toBeVisible();
+  // During a Match the band is as it was: no way home beside Stop.
+  await expect(screen.getByRole("link", { name: "Home", exact: true })).toHaveCount(0);
   await fits("Sum It Up, writing");
   for (const [i, phone] of phones.entries()) {
     await phone.locator(".kit-text-input input").fill(`${"abcdefgh"[i]}extraordinarilywordyxyz`.slice(0, 24));

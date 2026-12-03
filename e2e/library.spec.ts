@@ -152,6 +152,8 @@ test("an Official game's page, and hosting it from there", async ({ context, ano
   await expect(report.getByText("hello@boilergames.party", { exact: true })).toBeVisible();
   await page.clock.install();
   await page.getByRole("link", { name: "Host this Game" }).click();
+  // The Lobby says what the chosen Game is, in the Library's words.
+  await expect(page.getByRole("region", { name: "Chosen" })).toContainText(/everyone sums it up in one word/);
   await hostWithPhones(page, another, "Sum It Up");
 });
 

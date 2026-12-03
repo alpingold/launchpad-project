@@ -189,7 +189,7 @@ export function Lobby({
   const need = chosen === null ? null : needs(chosen.players, count);
   const result = room.lastMatch;
   return (
-    <PageShell name="screen-lobby" foot="close">
+    <PageShell name="screen-lobby" foot="close" homeInFoot>
       <div className="screen-lobby-sides" data-result={result !== null}>
         <div className="screen-side">
           <header className="screen-code">
@@ -251,6 +251,8 @@ export function Lobby({
               ) : (
                 <div>
                   <p className="screen-chosen-name">{chosen.title}</p>
+                  {/* Cut to a few lines if long (pages.css): the Lobby must still fit the Screen. */}
+                  {chosen.description === undefined || chosen.description === "" ? null : <p className="screen-chosen-about">{chosen.description}</p>}
                   <p className="screen-need">
                     {need.line} {need.more === null ? null : <b>{need.more}</b>}
                   </p>

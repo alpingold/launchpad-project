@@ -89,6 +89,24 @@ test("the chosen Game can be started when the Players fit it, and says what it n
   expect(words(tooFew)).toContain("Needs 8 Players. 5 more to start.");
 });
 
+test("the chosen Game's description is under its title in the Chosen panel", () => {
+  const described = games.map((game) => (game.id === "hot-takes" ? { ...game, description: "Everyone answers the same prompt, then votes for the spiciest take." } : game));
+  const chosen = /<section [^>]*aria-label="Chosen".*?<\/section>/.exec(draw({ games: described, chosenId: "hot-takes" }))?.[0] ?? "";
+  expect(words(chosen)).toContain("Hot Takes Everyone answers the same prompt, then votes for the spiciest take. Takes 3 to 8 Players.");
+});
+
+test("a Game with no description shows none, and a Creator's own Version without one is tried out as before", () => {
+  const plain = /<section [^>]*aria-label="Chosen".*?<\/section>/.exec(draw({ games: games.map((game) => ({ ...game, description: "" })), chosenId: "hot-takes" }))?.[0] ?? "";
+  expect(plain).not.toContain("screen-chosen-about");
+  expect(words(plain)).toContain("Hot Takes Takes 3 to 8 Players.");
+
+  const trying: GameListing = { id: "v-mine", title: "Best Word", players: { min: 2, max: 8 }, creator: "Ada", uploaded: true };
+  const mine = /<section [^>]*aria-label="Trying out".*?<\/section>/.exec(draw({ trying, chosenId: "v-mine" }))?.[0] ?? "";
+  expect(mine).not.toContain("screen-chosen-about");
+  expect(words(mine)).toContain("Best Word Takes 2 to 8 Players. 3 are here. Your Version");
+  expect(mine).toMatch(/<button [^>]*aria-label="Start Best Word"/);
+});
+
 test("what a Game needs, in words", () => {
   expect(needs({ min: 3, max: 8 }, 2)).toEqual({ fits: false, line: "Needs 3 Players.", more: "1 more to start." });
   expect(needs({ min: 3, max: 8 }, 9)).toEqual({ fits: false, line: "Takes at most 8 Players.", more: "1 too many." });
@@ -115,6 +133,18 @@ test("the last Match's result shows the winner and every score, each Player in t
   expect(strip(result, "Ava K.")).toBe('<span class="seat-strip" style="--seat:var(--site-seat-5)">Ava K.');
   // The Room Code stays on the Screen for anyone who joins between Matches.
   expect(html).toContain('aria-label="Room Code">FWKP<');
+});
+
+test("the Lobby's foot has a way home, beside Privacy", () => {
+  const foot = /<footer [^>]*>.*?<\/footer>/.exec(draw())?.[0] ?? "";
+  expect(foot).toContain('<a href="/">Home</a>');
+  expect(foot).toContain('<a href="/privacy">Privacy</a>');
+});
+
+test("a phone's page has no Home link in its foot: only the Lobby's has one", () => {
+  const state: PhoneState = { phase: "seated", room, seatId: "s1", view: null, timerEndsAt: null, online: true, notice: null };
+  const phone = renderToStaticMarkup(<Phone state={state} onJoin={nothing} onAct={nothing} onLeave={nothing} onTryNow={nothing} />);
+  expect(phone).not.toContain(">Home</a>");
 });
 
 test("the Lobby has no Stop the Match button", () => {

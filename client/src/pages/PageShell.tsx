@@ -18,6 +18,7 @@ export function PageShell({
   back,
   title,
   foot = "wide",
+  homeInFoot = false,
   children,
 }: {
   /** The page's own class, beside "page": what its styles and the browser tests find it by. */
@@ -36,6 +37,8 @@ export function PageShell({
    * "none": a page that only says one thing while it waits.
    */
   foot?: "wide" | "close" | "none";
+  /** A quiet link to the home page, first in the foot: for the Screen's Lobby, which has no top bar. */
+  homeInFoot?: boolean;
   children?: ReactNode;
 }) {
   const top = (
@@ -61,6 +64,7 @@ export function PageShell({
       )}
       {foot === "none" ? null : (
         <footer className={foot === "close" ? "site-foot site-foot-close" : "site-foot"}>
+          {homeInFoot ? <a href="/">Home</a> : null}
           <a href="/privacy">Privacy</a>
           <ReportProblem />
         </footer>
