@@ -89,7 +89,7 @@ test("the chosen Game can be started when the Players fit it, and says what it n
   expect(words(tooFew)).toContain("Needs 8 Players. 5 more to start.");
 });
 
-test("the chosen Game's description is under its title in the Chosen panel", () => {
+test("the chosen Game's description is under its title in the chosen panel", () => {
   const described = games.map((game) => (game.id === "hot-takes" ? { ...game, description: "Everyone answers the same prompt, then votes for the spiciest take." } : game));
   const chosen = /<section [^>]*aria-label="Chosen".*?<\/section>/.exec(draw({ games: described, chosenId: "hot-takes" }))?.[0] ?? "";
   expect(words(chosen)).toContain("Hot Takes Everyone answers the same prompt, then votes for the spiciest take. Takes 3 to 8 Players.");
