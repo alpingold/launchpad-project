@@ -175,6 +175,8 @@ export default defineGame<State, Action>({
     const gardener = players.find((p) => p.id === active(state));
     return {
       parts: [
+        // Every phone counts down the turn with the Screen's timer, so the next gardener sees theirs coming.
+        ...(full(state) ? [] : [{ kind: "timer" as const }]),
         mine
           ? { kind: "text", size: "big", tone: "accent", text: "Your turn: tap an empty plot" }
           : full(state)

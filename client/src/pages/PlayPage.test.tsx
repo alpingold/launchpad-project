@@ -1,5 +1,6 @@
 // What a phone shows in a Room, outside a Match: the Lobby, a latecomer's wait, the last Match's
-// result, and the lost-connection notice. (A browser test plays a Match on real phones.)
+// result, and the lost-connection notice; and, in a Match, that the phone's countdown is the Match's
+// timer. (A browser test plays a Match on real phones.)
 import type { Room } from "@boilergames/protocol";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
@@ -131,4 +132,10 @@ test("with no Game chosen yet, the Lobby says the Host is picking one", () => {
 test("after a Match, the result also names the Game chosen for the next one", () => {
   const said = words(draw(seated({ room: { ...room, chosen: "Allotments", lastMatch: { title: "Hot Takes", reason: "finished", scores: { s19: 3 } } } })));
   expect(said).toContain("Chosen Allotments");
+});
+
+test("during a Match, a timer Part on the phone counts down to the end of the Match's timer the phone was sent", () => {
+  const timerEndsAt = Date.now() + 30_000;
+  const html = draw(seated({ room: { ...room, match: { gameId: "g", title: "Hot Takes", look: {} } }, view: { parts: [{ kind: "timer" }] }, timerEndsAt }));
+  expect(html).toContain('role="timer" aria-label="30 seconds left"');
 });

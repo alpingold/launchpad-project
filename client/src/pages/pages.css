@@ -285,8 +285,9 @@ a { color: inherit; text-underline-offset: 3px; }
 .page.screen-lobby { max-width: none; min-height: 100%; box-sizing: border-box; padding: calc(26 * var(--site-u)) calc(30 * var(--site-u)) calc(12 * var(--site-u)) calc(34 * var(--site-u)); gap: calc(10 * var(--site-u)); font-size: calc(16 * var(--site-u)); }
 .screen-lobby-sides { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) calc(420 * var(--site-u)); gap: calc(28 * var(--site-u)); }
 .screen-side { display: flex; flex-direction: column; min-width: 0; }
-/* The Games' side is never taller than the window: a long list scrolls inside itself. */
-.screen-side-games { max-height: calc(100vh - 64 * var(--site-u)); }
+/* The Games' side is never taller than the Players' side (it adds no height of its own, then fills
+   the row), so a long list scrolls inside itself instead of pushing the page past the window. */
+.screen-side-games { height: 0; min-height: 100%; }
 .screen-lobby .site-label { font-size: calc(19 * var(--site-u)); letter-spacing: 0.16em; }
 .screen-lobby .page-notice { margin-top: calc(12 * var(--site-u)); }
 .screen-code p { margin: 0; }
@@ -297,17 +298,19 @@ a { color: inherit; text-underline-offset: 3px; }
 .screen-seat-head { display: flex; align-items: baseline; justify-content: space-between; margin: calc(26 * var(--site-u)) 0 calc(12 * var(--site-u)); padding-top: calc(16 * var(--site-u)); border-top: var(--site-thick) solid var(--site-line); }
 .screen-count { margin: 0; font: 800 calc(30 * var(--site-u)) / 1 var(--site-display); letter-spacing: var(--site-letters-3); }
 .screen-count i { font-style: normal; color: var(--site-quiet-ink); }
-.screen-seats { list-style: none; margin: 0; padding: 0; flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(11 * var(--site-u)) calc(12 * var(--site-u)); align-content: space-between; }
-.screen-seats li { height: calc(50 * var(--site-u)); position: relative; min-width: 0; box-sizing: border-box; }
-.screen-seat .seat-strip { display: block; height: 100%; padding: 0 calc(40 * var(--site-u)) 0 calc(12 * var(--site-u)); font-size: calc(23 * var(--site-u)); line-height: calc(50 * var(--site-u)); }
+.screen-seats { list-style: none; margin: 0; padding: 0; flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(10 * var(--site-u)) calc(8 * var(--site-u)); align-content: space-between; }
+.screen-seats li { min-height: calc(46 * var(--site-u)); position: relative; min-width: 0; box-sizing: border-box; display: flex; }
+/* Every Player's whole name: one that doesn't fit a line wraps (16 letters and a "(2)" take two), and
+   a strip grows rather than cut a name that needs three. */
+.screen-seat .seat-strip { flex: 1; display: flex; align-items: center; padding: calc(4 * var(--site-u)) calc(30 * var(--site-u)) calc(4 * var(--site-u)) calc(10 * var(--site-u)); font-size: calc(16 * var(--site-u)); line-height: 1.08; white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
 .screen-seat:nth-child(odd) .seat-strip { transform: rotate(-0.9deg); }
 .screen-seat:nth-child(3n) .seat-strip { transform: rotate(0.8deg); }
-.screen-seat-remove { position: absolute; right: calc(7 * var(--site-u)); top: calc(11 * var(--site-u)); width: calc(28 * var(--site-u)); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: var(--site-strip-shade); display: grid; place-items: center; cursor: pointer; }
+.screen-seat-remove { position: absolute; right: calc(5 * var(--site-u)); top: calc(50% - 11 * var(--site-u)); width: calc(22 * var(--site-u)); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: var(--site-strip-shade); display: grid; place-items: center; cursor: pointer; }
 .screen-seat-remove svg { width: 46%; stroke: var(--site-on-accent); stroke-width: 3; stroke-linecap: round; }
 /* A Player who is away: their strip goes grey and says so, until their phone is back. */
 .screen-seat[data-connected="false"] .seat-strip { background: var(--site-away); color: var(--site-on-away); text-decoration: line-through; }
 .screen-seat[data-connected="false"] .screen-seat-remove svg { stroke: var(--site-on-away); }
-.screen-seat small { position: absolute; right: calc(30 * var(--site-u)); top: calc(-9 * var(--site-u)); z-index: 2; font: 600 calc(14 * var(--site-u)) / 1 var(--site-body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--site-on-accent); background: var(--site-ink); padding: calc(4 * var(--site-u)) calc(7 * var(--site-u)) calc(3 * var(--site-u)); border-radius: var(--site-radius-small); }
+.screen-seat small { position: absolute; right: calc(30 * var(--site-u)); top: calc(-14 * var(--site-u)); z-index: 2; font: 600 calc(14 * var(--site-u)) / 1 var(--site-body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--site-on-accent); background: var(--site-ink); padding: calc(4 * var(--site-u)) calc(7 * var(--site-u)) calc(3 * var(--site-u)); border-radius: var(--site-radius-small); }
 .screen-seat-empty { border: var(--site-thick) dashed var(--site-line); border-radius: var(--site-radius-small); }
 .screen-pick { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .screen-games { list-style: none; margin: calc(14 * var(--site-u)) 0 0; padding: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: calc(7 * var(--site-u)); }
@@ -640,9 +643,11 @@ a { color: inherit; text-underline-offset: 3px; }
   /* A Host who opened the Room on a phone anyway: one column, and a unit that suits a narrow window. */
   .page.screen-lobby { --site-u: calc(100vw / 500); }
   .screen-lobby-sides { grid-template-columns: minmax(0, 1fr); }
-  .screen-side-games { max-height: none; }
+  .screen-side-games { height: auto; min-height: 0; }
   .screen-seats { grid-template-columns: repeat(2, minmax(0, 1fr)); flex: none; }
   .screen-seat-empty:nth-child(n + 5) { display: none; }
+  .screen-seats li { min-height: calc(56 * var(--site-u)); }
+  .screen-seat .seat-strip { font-size: calc(21 * var(--site-u)); }
   .screen-games { overflow-y: visible; }
   .screen-scores { grid-template-columns: 1fr; }
   /* The pages under the site's top bar: one column, buttons the width of the page. */

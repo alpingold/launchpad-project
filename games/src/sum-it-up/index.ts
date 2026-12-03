@@ -180,24 +180,28 @@ export default defineGame<State, Action>({
   },
 
   controller(state, player, players) {
+    // While Players write or vote, every phone counts down the same timer as the Screen, so nobody
+    // has to look up to see the time left. It goes first, above the keyboard.
+    const timer = { kind: "timer" as const };
     switch (state.phase.kind) {
       case "writing":
-        if (player.id in state.words) return { parts: [{ kind: "text", text: `You wrote "${state.words[player.id] ?? ""}". Waiting for the others.` }] };
+        if (player.id in state.words) return { parts: [timer, { kind: "text", text: `You wrote "${state.words[player.id] ?? ""}". Waiting for the others.` }] };
         return {
           parts: [
+            timer,
             { kind: "text", text: state.prompts[state.round] ?? "", size: "big" },
             { kind: "textInput", action: { type: "write" }, placeholder: "One word", maxLength: MAX_WORD },
           ],
         };
       case "voting": {
-        if (player.id in state.votes) return { parts: [{ kind: "text", text: "Vote counted." }] };
+        if (player.id in state.votes) return { parts: [timer, { kind: "text", text: "Vote counted." }] };
         const options = choices(state, player.id, players);
-        if (options.length === 0) return { parts: [{ kind: "text", text: "Nothing to vote for this time." }] };
+        if (options.length === 0) return { parts: [timer, { kind: "text", text: "Nothing to vote for this time." }] };
         const buttons: ButtonPart<Action>[] = options.map((p) => ({ kind: "button", label: state.words[p.id] ?? "", action: { type: "vote", for: p.id } }));
         // Two buttons side by side, so eight words still fit a phone without scrolling.
         const rows: ControllerPart<Action>[] = [];
         for (let i = 0; i < buttons.length; i += 2) rows.push({ kind: "row", parts: buttons.slice(i, i + 2) });
-        return { parts: [{ kind: "text", text: "Which word sums it up best?" }, ...rows] };
+        return { parts: [timer, { kind: "text", text: "Which word sums it up best?" }, ...rows] };
       }
       case "results":
         return { parts: [{ kind: "text", text: "Look at the Screen." }] };
