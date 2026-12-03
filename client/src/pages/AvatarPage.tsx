@@ -5,9 +5,9 @@
 // is pressed. Nothing is saved until "Save Avatar": the server then checks the seven choices again
 // (server/src/avatars.ts). "Random" rolls all seven. Nothing is uploaded: there is no file to choose.
 //
-// On a phone it is one column for one thumb: the preview stays at the top of the window while the
-// rows scroll under it, every choice is a button large enough to press, and Save is the last
-// thing, the width of the page.
+// On a phone it is one column for one thumb: the preview stays at the top of the window and Save
+// at its bottom while the rows scroll between them, every choice is a button large enough to
+// press, and Save is the width of the page.
 import { useEffect, useState } from "react";
 import { saveAvatar, whoIsSignedIn, type Me } from "../account/account-api.js";
 import { AVATAR_PARTS, AvatarDrawn, randomAvatar, sameAvatar, type Avatar } from "../avatar/Avatar.js";
