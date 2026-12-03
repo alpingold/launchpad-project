@@ -346,7 +346,7 @@ async function shootBoth(page: Page, name: string): Promise<void> {
   await page.setViewportSize(LAPTOP.viewport);
 }
 
-test("screenshots, the Library and the Creator's pages: signing in, My Games, a Game, the AI maker, privacy", async ({ another }, info) => {
+test("screenshots, the Library and the Creator's pages: signing in, My Games, a Game, the AI maker, privacy, the account", async ({ another }, info) => {
   test.setTimeout(300_000);
   const page = await (await another("creator-pages", LAPTOP)).newPage();
   const { email, name } = someone(info.project.name);
@@ -453,4 +453,21 @@ test("screenshots, the Library and the Creator's pages: signing in, My Games, a 
   await shootBoth(page, "profile");
   await page.goto(`${APP}/privacy`);
   await shootBoth(page, "privacy");
+
+  // The account: the name and description, then the Profile card; the Avatar's editor, and on a phone
+  // the window itself mid-scroll, where Save Avatar stays pinned; the home page signed in, with its top bar.
+  await page.goto(`${APP}/account`);
+  await expect(page.getByRole("heading", { name: "Your Profile" })).toBeVisible();
+  await shootBoth(page, "account");
+  await page.goto(`${APP}/account/avatar`);
+  await expect(page.getByRole("button", { name: "Save Avatar" })).toBeVisible();
+  await shootBoth(page, "account-avatar");
+  await page.setViewportSize(PHONE.viewport);
+  await page.getByRole("button", { name: "Random" }).click();
+  await page.getByRole("group", { name: "Mouth", exact: true }).scrollIntoViewIfNeeded();
+  await shoot(page, "account-avatar-phone-scrolled");
+  await page.setViewportSize(LAPTOP.viewport);
+  await page.goto(APP);
+  await expect(page.locator(".home-card").first()).toBeVisible();
+  await shootBoth(page, "home-signed-in");
 });
