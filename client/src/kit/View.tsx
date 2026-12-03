@@ -3,6 +3,7 @@
  * every View with the SDK's checker before it gets here; this file only draws.
  */
 import type { ControllerPart, ControllerView, Look, ScreenView } from "@boilergames/sdk/v1";
+import { withDefaults } from "@boilergames/sdk/v1/check";
 import "./fonts.css";
 import "./kit.css";
 import { lookFont, lookStyle, SINGLE_WEIGHT_FONTS } from "./look-style.js";
@@ -23,7 +24,7 @@ export interface ViewProps {
 }
 
 export function View({ view, look, names, timerEndsAt, onAction, kind }: ViewProps) {
-  const context: PartContext = { names, onAction, timerEndsAt };
+  const context: PartContext = { names, onAction, timerEndsAt, look: withDefaults(look) };
   return (
     <div className="kit-view" data-kind={kind} data-single-weight={SINGLE_WEIGHT_FONTS.has(lookFont(look)) ? "" : undefined} style={lookStyle(look)}>
       {(view.parts as readonly ControllerPart<unknown>[]).map((part, i) => (

@@ -167,7 +167,7 @@ describe("a Generation, from idea to a published Game", () => {
     const ada = await creator("ada@purdue.edu");
     const failed = await call("POST", GENERATIONS_PATH, { body: { idea: `Something ${FAKE_FAIL}` }, cookie: ada });
     const done = await until(ada, String(failed.body["id"]), (generation) => generation["state"] === "failed");
-    expect(done["reason"]).toMatch(/^The AI couldn't write a usable Concept in 3 tries/);
+    expect(done["reason"]).toBe("The AI couldn't write a usable Concept in 3 tries.");
     expect(done["gameId"]).toBeNull();
 
     const other = await call("POST", GENERATIONS_PATH, { body: { idea: "Taps" }, cookie: ada });
