@@ -105,7 +105,8 @@ run there again.
 
 The AI maker (a Creator's idea made into a Game, with their own Purdue GenAI Studio key; ADR 0008)
 needs three settings, and the Playtest. `GENAI_BASE_URL` and `GENAI_MODEL` say which model it asks:
-GenAI Studio is `https://genai.rcac.purdue.edu/api`, and `qwen3.8:27b` is the model measured so far.
+GenAI Studio is `https://genai.rcac.purdue.edu/api`. The eval's default model is `qwen3.8:27b`, but
+the one full live run so far used `gpt-oss:120b` (below).
 `KEY_SECRET_FILE` is a file holding the secret Creators' keys are encrypted with, 64 hexadecimal
 characters made with `openssl rand -hex 32`. Without all three (or without a Playtest) the maker is
 off: its pages say it isn't available yet and its routes refuse, and a Creator can still see and
@@ -126,6 +127,12 @@ out of the shell's history), spends that key on 12 Games, and is the owner's dec
 sends the key only to a `purdue.edu` https address, and stops at a rejected key or an outage. Each
 failed call in the report says why: its HTTP status, how long it took, whether the 2-minute idle
 limit or the 20-minute overall limit fired, and how much of the answer had arrived.
+
+The one full live run so far: 3 December 2026, release 2863ef1, model `gpt-oss:120b`. 9 of the 12
+ideas passed, in 51 minutes and 67 asks (25 Builds, 24 type fixes, no failed calls); the slowest idea
+took about 10 minutes and none needed more than 8 asks. The three that failed each ask Players to
+type a number, and the Playtest's simulated Players only ever type letters, so no such Game could
+pass. One run is a first measurement, not a settled number.
 
 The server also serves the Game frame on the next port up (http://localhost:3001/v1/), from
 `client/dist-frame`, which `npm run build` makes. It is built outside `client/dist` on purpose:
