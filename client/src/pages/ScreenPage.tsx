@@ -182,7 +182,7 @@ export function Lobby({
   const need = chosen === null ? null : needs(chosen.players, count);
   const result = room.lastMatch;
   return (
-    <PageShell name="screen-lobby" foot="close" homeInFoot>
+    <PageShell name="screen-lobby" foot="close with home">
       <div className="screen-lobby-sides" data-result={result !== null}>
         <div className="screen-side">
           <header className="screen-code">
