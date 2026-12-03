@@ -343,6 +343,12 @@ describe("the skeleton and the prompt", () => {
     expect(source).toContain("Tap * / to write");
   });
 
+  test("the skeleton imports the Part types and says how to build a list of Parts, the commonest type errors in the first live eval", () => {
+    const source = skeleton(CONCEPT);
+    expect(source).toMatch(/^import \{[^}]*type ControllerPart[^}]*type ScreenPart[^}]*\} from "@boilergames\/sdk\/v1";/);
+    expect(source).toContain("const parts: ScreenPart[] = []");
+  });
+
   test("the prompt has the rules, the types, the Playtest's checks and the Concept, and no example Game", () => {
     const [system, user] = buildMessages(CONCEPT);
     expect(system?.content).toContain("function defineGame<State, Action");

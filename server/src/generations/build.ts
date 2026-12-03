@@ -4,7 +4,9 @@
  *
  * - **The skeleton** is made from the Concept, never written by the model: the import, the `Phase`
  *   type (the Concept's phase ids), a state with `phase`, `about` filled in, and each function
- *   declared and left empty. It type-checks as it stands except for what is left to fill in.
+ *   declared and left empty. The import and one comment cover the commonest type errors in the
+ *   first full live eval: the Part types used without importing them, and pushing onto a View's
+ *   read-only parts list. It type-checks as it stands except for what is left to fill in.
  * - **The prompt:** the SDK's reference text (the rules and the types), how the Playtest will test
  *   the file, the Concept and the skeleton. It asks for the whole file in one code block. No example
  *   Game: an example is what every Game then copies (the owner's rule).
@@ -41,7 +43,7 @@ export function skeleton(concept: Concept): string {
   const phases = concept.phases.map((phase) => JSON.stringify(phase.id)).join(" | ");
   const phaseNotes = concept.phases.map((phase) => ` *   - ${phase.id}: ${commentSafe(phase.name)}`).join("\n");
   const about = JSON.stringify({ title: concept.title, players: concept.players, look: concept.look }, null, 2).replace(/\n/g, "\n  ");
-  return `import { defineGame, type Context, type ControllerView, type Player, type ScreenView, type Step } from "@boilergames/sdk/v1";
+  return `import { defineGame, type Context, type ControllerPart, type ControllerView, type Player, type ScreenPart, type ScreenView, type Step } from "@boilergames/sdk/v1";
 
 /**
  * The Concept's phases, in the order a Match goes through them. state.phase is always one of them:
@@ -66,6 +68,10 @@ export default defineGame<State, Action>({
   onAction(state: State, player: Player, action: Action, ctx: Context): Step<State> {},
 
   onLeave(state: State, player: Player, ctx: Context): Step<State> {},
+
+  // A View's parts list is read-only. To build one step by step, start a plain list,
+  // const parts: ScreenPart[] = [] (or ControllerPart<Action>[] on a phone), push onto it, then
+  // return { parts }.
 
   screen(state: State, players: readonly Player[]): ScreenView {},
 
