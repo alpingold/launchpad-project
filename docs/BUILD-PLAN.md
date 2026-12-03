@@ -77,8 +77,9 @@ the owner:
 - Step 6's second half: done once. Three runs with `qwen3.8:27b` on 2026-12-02 stopped early, the
   model not answering (GenAI Studio's own page showed the same). The fourth, with `gpt-oss:120b`
   on 2026-12-03, ran in full: 9 of 12 passed, 51 minutes, 67 asks, no failed calls. The three
-  failures ask Players to type a number, which the Playtest's simulated Players never do. Then
-  Step 7 (turning the AI maker on), with the owner choosing the model.
+  failures ask Players to type a number, which the Playtest's simulated Players then never did
+  (they now do, a third of the time). `qwen3.8:27b` is answering again and stays the model. Then
+  Step 7 (turning the AI maker on).
 - Step 9's last line: looking at each page on their own phone.
 - Step 14: the play-test night (the database was started again from the baseline on
   2026-12-02, and the owner is an Admin again).

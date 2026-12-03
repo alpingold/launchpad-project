@@ -131,8 +131,9 @@ limit or the 20-minute overall limit fired, and how much of the answer had arriv
 The one full live run so far: 3 December 2026, release 2863ef1, model `gpt-oss:120b`. 9 of the 12
 ideas passed, in 51 minutes and 67 asks (25 Builds, 24 type fixes, no failed calls); the slowest idea
 took about 10 minutes and none needed more than 8 asks. The three that failed each ask Players to
-type a number, and the Playtest's simulated Players only ever type letters, so no such Game could
-pass. One run is a first measurement, not a settled number.
+type a number, and the Playtest's simulated Players then only typed letters, so no such Game could
+pass (they now type a number a third of the time). One run is a first measurement, not a settled
+number.
 
 The server also serves the Game frame on the next port up (http://localhost:3001/v1/), from
 `client/dist-frame`, which `npm run build` makes. It is built outside `client/dist` on purpose:
