@@ -265,6 +265,36 @@ describe("what the transport does with messages that aren't messages", () => {
     expect((await back.next("roomOpened"))["type"]).toBe("roomOpened");
   });
 
+  test("an Action or a View nested thousands deep, well under the size limit, is refused with badMessage, and the server goes on", async () => {
+    // About 20 KB: JSON.parse takes it, but walking it or turning it back into text runs out of stack.
+    const deep = "[".repeat(10_000) + "]".repeat(10_000);
+    // Its own server: the shared one's Rooms-a-minute for 127.0.0.1 are spent by the other tests.
+    const own = createServer({ clientDist: join(root, "client"), gamesDist: join(root, "games"), siteOrigin: SITE, frameUrl: FRAME_URL });
+    await new Promise<void>((resolve) => own.http.listen(0, "127.0.0.1", resolve));
+    const at = `127.0.0.1:${(own.http.address() as AddressInfo).port}`;
+    try {
+      const screen = await Client.open({ at });
+      screen.send({ type: "openRoom", v: 2 });
+      const code = ((await screen.next("roomOpened"))["room"] as { code: string }).code;
+      const phone = await Client.open({ at });
+      phone.send({ type: "join", v: 2, code, name: "Ada" });
+      const seatId = (await phone.next("seated"))["seatId"] as string;
+      screen.send({ type: "startMatch", match: { gameId: "demo", title: "Demo", look: {} } });
+      await phone.next("room", 1);
+
+      phone.raw(`{"type":"action","action":${deep}}`);
+      expect(await phone.next("refused")).toEqual({ type: "refused", reason: "badMessage" });
+      screen.raw(`{"type":"views","views":{"${seatId}":${deep}},"timerMs":null}`);
+      expect(await screen.next("refused")).toEqual({ type: "refused", reason: "badMessage" });
+
+      // Both sockets are still seated, and the Room still works.
+      phone.send({ type: "action", action: { type: "tap" } });
+      expect(await screen.next("action")).toEqual({ type: "action", seatId, action: { type: "tap" } });
+    } finally {
+      await own.close();
+    }
+  });
+
   test("a WebSocket on any other path is turned away", async () => {
     const ws = new WebSocket(`ws://${base}/elsewhere`, { origin: SITE });
     const failed = await new Promise<string>((resolve) => {

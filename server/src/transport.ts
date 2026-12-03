@@ -24,6 +24,14 @@ export const MAX_SOCKETS_PER_ADDRESS = 200;
  */
 export const MAX_UNSENT_BYTES = MAX_MESSAGE_BYTES;
 
+/**
+ * How deeply a message may nest objects and arrays. The deepest real one, a View's button in a row,
+ * with an Action nested MAX_ACTION_DEPTH (16) deep, is about 23 levels deep. JSON.parse takes far
+ * deeper (a few KB of brackets), but walking such a message or turning it back into text runs out
+ * of stack and would throw out of the socket's handler, which ends the process and every Room in it.
+ */
+export const MAX_MESSAGE_DEPTH = 64;
+
 const FIRST_TYPES = new Set(["openRoom", "resumeRoom", "join", "rejoin"]);
 
 export interface TransportOptions {
@@ -103,7 +111,16 @@ export function attachRooms(server: Server, options: TransportOptions): { readon
       sockets.set(id, ws);
       rooms.connected(id, address);
       ws.on("pong", () => silent.delete(ws));
-      ws.on("message", (data, isBinary) => rooms.received(id, parse(data, isBinary, rooms.sideOf(id))));
+      ws.on("message", (data, isBinary) => {
+        try {
+          rooms.received(id, parse(data, isBinary, rooms.sideOf(id)));
+        } catch (error) {
+          // A bug, since nothing a socket sends should throw. Left uncaught it would end the process
+          // and every Room in it, so only this socket goes, like a lost connection: its Seat or Room waits.
+          console.error("A WebSocket message threw:", error);
+          ws.terminate();
+        }
+      });
       ws.on("close", () => {
         sockets.delete(id);
         silent.delete(ws);
@@ -150,6 +167,7 @@ function parse(data: RawData, isBinary: boolean, side: "screen" | "phone" | unde
   } catch {
     return bad;
   }
+  if (nestedDeeperThan(value, MAX_MESSAGE_DEPTH)) return bad;
   // A first message from an older or newer page: say so, so the page can tell its Player to reload.
   if (typeof value === "object" && value !== null && FIRST_TYPES.has(String((value as { type?: unknown }).type))) {
     const v = (value as { v?: unknown }).v;
@@ -163,4 +181,16 @@ function parse(data: RawData, isBinary: boolean, side: "screen" | "phone" | unde
     if (checked.success) return { ok: true, message: checked.data };
   }
   return bad;
+}
+
+/** Does `value` nest objects and arrays more than `max` levels deep? A loop, not recursion, so any depth is safe to ask about. */
+function nestedDeeperThan(value: unknown, max: number): boolean {
+  const waiting: [unknown, number][] = [[value, 1]];
+  for (let next = waiting.pop(); next !== undefined; next = waiting.pop()) {
+    const [item, depth] = next;
+    if (typeof item !== "object" || item === null) continue;
+    if (depth > max) return true;
+    for (const child of Object.values(item)) waiting.push([child, depth + 1]);
+  }
+  return false;
 }
