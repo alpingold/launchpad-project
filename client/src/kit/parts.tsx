@@ -224,12 +224,6 @@ const SITE_PENS_LIGHT: readonly Hex[] = ["#000000", "#e63946", "#f4a261", "#2a9d
 const SITE_PENS_DARK: readonly Hex[] = ["#ffffff", "#ff6b6b", "#f4a261", "#2ec4b6", "#6ea8fe", "#c77dff"];
 const PEN_WIDTH = 12;
 /**
- * A thin ring in the Look's text colour round each swatch's colour, inside its gap, so a pen the
- * colour of the surface or the background still shows. Drawn with the swatch, like its colour.
- */
-const SWATCH_RING = "inset 0 0 0 2px var(--kit-text)";
-
-/**
  * The pens a pad offers on `surface`: the Game's own, exactly as it wrote them, or else the site's
  * set for a light or a dark surface, the same switch the default Looks make (dark when white reads
  * better on it than black).
@@ -289,7 +283,7 @@ export function DrawingPad({ part, context }: { part: DrawingPadPart<unknown>; c
       </svg>
       <div className="kit-pad-pens" role="radiogroup" aria-label="pen colour">
         {pens.map((color, i) => (
-          <button key={i} type="button" role="radio" aria-checked={color === pen} aria-label={names[i]} className="kit-pen" style={{ background: color, boxShadow: SWATCH_RING }} onClick={() => setPen(color)} />
+          <button key={i} type="button" role="radio" aria-checked={color === pen} aria-label={names[i]} className="kit-pen" style={{ background: color }} onClick={() => setPen(color)} />
         ))}
       </div>
       <div className="kit-pad-actions">
