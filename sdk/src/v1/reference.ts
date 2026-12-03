@@ -3,7 +3,7 @@
  * SDK's types as text. One home for both, so the page for Creators' own AIs (/make, in `client`) and
  * the site's own AI's Build prompt (in `server`) can never disagree.
  *
- *   import { fileRules, playtestSteps, SDK_TYPES } from "@boilergames/sdk/v1/reference";
+ *   import { fileRules, playtestSteps, SDK_TYPES, TIMER_RULE } from "@boilergames/sdk/v1/reference";
  *
  * Text only: nothing here runs in a Game, and a Game can't import it (the Playtest lets a Game
  * import `@boilergames/sdk/v1` and nothing else). Every number comes from the caller, which takes it
@@ -38,6 +38,13 @@ export function fileRules(limits: GameLimits): string[] {
     "Its state and its Actions are plain data (JSON): no functions, Maps, Sets, Dates or classes.",
   ];
 }
+
+/**
+ * How a timed phase should play, as one sentence: a Game's advice, not a rule the site checks, so it
+ * sits apart from `fileRules`. In words only, never by example (the owner's rule).
+ */
+export const TIMER_RULE =
+  "When Players race a timer, show the timer Part on their phones as well as on the Screen, so they can see the time left without looking up.";
 
 /**
  * What the Playtest does with the file, in order. Each is one sentence. These are the steps a Build
