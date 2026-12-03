@@ -448,8 +448,9 @@ On 2026-12-03 the owner agreed to these changes to the approved pages:
   names still fit 1280×720 and 1920×1080 without scrolling.
 - In My Games, a row, a Game's or one made with the AI, opens when tapped anywhere on it; on a
   phone it ends in an arrow in place of its Open button. "Upload a new Game" is as wide as the
-  sections above it, the link to the GenAI Studio key is under "Made with the AI", and with
-  nothing yet the page says "You haven't made or uploaded a Game yet."
+  sections above it, the link to the GenAI Studio key is under "Made with the AI" (with the AI
+  maker off, that section isn't drawn and the link is on its own, quietly, at the end of the page),
+  and with nothing yet the page says "You haven't made or uploaded a Game yet."
 - The Account page has the display name and the Profile description together, then the "Your
   Profile" card. On a phone, the Avatar's editor keeps Save Avatar pinned to the bottom of the
   window, as the preview is to the top.

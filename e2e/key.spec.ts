@@ -31,3 +31,15 @@ test("a Creator saves their key from My Games, sees only its last 4 characters, 
   await page.getByRole("button", { name: "Delete my key" }).click();
   await expect(page.getByText("No key is saved.")).toBeVisible();
 });
+
+test("with the AI maker off, My Games still links to the key page, so a saved key can be deleted", async ({ context, signedIn }) => {
+  await context.addCookies(signedIn.cookies);
+  const page = context.pages()[0] ?? (await context.newPage());
+  // The site as it is when no model is set on the server: the AI maker is off.
+  await page.route("**/api/config", async (route) => route.fulfill({ json: { ...((await (await route.fetch()).json()) as object), aiMaker: false } }));
+  await page.goto(`${APP}/my/games`);
+  await expect(page.getByRole("heading", { name: "Upload a new Game" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Made with the AI" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Your GenAI Studio key" }).click();
+  await expect(page.getByRole("heading", { name: "Your GenAI Studio key" })).toBeVisible();
+});

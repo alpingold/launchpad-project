@@ -12,7 +12,7 @@ import { PhoneSeat, type PhoneState } from "../play/phone-seat.js";
 import { summarise } from "./match-result.js";
 import { Notice } from "./Notice.js";
 import { PageShell } from "./PageShell.js";
-import { CODE_LETTERS, CodeField, NameStrip, ReportProblem, SiteNav } from "./site-parts.js";
+import { CODE_LETTERS, CodeField, NameStrip, ReportProblem, SiteNav, TryingAgain } from "./site-parts.js";
 
 export function PlayPage() {
   const seat = useMemo(() => new PhoneSeat(), []);
@@ -88,19 +88,9 @@ export function Phone({
         <p className="play-safe">BoilerGames never asks for a password or an email address inside a Game.</p>
       </header>
       {state.online ? null : (
-        <section className="play-area play-lost" role="status">
-          <h1>Lost the connection</h1>
-          <p>Trying again every few seconds. Your Seat is kept, so stay on this page.</p>
-          <span className="play-spacer" />
-          <button type="button" className="page-button page-button-quiet page-button-big" onClick={onTryNow}>
-            Try now
-          </button>
-          {/* A way out if the connection never comes back. No Leave: a leave can't be sent offline,
-              so the Seat stays kept and shows as away on the Screen, as when a phone sleeps. */}
-          <a className="play-lost-home" href="/">
-            Go to the home page
-          </a>
-        </section>
+        <TryingAgain heading="Lost the connection" onTryNow={onTryNow}>
+          Trying again every few seconds. Your Seat is kept, so stay on this page.
+        </TryingAgain>
       )}
       {room.match !== null && state.view !== null ? (
         // While the connection is lost the Controller is hidden, not taken away: a tap couldn't be

@@ -29,14 +29,14 @@ export interface GameListing {
   readonly uploaded?: true;
   /** How it was made, when the Library's list said: the Lobby's label. */
   readonly madeBy?: LibraryEntry["madeBy"];
-  /** What the Library's list says about it, for the Lobby's Chosen panel. A Creator's unpublished Version has none. */
+  /** What the Library's list says about it, for the Lobby's chosen panel. A Creator's unpublished Version has none. */
   readonly description?: string;
 }
 
 /** A Game in the Library's list, as the Lobby offers it: named by what a Match of it is started with. */
 function listingOf(entry: LibraryEntry): GameListing {
   const { playId, title, players, look, creator, madeBy, description } = entry;
-  return { id: playId, title, players, madeBy, description,...(look === undefined ? {} : { look }), ...(creator === null ? {} : { creator, uploaded: true as const }) };
+  return { id: playId, title, players, madeBy, description, ...(look === undefined ? {} : { look }), ...(creator === null ? {} : { creator, uploaded: true as const }) };
 }
 
 interface Saved {
@@ -99,7 +99,7 @@ export class ScreenRoom {
   #frameUrl = "";
   #connection: Connection<ServerToScreen> | undefined;
   /** Runs out when the Room has taken too long to open (see `stillTrying`). */
-  #stillTrying: ReturnType<typeof setTimeout> | undefined;
+  #stillTryingTimer: ReturnType<typeof setTimeout> | undefined;
   #saved: Saved | undefined = load<Saved>(SAVED);
   #frame: GameFrame | undefined;
   /** The Game the frame is playing: set before every frame is made, so there is one whenever a frame answers. */
@@ -165,7 +165,7 @@ export class ScreenRoom {
    */
   close(): void {
     this.#done = true;
-    clearTimeout(this.#stillTrying);
+    clearTimeout(this.#stillTryingTimer);
     this.#connection?.stop();
     this.#frame?.destroy();
     this.#frame = undefined;
@@ -233,9 +233,9 @@ export class ScreenRoom {
 
   /** Gives the Room a few seconds to come before the page says it is still trying. */
   #waitForRoom(): void {
-    clearTimeout(this.#stillTrying);
+    clearTimeout(this.#stillTryingTimer);
     this.#set({ stillTrying: false });
-    this.#stillTrying = setTimeout(() => this.#set({ stillTrying: this.state.room === null }), STILL_TRYING_AFTER_MS);
+    this.#stillTryingTimer = setTimeout(() => this.#set({ stillTrying: this.state.room === null }), STILL_TRYING_AFTER_MS);
   }
 
   // -------------------------------------------------------------------------------------------
@@ -245,7 +245,7 @@ export class ScreenRoom {
       case "roomOpened": {
         this.#saved = { ...this.#saved, code: message.room.code, hostToken: message.hostToken };
         save(SAVED, this.#saved);
-        clearTimeout(this.#stillTrying);
+        clearTimeout(this.#stillTryingTimer);
         this.#set({ room: message.room, phase: this.#frame === undefined ? "lobby" : "match", stillTrying: false });
         // A page that has chosen nothing (a reload) takes the Game its Room had chosen, which the
         // server kept, if the Lobby still offers one of that title.

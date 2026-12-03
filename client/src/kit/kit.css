@@ -143,6 +143,9 @@
   height: 40px;
   border-radius: 50%;
   border: 3px solid var(--kit-surface);
+  /* A thin ring in the Look's text colour round the pen's colour, inside its gap, so a pen the
+     colour of the surface or the background still shows. */
+  box-shadow: inset 0 0 0 2px var(--kit-text);
   cursor: pointer;
 }
 .kit-pen[aria-checked="true"] { outline: 3px solid var(--kit-text); }

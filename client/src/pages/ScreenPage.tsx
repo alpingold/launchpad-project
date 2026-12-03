@@ -10,7 +10,7 @@ import { ScreenRoom, type GameListing } from "../screen/screen-room.js";
 import { summarise } from "./match-result.js";
 import { PageShell } from "./PageShell.js";
 import { Notice } from "./Notice.js";
-import { MadeByLabel, NameStrip } from "./site-parts.js";
+import { ConfirmRow, MadeByLabel, NameStrip, TryingAgain } from "./site-parts.js";
 
 export function ScreenPage() {
   const frames = useRef<HTMLDivElement>(null);
@@ -120,8 +120,9 @@ function ScreenContent({ screen }: { screen: ScreenRoom }) {
 
 /**
  * The Screen before its Room has opened. If the Room is slow to come (the site answered, but the
- * Room's socket hasn't opened), it says it is still trying, in the shape and words of a phone's
- * lost-connection notice, with Try now and a way home. It stays a waiting page: it is still trying.
+ * Room's socket hasn't opened), it says it is still trying, with the notice a phone shows when it
+ * loses its connection (TryingAgain), drawn larger to be read from across a room. It stays a waiting
+ * page: it is still trying.
  */
 export function Opening({ stillTrying, notice, onTryNow }: { stillTrying: boolean; notice: string | null; onTryNow: () => void }) {
   return (
@@ -129,17 +130,9 @@ export function Opening({ stillTrying, notice, onTryNow }: { stillTrying: boolea
       <p>Opening a Room…</p>
       <Notice>{notice}</Notice>
       {stillTrying ? (
-        <section className="play-area play-lost" role="status">
-          <h1>Can't reach the Room yet</h1>
-          <p>Trying again every few seconds. Check this device's connection to the internet, then press Try now.</p>
-          <span className="play-spacer" />
-          <button type="button" className="page-button page-button-quiet page-button-big" onClick={onTryNow}>
-            Try now
-          </button>
-          <a className="play-lost-home" href="/">
-            Go to the home page
-          </a>
-        </section>
+        <TryingAgain heading="Can't reach the Room yet" onTryNow={onTryNow}>
+          Trying again every few seconds. Check this device's connection to the internet, then press Try now.
+        </TryingAgain>
       ) : null}
     </PageShell>
   );
@@ -189,7 +182,7 @@ export function Lobby({
   const need = chosen === null ? null : needs(chosen.players, count);
   const result = room.lastMatch;
   return (
-    <PageShell name="screen-lobby" foot="close" homeInFoot>
+    <PageShell name="screen-lobby" foot="close with home">
       <div className="screen-lobby-sides" data-result={result !== null}>
         <div className="screen-side">
           <header className="screen-code">
@@ -313,7 +306,7 @@ function RemoveDuringMatch({ room, screen }: { room: Room; screen: ScreenRoom })
     );
   }
   return (
-    <div className="screen-remove" role="dialog" aria-label="Remove a Player">
+    <ConfirmRow label="Remove a Player" back="Cancel" onBack={close}>
       {chosen === null ? (
         <>
           <span>Remove which Player?</span>
@@ -338,10 +331,7 @@ function RemoveDuringMatch({ room, screen }: { room: Room; screen: ScreenRoom })
           </button>
         </>
       )}
-      <button type="button" className="page-button page-button-small page-button-quiet" onClick={close}>
-        Cancel
-      </button>
-    </div>
+    </ConfirmRow>
   );
 }
 

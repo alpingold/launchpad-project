@@ -89,7 +89,7 @@ test("the chosen Game can be started when the Players fit it, and says what it n
   expect(words(tooFew)).toContain("Needs 8 Players. 5 more to start.");
 });
 
-test("the chosen Game's description is under its title in the Chosen panel", () => {
+test("the chosen Game's description is under its title in the chosen panel", () => {
   const described = games.map((game) => (game.id === "hot-takes" ? { ...game, description: "Everyone answers the same prompt, then votes for the spiciest take." } : game));
   const chosen = /<section [^>]*aria-label="Chosen".*?<\/section>/.exec(draw({ games: described, chosenId: "hot-takes" }))?.[0] ?? "";
   expect(words(chosen)).toContain("Hot Takes Everyone answers the same prompt, then votes for the spiciest take. Takes 3 to 8 Players.");
@@ -168,7 +168,7 @@ describe("the Screen while its Room is opening", () => {
     expect(html).toMatch(/<section [^>]*role="status"[^>]*><h1>Can&#x27;t reach the Room yet<\/h1>/);
     expect(said).toContain("Trying again every few seconds.");
     expect(html).toMatch(/<button [^>]*>Try now<\/button>/);
-    expect(html).toContain('<a class="play-lost-home" href="/">Go to the home page</a>');
+    expect(html).toContain('<a class="trying-again-home" href="/">Go to the home page</a>');
     // A waiting page, not an error page: not the page that says no Room could be opened.
     expect(html).not.toContain("screen-stopped");
   });

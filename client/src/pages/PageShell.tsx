@@ -18,7 +18,6 @@ export function PageShell({
   back,
   title,
   foot = "wide",
-  homeInFoot = false,
   children,
 }: {
   /** The page's own class, beside "page": what its styles and the browser tests find it by. */
@@ -33,12 +32,12 @@ export function PageShell({
   title?: ReactNode;
   /**
    * "wide": the foot's line runs the page's full width, set off from the content.
-   * "close": it sits right under the content, on a Room's pages (the Screen's Lobby, a phone).
+   * "close": it sits right under the content, on a Room's pages (a phone's).
+   * "close with home": the same, with a quiet link to the home page first: for the Screen's Lobby,
+   * which has no top bar.
    * "none": a page that only says one thing while it waits.
    */
-  foot?: "wide" | "close" | "none";
-  /** A quiet link to the home page, first in the foot: for the Screen's Lobby, which has no top bar. */
-  homeInFoot?: boolean;
+  foot?: "wide" | "close" | "close with home" | "none";
   children?: ReactNode;
 }) {
   const top = (
@@ -63,8 +62,8 @@ export function PageShell({
         top
       )}
       {foot === "none" ? null : (
-        <footer className={foot === "close" ? "site-foot site-foot-close" : "site-foot"}>
-          {homeInFoot ? <a href="/">Home</a> : null}
+        <footer className={foot === "wide" ? "site-foot" : "site-foot site-foot-close"}>
+          {foot === "close with home" ? <a href="/">Home</a> : null}
           <a href="/privacy">Privacy</a>
           <ReportProblem />
         </footer>

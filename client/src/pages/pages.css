@@ -150,7 +150,7 @@ body { font-family: var(--site-body); background: var(--site-ground) var(--site-
 /* The site's own words, wherever they are. Not set on the body, so nothing here reaches into a
    Game's View: its line height and its bold are its Look's business (kit.css).
    font-synthesis: a typeface with one weight (Impact, most hand fonts) must not be given a faked bold. */
-.page, .play-top, .play-area, .screen-match-bar { line-height: 1.45; font-synthesis: none; }
+.page, .play-top, .play-area, .trying-again, .screen-match-bar { line-height: 1.45; font-synthesis: none; }
 a { color: inherit; text-underline-offset: 3px; }
 
 .page { max-width: var(--site-page); margin: 0 auto; padding: var(--site-page-pad); display: flex; flex-direction: column; gap: var(--site-page-gap); }
@@ -356,6 +356,15 @@ a { color: inherit; text-underline-offset: 3px; }
 /* The Screen with nothing to show but why: the Room is gone, or couldn't be opened. Hazard tape along the top. */
 .page.screen-stopped { min-height: 100%; box-sizing: border-box; justify-content: center; gap: var(--site-space-5); }
 .page.screen-stopped::before { content: ""; position: fixed; left: 0; right: 0; top: 0; height: var(--site-space-4); background: var(--site-hazard); }
+/* The Screen while its Room opens, and the notice if it is slow to come (TryingAgain): read from
+   across a room, so in the Lobby's unit (--site-u) like the Lobby it leads to. */
+.page.screen-opening { max-width: calc(980 * var(--site-u)); padding: calc(40 * var(--site-u)); gap: calc(20 * var(--site-u)); font-size: calc(22 * var(--site-u)); }
+.screen-opening .trying-again { flex: none; padding: calc(52 * var(--site-u)) calc(44 * var(--site-u)) calc(34 * var(--site-u)); }
+.screen-opening .trying-again::before { height: calc(14 * var(--site-u)); }
+.page.screen-opening .trying-again h1 { margin-top: calc(10 * var(--site-u)); font-size: calc(72 * var(--site-u)); }
+.screen-opening .trying-again p { margin: calc(16 * var(--site-u)) 0 calc(32 * var(--site-u)); font-size: calc(28 * var(--site-u)); }
+.screen-opening .trying-again > .page-button { font-size: calc(40 * var(--site-u)); padding: calc(22 * var(--site-u)) calc(40 * var(--site-u)); }
+.screen-opening .trying-again-home { margin-top: calc(14 * var(--site-u)); font-size: calc(24 * var(--site-u)); }
 
 /* The Match fills the window: the site's one thin band above, the Game's stage below; nothing scrolls. */
 .screen-match { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
@@ -376,7 +385,7 @@ a { color: inherit; text-underline-offset: 3px; }
 .play-safe { margin: var(--site-field-pad) 0 0; font-size: var(--site-tiny-text); line-height: 1.35; color: var(--site-band-ink); }
 .play-area { flex: 1; display: flex; flex-direction: column; position: relative; overflow: hidden; background: var(--site-surface); border-radius: var(--site-radius-area); padding: var(--site-door-pad) var(--site-area-side); }
 .play-area .page-notice { background: var(--site-ground); margin-bottom: var(--site-space-5); }
-.page .play-area h1, .play-area h1 { margin: var(--site-button-text) 0 0; font: 900 var(--site-heading-phone) / 0.94 var(--site-display); text-transform: uppercase; overflow-wrap: anywhere; }
+.page :is(.play-area, .trying-again) h1, :is(.play-area, .trying-again) h1 { margin: var(--site-button-text) 0 0; font: 900 var(--site-heading-phone) / 0.94 var(--site-display); text-transform: uppercase; overflow-wrap: anywhere; }
 .play-area .site-label + h1 { margin-top: var(--site-field-pad); }
 .play-big-strip { margin: 0; }
 .play-big-strip .seat-strip { font-size: var(--site-heading-2); line-height: 1.15; padding: var(--site-field-pad) var(--site-door-pad) var(--site-space-2) var(--site-area-side); transform: rotate(-1.5deg); }
@@ -385,11 +394,13 @@ a { color: inherit; text-underline-offset: 3px; }
 .play-fact { margin: 0; padding: var(--site-label-text) 0; display: flex; justify-content: space-between; align-items: baseline; gap: var(--site-space-4); border-top: var(--site-thick) solid var(--site-line); font-size: 15px; color: var(--site-quiet-ink); }
 .play-fact b { font: 800 var(--site-heading-3) / 1 var(--site-display); letter-spacing: var(--site-letters-2); text-transform: uppercase; color: var(--site-ink); text-align: right; overflow-wrap: anywhere; }
 .play-lobby > .page-button { margin-top: var(--site-space-5); }
-/* Lost connection: the same area, under hazard tape. */
-.play-lost { padding-top: 36px; }
-.play-lost::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: var(--site-hazard-band); background: var(--site-hazard); }
-.play-lost p { margin: var(--site-space-4) 0 0; font-size: var(--site-button-text-small); color: var(--site-quiet-ink); }
-.play-lost-home { align-self: center; margin-top: var(--site-space-4); padding: var(--site-space-3); font-size: var(--site-button-text-small); color: var(--site-quiet-ink); }
+/* Can't reach the Room, still trying (site-parts.tsx, TryingAgain): on a phone, an area like the
+   others under hazard tape, Try now at its foot. */
+.trying-again { flex: 1; display: flex; flex-direction: column; position: relative; overflow: hidden; background: var(--site-surface); border-radius: var(--site-radius-area); padding: 36px var(--site-area-side) var(--site-door-pad); }
+.trying-again::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: var(--site-hazard-band); background: var(--site-hazard); }
+.trying-again p { margin: var(--site-space-4) 0 var(--site-space-6); font-size: var(--site-button-text-small); color: var(--site-quiet-ink); }
+.trying-again > .page-button { margin-top: auto; }
+.trying-again-home { align-self: center; margin-top: var(--site-space-4); padding: var(--site-space-3); font-size: var(--site-button-text-small); color: var(--site-quiet-ink); }
 /* During a Match the area is the Game's: its View, in its own Look, fills it. */
 .play-match { flex: 1 0 auto; display: flex; flex-direction: column; border-radius: var(--site-radius-area); overflow: hidden; }
 .play-match[hidden] { display: none; }
@@ -415,8 +426,8 @@ a { color: inherit; text-underline-offset: 3px; }
 .screen-stage .kit-view[data-layout="beside"] > .kit-picture { grid-column: 1; grid-row: 1 / span 12; align-self: center; justify-self: stretch; }
 .screen-stage .kit-view[data-layout="beside"] .kit-drawing svg { width: 100%; }
 
-/* Two steps to remove a Player (the Screen) or cancel a Generation: what it does, then yes or no. */
-.screen-remove, .generation-cancel { display: flex; flex-wrap: wrap; gap: var(--site-space-3); align-items: center; }
+/* The second step of something asked first (site-parts.tsx, ConfirmRow): what it does, then yes or no. */
+.site-confirm { display: flex; flex-wrap: wrap; gap: var(--site-space-3); align-items: center; }
 
 /* A page under the site's top bar (PageShell with nav): as wide as the home page, the bar first,
    then what the page shows in one column. A page that is mostly words, or one form, keeps that
@@ -657,7 +668,7 @@ a { color: inherit; text-underline-offset: 3px; }
   .home-shelf-cards { grid-template-columns: 1fr; gap: var(--site-space-3); }
   .home-card:nth-child(n + 4) { display: none; }
   /* A Host who opened the Room on a phone anyway: one column, and a unit that suits a narrow window. */
-  .page.screen-lobby { --site-u: calc(100vw / 500); }
+  .page:is(.screen-lobby, .screen-opening) { --site-u: calc(100vw / 500); }
   .screen-lobby-sides { grid-template-columns: minmax(0, 1fr); }
   .screen-side-games { height: auto; min-height: 0; }
   .screen-seats { grid-template-columns: repeat(2, minmax(0, 1fr)); flex: none; }

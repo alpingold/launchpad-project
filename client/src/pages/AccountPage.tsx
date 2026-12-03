@@ -1,7 +1,8 @@
 // /account: the signed-in account's own page. Who is signed in; the display name and the Profile's
-// description, each with its own Save, the Avatar and the way to change it, and the way to the Profile; signing out; and "Delete my
-// account", which is confirmed on a second step: it lists what goes, says what the backups keep,
-// and only deletes once the account's own email address has been typed.
+// description, each with its own Save, the Avatar and the way to change it, and the way to the
+// Profile; signing out; and "Delete my account", which is confirmed on a second step: it lists what
+// goes, says what the backups keep, and only deletes once the account's own email address has been
+// typed.
 import { useEffect, useState, type FormEvent } from "react";
 import { deleteAccount, post, signOut, whoIsSignedIn, type Me } from "../account/account-api.js";
 import { AvatarDrawn } from "../avatar/Avatar.js";
@@ -16,9 +17,10 @@ type Saved = "name" | "description";
 
 /**
  * The public part of the account, edited: the display name and the Profile's description, together,
- * then the "Your Profile" card. Each of the two has its own Save; the server checks both again (their lengths, the blocked words, and that
- * a name isn't taken) and its refusal is shown as it says it. `lengths` are the site's own numbers.
- * The Avatar is shown in the "Your Profile" board, and changed on its own page (/account/avatar).
+ * then the "Your Profile" card. Each of the two has its own Save; the server checks both again
+ * (their lengths, the blocked words, and that a name isn't taken) and its refusal is shown as it
+ * says it. `lengths` are the site's own numbers. The Avatar is shown in the "Your Profile" board,
+ * and changed on its own page (/account/avatar).
  */
 export function ProfileEditor({
   me,

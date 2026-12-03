@@ -12,7 +12,7 @@ const names = new Map([
 
 function draw(parts: readonly ControllerPart<unknown>[], options: { onAction?: (a: unknown) => void; timerEndsAt?: number | null; look?: Look } = {}): string {
   const view: ControllerView<unknown> = { parts };
-  return renderToStaticMarkup(<View kind="controller" view={view} look={options.look}names={names} timerEndsAt={options.timerEndsAt ?? null} onAction={options.onAction ?? (() => undefined)} />);
+  return renderToStaticMarkup(<View kind="controller" view={view} look={options.look} names={names} timerEndsAt={options.timerEndsAt ?? null} onAction={options.onAction ?? (() => undefined)} />);
 }
 
 /** The pens a drawn pad offers, in order, as the colours they are drawn in. */
@@ -160,14 +160,6 @@ describe("each Part", () => {
     const dark = pad(["#000000", "#ffffff"], { colors: { background: "#141418" } });
     expect(penColours(dark)).toEqual(["#000000", "#ffffff"]);
     expect(chosenPen(dark)).toBe("white");
-  });
-
-  test("drawingPad: every swatch has a ring in the Look's text colour, so a pen the colour of the surface still shows", () => {
-    for (const html of [draw([{ kind: "drawingPad", action: { type: "draw" }, colors: ["#ffffff", "#e63946"] }]), draw([{ kind: "drawingPad", action: { type: "draw" } }])]) {
-      const swatches = html.match(/<button[^>]*class="kit-pen"[^>]*>/g)!;
-      expect(swatches.length).toBeGreaterThan(1);
-      for (const swatch of swatches) expect(swatch).toMatch(/style="[^"]*box-shadow:[^";]*var\(--kit-text\)/);
-    }
   });
 
   test("row: its Parts side by side", () => {

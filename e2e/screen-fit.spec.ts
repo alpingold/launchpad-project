@@ -95,6 +95,16 @@ test("the Screen's View fits the window at 720p and 1080p, with 8 Players and th
   await startGame(screen, "Scribble Pick");
   await expect(screen.getByText("Draw your secret word")).toBeVisible();
   await fits("Scribble Pick, drawing");
+  // Every pen's swatch on a phone has a ring in the Look's text colour, so a pen the colour of the surface still shows.
+  const rings = await phones[0]!.evaluate(() => {
+    const text = getComputedStyle(document.querySelector(".kit-view")!).color;
+    return { text, rings: [...document.querySelectorAll(".kit-pad-pens [role=radio]")].map((pen) => getComputedStyle(pen).boxShadow) };
+  });
+  expect(rings.rings.length).toBeGreaterThan(1);
+  for (const ring of rings.rings) {
+    expect(ring, "a swatch's ring").toContain("inset");
+    expect(ring.match(/rgba?\([^)]*\)/)?.[0], "a swatch's ring colour").toBe(rings.text);
+  }
   for (const phone of phones) {
     await scribble(phone);
     await phone.getByRole("button", { name: "Send" }).click();

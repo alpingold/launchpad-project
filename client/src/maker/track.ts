@@ -43,28 +43,34 @@ export interface StepLine {
  * problem.
  */
 export function stepLines(steps: readonly Step[]): StepLine[] {
-  /** For each stage, its last step's problems, by their text, and where each is shown. */
-  const last = new Map<Stage, Map<string, { text: string; tries: number }>>();
-  return steps.map((step) => {
+  // First the counting: for each step, the problems it shows with their tries so far, and how many it
+  // repeats. A later step adds its tries to the step where a problem is shown. Only then the lines,
+  // so no line is changed once it is made.
+  const counted = steps.map(() => ({ texts: [] as string[], tries: [] as number[], repeated: 0 }));
+  /** For each stage, its last step's problems, by their text, and where each is shown: the step and its place there. */
+  const last = new Map<Stage, Map<string, { readonly at: number; readonly index: number }>>();
+  steps.forEach((step, at) => {
+    const mine = counted[at]!;
     const before = last.get(STAGE_OF[step.kind]);
-    const now = new Map<string, { text: string; tries: number }>();
-    const problems: { text: string; tries: number }[] = [];
-    let repeated = 0;
+    const now = new Map<string, { readonly at: number; readonly index: number }>();
     for (const problem of step.problems ?? []) {
       const text = `${problem.line === undefined ? "" : `Line ${problem.line}: `}${problem.message}`;
       const shown = before?.get(text);
       if (shown !== undefined && !now.has(text)) {
-        shown.tries += 1;
-        repeated += 1;
+        counted[shown.at]!.tries[shown.index]! += 1;
+        mine.repeated += 1;
         now.set(text, shown);
         continue;
       }
-      const line = { text, tries: 1 };
-      problems.push(line);
-      if (!now.has(text)) now.set(text, line);
+      if (!now.has(text)) now.set(text, { at, index: mine.texts.length });
+      mine.texts.push(text);
+      mine.tries.push(1);
     }
     last.set(STAGE_OF[step.kind], now);
-    return { step, problems, repeated };
+  });
+  return steps.map((step, at) => {
+    const { texts, tries, repeated } = counted[at]!;
+    return { step, problems: texts.map((text, index) => ({ text, tries: tries[index]! })), repeated };
   });
 }
 

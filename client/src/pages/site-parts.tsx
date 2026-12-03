@@ -1,6 +1,7 @@
 // Small pieces more than one page of the site draws: the top of a page, a Player's name on its
 // strip of tape, the label that says how a Game was made or how a thing stands, and the four boxes
-// a Room Code is typed into. How each looks is in pages.css.
+// a Room Code is typed into, and what a page says while it keeps trying to reach its Room. How each
+// looks is in pages.css.
 import type { CSSProperties, ReactNode } from "react";
 import { SignedInLine } from "../account/SignedInLine.js";
 import { AvatarDrawn, type Avatar } from "../avatar/Avatar.js";
@@ -132,5 +133,44 @@ export function CodeField({ id, label, value, onChange }: { id?: string; label?:
         inputMode="text"
       />
     </span>
+  );
+}
+
+/**
+ * The second step of something asked first (removing a Player on the Screen, cancelling a
+ * Generation): what it does and the choices, in `children`, then the way back, which is the safe
+ * answer and has the focus.
+ */
+export function ConfirmRow({ label, back, onBack, children }: { label: string; back: string; onBack: () => void; children: ReactNode }) {
+  return (
+    <div className="site-confirm" role="dialog" aria-label={label}>
+      {children}
+      <button type="button" className="page-button page-button-small page-button-quiet" autoFocus onClick={onBack}>
+        {back}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * What a page says while it can't reach its Room and keeps trying, under hazard tape: what happened,
+ * what to do, Try now, and a quiet way home. A phone that lost its connection, and a Screen whose
+ * Room is slow to come. The page around it sets its size (pages.css): the Screen's is read from
+ * across a room.
+ */
+export function TryingAgain({ heading, children, onTryNow }: { heading: string; children: ReactNode; onTryNow: () => void }) {
+  return (
+    <section className="trying-again" role="status">
+      <h1>{heading}</h1>
+      <p>{children}</p>
+      <button type="button" className="page-button page-button-quiet page-button-big" onClick={onTryNow}>
+        Try now
+      </button>
+      {/* A way out if the Room never comes. No Leave: a leave can't be sent offline, so a phone's
+          Seat stays kept and shows as away on the Screen, as when a phone sleeps. */}
+      <a className="trying-again-home" href="/">
+        Go to the home page
+      </a>
+    </section>
   );
 }

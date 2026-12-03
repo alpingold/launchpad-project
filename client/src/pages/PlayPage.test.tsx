@@ -85,7 +85,7 @@ test("with the connection lost, the phone says the Seat is kept and offers Try n
 
 test("with the connection lost, a quiet link to the home page sits below Try now, which stays the main button, and there is no Leave", () => {
   const html = draw(seated({ online: false }));
-  const lost = /<section class="play-area play-lost"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+  const lost = /<section class="trying-again"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
   const tryNow = lost.search(/<button [^>]*>Try now<\/button>/);
   const home = lost.search(/<a [^>]*href="\/"[^>]*>Go to the home page<\/a>/);
   expect(tryNow).toBeGreaterThan(-1);
