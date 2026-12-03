@@ -444,3 +444,22 @@ test("the simulator's own Actions are always accepted: text boxes, drawing pads,
   });
   for (const seed of SEEDS) expect(simulate(kitchenSink, { players: 6, seed })).toEqual({ ok: true, problems: [], steps: 18 });
 });
+
+test("Players sometimes type a number, so a Game that asks for one can be played to its end", () => {
+  // Each Player bids a whole number from 1 to 10; anything else is ignored and the box stays.
+  type State = { readonly bids: Readonly<Record<string, number>> };
+  const bidding = defineGame<State, { readonly type: "bid"; readonly text: string }>({
+    about: { title: "Bids", players: { min: 1, max: 8 } },
+    start: () => ({ state: { bids: {} } }),
+    onAction(state, player, action, ctx) {
+      const bid = Number(action.text);
+      if (!Number.isInteger(bid) || bid < 1 || bid > 10) return { state };
+      const bids = { ...state.bids, [player.id]: bid };
+      return ctx.players.every((p) => p.id in bids) ? { state: { bids }, end: { scores: bids } } : { state: { bids } };
+    },
+    onLeave: (state) => ({ state }),
+    screen: () => ({ parts: [] }),
+    controller: (state, player) => (player.id in state.bids ? { parts: [{ kind: "text", text: "Done" }] } : { parts: [{ kind: "textInput", action: { type: "bid" }, maxLength: 2 }] }),
+  });
+  for (const seed of SEEDS) expect(simulate(bidding, { players: 8, seed })).toMatchObject({ ok: true, problems: [] });
+});

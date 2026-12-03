@@ -294,8 +294,16 @@ class Run {
     }
   }
 
-  /** A short made-up word, now and then exactly as long as the box allows. */
+  /**
+   * A short made-up word, now and then exactly as long as the box allows. A third of the time a whole
+   * number instead, as a Player types into a Game that asks for a bid, a count or a guess: half of
+   * those from 1 to 10, the rest from 0 to 100 (each cut to fit the box).
+   */
   private word(maxLength: number): string {
+    if (this.rng.next() < 1 / 3) {
+      const most = this.rng.next() < 0.5 ? 10 : 100;
+      return String(this.rng.int(most === 10 ? 1 : 0, Math.min(most, 10 ** maxLength - 1)));
+    }
     const length = this.rng.next() < 0.1 ? maxLength : this.rng.int(1, Math.min(8, maxLength));
     let word = "";
     for (let i = 0; i < length; i++) word += "abcdefghijklmnopqrstuvwxyz"[this.rng.int(0, 25)];
