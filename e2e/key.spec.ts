@@ -9,7 +9,7 @@ test("a Creator saves their key from My Games, sees only its last 4 characters, 
   await context.addCookies(signedIn.cookies);
   const page = context.pages()[0] ?? (await context.newPage());
   await page.goto(`${APP}/my/games`);
-  await page.getByRole("link", { name: "Your GenAI Studio key" }).click();
+  await page.getByRole("region", { name: "Made with the AI" }).getByRole("link", { name: "Your GenAI Studio key" }).click();
   await expect(page.getByRole("heading", { name: "Your GenAI Studio key" })).toBeVisible();
   await expect(page.getByText("No key is saved.")).toBeVisible();
 
