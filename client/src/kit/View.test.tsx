@@ -1,5 +1,6 @@
 // Each Part of the Kit, drawn: what a Game writes shows up, and nothing it didn't ask for.
-import type { ControllerPart, ControllerView } from "@boilergames/sdk/v1";
+import type { ControllerPart, ControllerView, Look } from "@boilergames/sdk/v1";
+import { contrastRatio } from "@boilergames/sdk/v1/check";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { View } from "./View.js";
@@ -9,9 +10,19 @@ const names = new Map([
   ["s2", "Ben"],
 ]);
 
-function draw(parts: readonly ControllerPart<unknown>[], options: { onAction?: (a: unknown) => void; timerEndsAt?: number | null } = {}): string {
+function draw(parts: readonly ControllerPart<unknown>[], options: { onAction?: (a: unknown) => void; timerEndsAt?: number | null; look?: Look } = {}): string {
   const view: ControllerView<unknown> = { parts };
-  return renderToStaticMarkup(<View kind="controller" view={view} look={undefined} names={names} timerEndsAt={options.timerEndsAt ?? null} onAction={options.onAction ?? (() => undefined)} />);
+  return renderToStaticMarkup(<View kind="controller" view={view} look={options.look}names={names} timerEndsAt={options.timerEndsAt ?? null} onAction={options.onAction ?? (() => undefined)} />);
+}
+
+/** The pens a drawn pad offers, in order, as the colours they are drawn in. */
+function penColours(html: string): `#${string}`[] {
+  return [...html.matchAll(/class="kit-pen" style="background:(#[0-9a-f]+)/g)].map((m) => m[1] as `#${string}`);
+}
+
+/** The name of the pen a drawn pad has chosen. */
+function chosenPen(html: string): string | undefined {
+  return /aria-checked="true" aria-label="([^"]+)"/.exec(html)?.[1];
 }
 
 describe("each Part", () => {
@@ -122,6 +133,41 @@ describe("each Part", () => {
     expect(html).not.toContain('aria-label="#');
     expect(html.match(/class="kit-pen"/g)).toHaveLength(2);
     expect(draw([{ kind: "drawingPad", action: { type: "draw" } }]).match(/class="kit-pen"/g)!.length).toBeGreaterThan(2);
+  });
+
+  test("drawingPad: an empty pad offers neither Clear nor Send", () => {
+    const html = draw([{ kind: "drawingPad", action: { type: "draw" } }]);
+    expect(html).toMatch(/<button class="kit-button kit-button-quiet" type="button" disabled="">Clear<\/button>/);
+    expect(html).toMatch(/<button class="kit-button" type="button" disabled="">Send<\/button>/);
+  });
+
+  test("drawingPad: on a dark surface the site's pens are light ones, and the pad starts on white", () => {
+    // The dark defaults' surface is #222229.
+    const html = draw([{ kind: "drawingPad", action: { type: "draw" } }], { look: { colors: { background: "#141418" } } });
+    expect(chosenPen(html)).toBe("white");
+    for (const colour of penColours(html)) expect(contrastRatio(colour, "#222229")).toBeGreaterThanOrEqual(3);
+  });
+
+  test("drawingPad: a Game's own pens come out unchanged and in order, and the pad starts on the first that shows", () => {
+    const pad = (colors: `#${string}`[], look?: Look) => draw([{ kind: "drawingPad", action: { type: "draw" }, colors }], look === undefined ? {} : { look });
+    // On the default white surface, white and a pale grey don't show: the pad starts on the blue.
+    const light = pad(["#ffffff", "#eeeeee", "#1d4ed8", "#000000"]);
+    expect(penColours(light)).toEqual(["#ffffff", "#eeeeee", "#1d4ed8", "#000000"]);
+    expect(chosenPen(light)).toBe("blue");
+    // None shows: the pad starts on the first, as the Game ordered them.
+    expect(chosenPen(pad(["#ffffff", "#eeeeee"]))).toBe("white");
+    // On a dark surface a Game's black pen is still offered, first, as it wrote it.
+    const dark = pad(["#000000", "#ffffff"], { colors: { background: "#141418" } });
+    expect(penColours(dark)).toEqual(["#000000", "#ffffff"]);
+    expect(chosenPen(dark)).toBe("white");
+  });
+
+  test("drawingPad: every swatch has a ring in the Look's text colour, so a pen the colour of the surface still shows", () => {
+    for (const html of [draw([{ kind: "drawingPad", action: { type: "draw" }, colors: ["#ffffff", "#e63946"] }]), draw([{ kind: "drawingPad", action: { type: "draw" } }])]) {
+      const swatches = html.match(/<button[^>]*class="kit-pen"[^>]*>/g)!;
+      expect(swatches.length).toBeGreaterThan(1);
+      for (const swatch of swatches) expect(swatch).toMatch(/style="[^"]*box-shadow:inset 0 0 0 2px var\(--kit-text\)/);
+    }
   });
 
   test("row: its Parts side by side", () => {
