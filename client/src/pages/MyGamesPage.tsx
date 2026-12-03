@@ -29,7 +29,8 @@ export function MyGamesPage() {
   const [error, setError] = useState<string | null>(null);
   const [generations, setGenerations] = useState<readonly Generation[] | null>(null);
   // The AI maker's part of the page, only when it is on.
-  const aiMaker = useSiteConfig()?.aiMaker ?? false;
+  const config = useSiteConfig();
+  const aiMaker = config?.aiMaker ?? false;
   useEffect(() => {
     if (aiMaker) void myGenerations().then((reply) => setGenerations(reply.ok ? reply.value : []));
   }, [aiMaker]);
@@ -89,9 +90,7 @@ export function MyGamesPage() {
           <p className="page-lead">
             Describe an idea, and the site's AI makes a Game of it with your GenAI Studio key.
           </p>
-          <p className="page-quiet">
-            <a href="/my/genai-key">Your GenAI Studio key</a>, for the site's own AI maker.
-          </p>
+          <KeyLink />
           {generations.length === 0 ? null : (
             <ul className="my-games site-rows">
               {generations.map((made) => (
@@ -116,7 +115,19 @@ export function MyGamesPage() {
         </p>
         <UploadBox label="Upload" send={uploadGame} onSent={(sent) => location.assign(`/my/games/${encodeURIComponent((sent as { game: Game }).game.id)}`)} />
       </section>
+      {/* With the AI maker off, a saved key can still be seen and deleted: the link is here, on its
+          own. Not while the site's config is on its way, so it doesn't jump into "Made with the AI". */}
+      {config === undefined || aiMaker ? null : <KeyLink />}
     </PageShell>
+  );
+}
+
+/** The way to the Creator's GenAI Studio key (/my/genai-key), said quietly. */
+function KeyLink() {
+  return (
+    <p className="page-quiet">
+      <a href="/my/genai-key">Your GenAI Studio key</a>, for the site's own AI maker.
+    </p>
   );
 }
 
