@@ -182,7 +182,8 @@ describe("drafting", () => {
     expect(draft.kind).toBe("invalid");
     expect(model.calls).toHaveLength(MAX_INVALID_CONCEPTS);
     if (draft.kind !== "invalid") return;
-    expect(invalidConceptsReason(draft.attempts)).toBe(`The AI couldn't write a usable Concept in ${MAX_INVALID_CONCEPTS} tries. The last one's problems: The answer holds no JSON object. Answer with the Concept as one JSON object.`);
+    // In the Creator's words: what failed, never the problems the site told the AI.
+    expect(invalidConceptsReason(draft.attempts.length)).toBe(`The AI couldn't write a usable Concept in ${MAX_INVALID_CONCEPTS} tries.`);
   });
 
   test("what goes back is the answer without its thinking", async () => {

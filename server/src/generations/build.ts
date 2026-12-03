@@ -223,6 +223,18 @@ export const CUT_OFF = {
  */
 const noFile = (problem: CheckProblem) => problem.stage === "source" && (problem.message === NO_CODE.message || problem.message === CUT_OFF.message);
 
+/**
+ * Why a Build's tries ran out, in the Creator's words, from what its last try found: an answer cut
+ * off, one with no code, or mistakes in the code. Never the problems the site told the AI.
+ */
+function unfinishedCode(problems: readonly CheckProblem[]): string {
+  const tries = 1 + MAX_TYPE_FIXES_PER_BUILD;
+  const [only] = problems;
+  if (problems.length === 1 && only?.message === CUT_OFF.message) return `The AI couldn't write the Game's code in ${tries} tries: its last answer was too long, and was cut off.`;
+  if (problems.length === 1 && only?.message === NO_CODE.message) return `The AI couldn't write the Game's code in ${tries} tries: its last answer had no code.`;
+  return `The AI couldn't write the Game's code without mistakes in ${tries} tries.`;
+}
+
 /** What goes to the model next: the first messages, or the last file with what its check found. */
 function messagesFor(options: BuildOptions, progress: BuildProgress): readonly ChatMessage[] {
   if (progress.lastFile !== undefined) return fixMessages(options.context, progress.lastFile, progress.problems ?? [], options.expect !== undefined);
@@ -248,7 +260,7 @@ export async function buildGame(options: BuildOptions): Promise<BuildResult> {
     if (progress.toCheck === undefined) {
       await options.onProgress?.("build", progress);
       const answer = await options.ask(messagesFor(options, progress), progress.typeFixes === 0 ? "build" : "typeFix");
-      if (answer === undefined) return ended("The Generation used all the asks of the AI it may make, before the Game passed its check.");
+      if (answer === undefined) return ended("The AI has been asked as many times as it may be, and the Game still hadn't passed its Playtest.");
       if (!answer.ok) return ended("GenAI Studio didn't answer.", answer.failure);
       const code = longestCodeBlock(answer.text);
       if (code !== undefined) progress = { builds: progress.builds, typeFixes: progress.typeFixes, lastFile: code, toCheck: code };
@@ -270,10 +282,10 @@ export async function buildGame(options: BuildOptions): Promise<BuildResult> {
     const sent = problems.length === 1 && only !== undefined && noFile(only) ? [...(progress.problems ?? []).filter((problem) => !noFile(problem)), only] : problems;
     const base = { ...(progress.lastFile === undefined ? {} : { lastFile: progress.lastFile }), problems: sent };
     if (problems.some((problem) => problem.stage === "play")) {
-      if (progress.builds >= MAX_BUILDS) return ended(`The Game still failed its check after ${MAX_BUILDS} Builds.`);
+      if (progress.builds >= MAX_BUILDS) return ended(`The AI couldn't write a Game that passes its Playtest in ${MAX_BUILDS} Builds.`);
       progress = { builds: progress.builds + 1, typeFixes: 0, ...base };
     } else {
-      if (progress.typeFixes >= MAX_TYPE_FIXES_PER_BUILD) return ended(`The Game's code still had type errors after ${MAX_TYPE_FIXES_PER_BUILD} fixes in one Build.`);
+      if (progress.typeFixes >= MAX_TYPE_FIXES_PER_BUILD) return ended(unfinishedCode(problems));
       progress = { builds: progress.builds, typeFixes: progress.typeFixes + 1, ...base };
     }
   }
