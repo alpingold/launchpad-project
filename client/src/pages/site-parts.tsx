@@ -10,6 +10,9 @@ import { seatColour } from "./seat-colour.js";
 /** A Room Code is four letters. */
 export const CODE_LETTERS = 4;
 
+/** What a phone is told wherever it could open a Room: the home page's Host door, and a Game's page. */
+export const HOST_ON_THE_LAPTOP = "Do this on the laptop that is plugged into the TV, not on a phone.";
+
 /** The address people write to, forwarded to the owner. */
 export const CONTACT = "hello@boilergames.party";
 

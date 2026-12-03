@@ -4,6 +4,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import type { LibraryEntry } from "../library/library-api.js";
+import { HomePage } from "./HomePage.js";
 import { GameShown, VoteLine } from "./LibraryGamePage.js";
 import { PrivacyPage } from "./PrivacyPage.js";
 
@@ -18,6 +19,15 @@ test("a Game's page shows its Votes between its Players and its plays", () => {
   const said = words(renderToStaticMarkup(<GameShown game={GAME} />));
   expect(said).toContain("2 to 6 players 27 Votes About 90 plays");
   expect(words(renderToStaticMarkup(<GameShown game={{ ...GAME, votes: 1 }} />))).toContain("1 Vote About 90 plays");
+});
+
+test("under Host this Game, a phone is told to host from the laptop plugged into the TV, in the home page's words", () => {
+  const html = renderToStaticMarkup(<GameShown game={GAME} />);
+  const home = renderToStaticMarkup(<HomePage />);
+  const note = "Do this on the laptop that is plugged into the TV, not on a phone.";
+  expect(words(home)).toContain(note);
+  // On a phone only (a narrow window), straight after the button.
+  expect(html).toMatch(new RegExp(`>Host this Game</a></p><p class="site-narrow-only[^"]*">${note}</p>`));
 });
 
 test("signed in with no Vote given: a button that gives it", () => {

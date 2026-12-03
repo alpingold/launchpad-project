@@ -10,7 +10,7 @@ import { library, playerCount, type LibraryEntry } from "../library/library-api.
 import { LIBRARY_ORDER, shown } from "../library/shown.js";
 import { Notice } from "./Notice.js";
 import { PageShell } from "./PageShell.js";
-import { CODE_LETTERS, CodeField, CreatorName, MadeByLabel, SiteNav } from "./site-parts.js";
+import { CODE_LETTERS, CodeField, CreatorName, HOST_ON_THE_LAPTOP, MadeByLabel, SiteNav } from "./site-parts.js";
 
 /** How many Games the shelf shows (pages.css shows one fewer on a phone). */
 const SHELF_GAMES = 4;
@@ -34,7 +34,7 @@ export function HomePage() {
               Open a Room<span className="site-wide-only"> on this screen</span>
             </h2>
             <p className="site-wide-only">Plug this laptop into the TV or projector first. You get a Room Code for everyone else. No app, no account.</p>
-            <p className="site-narrow-only">Do this on the laptop that is plugged into the TV, not on a phone.</p>
+            <p className="site-narrow-only">{HOST_ON_THE_LAPTOP}</p>
           </div>
           <a className="home-door-go" href="/screen">
             <span className="site-wide-only">Open a Room</span>

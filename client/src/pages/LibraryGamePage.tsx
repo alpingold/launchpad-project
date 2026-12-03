@@ -10,7 +10,7 @@ import { lookStyle } from "../kit/look-style.js";
 import { giveVote, hostAddress, libraryEntry, madeByWords, playersFact, playsFact, takeBackVote, votesFact, yourVote, type LibraryEntry, type YourVote } from "../library/library-api.js";
 import { Notice } from "./Notice.js";
 import { PageShell } from "./PageShell.js";
-import { CreatorName, MadeByLabel, ReportProblem } from "./site-parts.js";
+import { CreatorName, HOST_ON_THE_LAPTOP, MadeByLabel, ReportProblem } from "./site-parts.js";
 
 export function LibraryGamePage({ id }: { id: string }) {
   const [game, setGame] = useState<LibraryEntry | null>(null);
@@ -77,6 +77,8 @@ export function GameShown({ game, children }: { game: LibraryEntry; children?: R
           Host this Game
         </a>
       </p>
+      {/* On a phone only, as on the home page: a Room belongs on the laptop plugged into the TV. */}
+      <p className="site-narrow-only library-game-host-note">{HOST_ON_THE_LAPTOP}</p>
       {game.description === "" ? null : <p className="library-game-description">{game.description}</p>}
       <p className="library-game-maker">
         <span>
