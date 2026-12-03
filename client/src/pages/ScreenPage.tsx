@@ -69,14 +69,7 @@ function ScreenContent({ screen }: { screen: ScreenRoom }) {
       </PageShell>
     );
   }
-  if (state.room === null) {
-    return (
-      <PageShell foot="none">
-        <p>Opening a Room…</p>
-        <Notice>{state.notice}</Notice>
-      </PageShell>
-    );
-  }
+  if (state.room === null) return <Opening stillTrying={state.stillTrying} notice={state.notice} onTryNow={() => screen.tryNow()} />;
 
   if (state.phase === "match" && state.match !== null) {
     const count = state.room.seats.length;
@@ -122,6 +115,33 @@ function ScreenContent({ screen }: { screen: ScreenRoom }) {
       onStart={(gameId) => void screen.startMatch(gameId)}
       onRemove={(seatId) => screen.removeSeat(seatId)}
     />
+  );
+}
+
+/**
+ * The Screen before its Room has opened. If the Room is slow to come (the site answered, but the
+ * Room's socket hasn't opened), it says it is still trying, in the shape and words of a phone's
+ * lost-connection notice, with Try now and a way home. It stays a waiting page: it is still trying.
+ */
+export function Opening({ stillTrying, notice, onTryNow }: { stillTrying: boolean; notice: string | null; onTryNow: () => void }) {
+  return (
+    <PageShell name="screen-opening" foot="none">
+      <p>Opening a Room…</p>
+      <Notice>{notice}</Notice>
+      {stillTrying ? (
+        <section className="play-area play-lost" role="status">
+          <h1>Can't reach the Room yet</h1>
+          <p>Trying again every few seconds. Check this device's connection to the internet, then press Try now.</p>
+          <span className="play-spacer" />
+          <div className="page-actions">
+            <button type="button" className="page-button page-button-quiet page-button-big" onClick={onTryNow}>
+              Try now
+            </button>
+            <a href="/">Go to the home page</a>
+          </div>
+        </section>
+      ) : null}
+    </PageShell>
   );
 }
 

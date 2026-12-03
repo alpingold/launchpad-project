@@ -321,6 +321,14 @@ test("screenshots, the pages people play on: home, the Screen and the phone, fro
   await cant.goto(`${APP}/screen`);
   await expect(cant.getByRole("heading", { name: "Can't open a Room right now" })).toBeVisible();
   await shoot(cant, "screen-cant-open");
+  // The Screen whose first requests worked, but whose Room's socket is refused.
+  const unreached = await (await another("unreached", SCREEN)).newPage();
+  await unreached.routeWebSocket(/\/ws$/, (ws) => ws.close());
+  await unreached.clock.install();
+  await unreached.goto(`${APP}/screen`);
+  await unreached.clock.runFor(6_000);
+  await expect(unreached.getByRole("heading", { name: "Can't reach the Room yet" })).toBeVisible();
+  await shoot(unreached, "screen-cant-reach");
   const hostPhone = await (await another("host-phone", PHONE)).newPage();
   await hostPhone.goto(`${APP}/screen`);
   await expect(hostPhone.getByLabel("Room Code")).toBeVisible();
