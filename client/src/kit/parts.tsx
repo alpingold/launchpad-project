@@ -16,10 +16,10 @@ import type {
   TextInputPart,
   TextPart,
 } from "@boilergames/sdk/v1";
-import { DEFAULT_TEXT_INPUT_LENGTH, DRAWING_SIZE } from "@boilergames/sdk/v1/check";
+import { contrastRatio, DEFAULT_TEXT_INPUT_LENGTH, DRAWING_SIZE, MIN_ACCENT_CONTRAST, type FullLook } from "@boilergames/sdk/v1/check";
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
 import { Ink } from "./ink.js";
-import { cssColor } from "./look-style.js";
+import { cssColor, readableOn } from "./look-style.js";
 import { penNames, shapeNames } from "./names.js";
 
 /** What every Part may need besides its own fields. */
@@ -30,6 +30,8 @@ export interface PartContext {
   readonly onAction: ((action: unknown) => void) | undefined;
   /** When the Match's timer runs out (Date.now() time), or null when it isn't running. */
   readonly timerEndsAt: number | null;
+  /** The Game's Look, filled in: the colours the View is drawn with. */
+  readonly look: FullLook;
 }
 
 const nameOf = (context: PartContext, id: string) => context.names.get(id) ?? "Someone who left";
@@ -216,15 +218,37 @@ export function TextInput({ part, context }: { part: TextInputPart<unknown>; con
   );
 }
 
-/** The pens a drawing pad offers when its Game names none. */
-const SITE_PENS: readonly Hex[] = ["#000000", "#e63946", "#f4a261", "#2a9d8f", "#1d4ed8", "#7b2cbf"];
+/** The pens a drawing pad offers when its Game names none, on a light surface: each at least 3 to 1 on white, but orange. */
+const SITE_PENS_LIGHT: readonly Hex[] = ["#000000", "#e63946", "#f4a261", "#2a9d8f", "#1d4ed8", "#7b2cbf"];
+/** The same colours made light, for a dark surface: each at least 5 to 1 on the dark defaults' surface. */
+const SITE_PENS_DARK: readonly Hex[] = ["#ffffff", "#ff6b6b", "#f4a261", "#2ec4b6", "#6ea8fe", "#c77dff"];
 const PEN_WIDTH = 12;
+/**
+ * A thin ring in the Look's text colour round each swatch's colour, inside its gap, so a pen the
+ * colour of the surface or the background still shows. Drawn with the swatch, like its colour.
+ */
+const SWATCH_RING = "inset 0 0 0 2px var(--kit-text)";
+
+/**
+ * The pens a pad offers on `surface`: the Game's own, exactly as it wrote them, or else the site's
+ * set for a light or a dark surface, the same switch the default Looks make (dark when white reads
+ * better on it than black).
+ */
+function padPens(colors: readonly Hex[] | undefined, surface: Hex): readonly Hex[] {
+  return colors ?? (readableOn(surface) === "#ffffff" ? SITE_PENS_DARK : SITE_PENS_LIGHT);
+}
+
+/** The pen a pad starts on: the first that shows on the surface as well as the Look's accent must (3 to 1), or else the first. */
+function firstPen(pens: readonly Hex[], surface: Hex): Hex {
+  return pens.find((pen) => contrastRatio(pen, surface) >= MIN_ACCENT_CONTRAST) ?? pens[0] ?? "#000000";
+}
 
 export function DrawingPad({ part, context }: { part: DrawingPadPart<unknown>; context: PartContext }) {
-  const pens = part.colors ?? SITE_PENS;
+  const { surface } = context.look.colors;
+  const pens = padPens(part.colors, surface);
   // What a screen reader calls each pen: its colour in words (names.ts).
   const names = penNames(pens);
-  const [pen, setPen] = useState<Hex>(pens[0] ?? "#000000");
+  const [pen, setPen] = useState<Hex>(() => firstPen(pens, surface));
   const ink = useRef(new Ink());
   // Redrawn from the Ink after each change: the Ink holds the truth.
   const [drawing, setDrawing] = useState<Drawing>({ strokes: [] });
@@ -250,6 +274,7 @@ export function DrawingPad({ part, context }: { part: DrawingPadPart<unknown>; c
     ink.current.clear();
     setDrawing(ink.current.drawing());
   };
+  const empty = drawing.strokes.length === 0;
   const send = () => {
     if (ink.current.isEmpty() || context.onAction === undefined) return;
     context.onAction({ ...part.action, drawing: ink.current.drawing() });
@@ -264,14 +289,14 @@ export function DrawingPad({ part, context }: { part: DrawingPadPart<unknown>; c
       </svg>
       <div className="kit-pad-pens" role="radiogroup" aria-label="pen colour">
         {pens.map((color, i) => (
-          <button key={color} type="button" role="radio" aria-checked={color === pen} aria-label={names[i]} className="kit-pen" style={{ background: color }} onClick={() => setPen(color)} />
+          <button key={i} type="button" role="radio" aria-checked={color === pen} aria-label={names[i]} className="kit-pen" style={{ background: color, boxShadow: SWATCH_RING }} onClick={() => setPen(color)} />
         ))}
       </div>
       <div className="kit-pad-actions">
-        <button className="kit-button kit-button-quiet" type="button" onClick={clear}>
+        <button className="kit-button kit-button-quiet" type="button" onClick={clear} disabled={empty}>
           Clear
         </button>
-        <button className="kit-button" type="button" onClick={send} disabled={drawing.strokes.length === 0}>
+        <button className="kit-button" type="button" onClick={send} disabled={empty}>
           Send
         </button>
       </div>
