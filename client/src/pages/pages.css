@@ -677,14 +677,16 @@ a { color: inherit; text-underline-offset: 3px; }
   .library-game-description { font-size: var(--site-button-text-small); }
   .profile-head { gap: var(--site-space-4); }
   .profile-avatar { width: var(--site-avatar-profile-phone); }
-  /* The Avatar's editor, for one thumb: the preview stays at the top of the window while the rows
-     scroll under it, six choices fill a row, and Save is last, the width of the page. */
+  /* The Avatar's editor, for one thumb: the preview stays at the top of the window and Save at its
+     bottom, both in reach while the rows scroll between them; six choices fill a row, and Save is
+     after the last row, the width of the page. */
   .avatar-editor { display: flex; flex-direction: column; align-items: stretch; gap: var(--site-space-5); }
   .avatar-side { display: contents; }
-  .avatar-preview { position: sticky; top: 0; z-index: 1; flex-direction: row; align-items: flex-end; background: var(--site-ground); margin-inline: calc(-1 * var(--site-narrow-pad)); padding: var(--site-space-3) var(--site-narrow-pad); border-bottom: var(--site-thin) solid var(--site-line); }
+  .avatar-preview, .avatar-save { position: sticky; z-index: 1; background: var(--site-ground); margin-inline: calc(-1 * var(--site-narrow-pad)); padding: var(--site-space-3) var(--site-narrow-pad); }
+  .avatar-preview { top: 0; flex-direction: row; align-items: flex-end; border-bottom: var(--site-thin) solid var(--site-line); }
   .avatar-preview-big { width: var(--site-avatar-preview-phone); flex: none; }
   .avatar-sizes > :is(.site-avatar:first-child, .page-quiet) { display: none; }
-  .avatar-save { order: 1; }
+  .avatar-save { order: 1; bottom: 0; border-top: var(--site-thin) solid var(--site-line); }
   .avatar-save > .page-button { align-self: stretch; }
   .avatar-choices { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--site-space-2); }
   .avatar-choice { box-sizing: border-box; width: auto; height: auto; aspect-ratio: 1; }

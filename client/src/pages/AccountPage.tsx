@@ -15,8 +15,8 @@ import { PageShell } from "./PageShell.js";
 type Saved = "name" | "description";
 
 /**
- * The public part of the account, edited: the display name, then the Profile and its description.
- * Each has its own Save; the server checks both again (their lengths, the blocked words, and that
+ * The public part of the account, edited: the display name and the Profile's description, together,
+ * then the "Your Profile" card. Each of the two has its own Save; the server checks both again (their lengths, the blocked words, and that
  * a name isn't taken) and its refusal is shown as it says it. `lengths` are the site's own numbers.
  * The Avatar is shown in the "Your Profile" board, and changed on its own page (/account/avatar).
  */
@@ -63,6 +63,21 @@ export function ProfileEditor({
         <Notice role="status">{saved === "name" ? "Your name is saved." : null}</Notice>
       </form>
 
+      <form className="page-form" onSubmit={(event) => void save(event, "description")}>
+        <label>
+          Profile description
+          <textarea rows={4} maxLength={lengths?.profileDescriptionMax} value={description} onChange={(event) => setDescription(event.target.value)} />
+        </label>
+        <Notice role="alert">{error?.at === "description" ? error.text : null}</Notice>
+        <div className="page-bar">
+          <p className="page-quiet">Plain text. No links, no pictures.</p>
+          <button className="page-button" type="submit" disabled={busy || description === me.description}>
+            Save description
+          </button>
+        </div>
+        <Notice role="status">{saved === "description" ? "Your description is saved." : null}</Notice>
+      </form>
+
       <section className="site-board account-profile">
         <div className="account-avatar">
           <AvatarDrawn avatar={me.avatar} label="Your Avatar" />
@@ -82,21 +97,6 @@ export function ProfileEditor({
           </p>
         </div>
       </section>
-
-      <form className="page-form" onSubmit={(event) => void save(event, "description")}>
-        <label>
-          Profile description
-          <textarea rows={4} maxLength={lengths?.profileDescriptionMax} value={description} onChange={(event) => setDescription(event.target.value)} />
-        </label>
-        <Notice role="alert">{error?.at === "description" ? error.text : null}</Notice>
-        <div className="page-bar">
-          <p className="page-quiet">Plain text. No links, no pictures.</p>
-          <button className="page-button" type="submit" disabled={busy || description === me.description}>
-            Save description
-          </button>
-        </div>
-        <Notice role="status">{saved === "description" ? "Your description is saved." : null}</Notice>
-      </form>
     </>
   );
 }
