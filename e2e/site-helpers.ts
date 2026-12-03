@@ -147,29 +147,10 @@ export const SIXTEEN_LONG_NAMES = [...LONG_NAMES, "Henrietta Clarke", "Isabella 
  */
 export async function lobbyReport(screen: Page): Promise<{ outside: string[]; scrolls: boolean; smallestTextPx: number; wholeNames: string[]; cutNames: string[] }> {
   await screen.waitForTimeout(150);
-  return screen.evaluate(() => {
+  // Only the part of an element not hidden by a list that scrolls inside itself (the Games) is on the Screen.
+  const { outside, smallestTextPx } = await reachAndText(screen, { root: ".page.screen-lobby", withRoot: true, bounds: null, scale: 1, clipToScrollers: true });
+  const names = await screen.evaluate(() => {
     const page = document.querySelector(".page.screen-lobby")!;
-    const outside: string[] = [];
-    let smallestTextPx = Infinity;
-    for (const element of [page, ...page.querySelectorAll("*")]) {
-      const whole = element.getBoundingClientRect();
-      if (whole.width === 0 && whole.height === 0) continue;
-      // Only the part not hidden by a list that scrolls inside itself (the Games) is on the Screen.
-      const box = { left: whole.left, top: whole.top, right: whole.right, bottom: whole.bottom };
-      for (let up = element.parentElement; up !== null && up !== page.parentElement; up = up.parentElement) {
-        if (getComputedStyle(up).overflowY === "visible") continue;
-        const clip = up.getBoundingClientRect();
-        box.left = Math.max(box.left, clip.left);
-        box.top = Math.max(box.top, clip.top);
-        box.right = Math.min(box.right, clip.right);
-        box.bottom = Math.min(box.bottom, clip.bottom);
-      }
-      if (box.right <= box.left || box.bottom <= box.top) continue;
-      if (box.left < -0.5 || box.top < -0.5 || box.right > innerWidth + 0.5 || box.bottom > innerHeight + 0.5) outside.push(`${element.tagName.toLowerCase()}.${element.getAttribute("class") ?? ""}`);
-      const hasText = [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "");
-      if (hasText && element.closest("svg") === null) smallestTextPx = Math.min(smallestTextPx, parseFloat(getComputedStyle(element).fontSize));
-    }
-    const scrolls = document.documentElement.scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1;
     const wholeNames: string[] = [];
     const cutNames: string[] = [];
     for (const seat of page.querySelectorAll<HTMLElement>(".screen-seat")) {
@@ -188,8 +169,10 @@ export async function lobbyReport(screen: Page): Promise<{ outside: string[]; sc
       strip.style.transform = tilt;
       (inside && !underButton && fits ? wholeNames : cutNames).push(strip.textContent ?? "");
     }
-    return { outside, scrolls, smallestTextPx: Math.round(smallestTextPx * 10) / 10, wholeNames, cutNames };
+    return { wholeNames, cutNames };
   });
+  const scrolls = await screen.evaluate(() => document.documentElement.scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1);
+  return { outside, scrolls, smallestTextPx, ...names };
 }
 
 /**
@@ -199,24 +182,47 @@ export async function lobbyReport(screen: Page): Promise<{ outside: string[]; sc
  */
 export async function fitReport(screen: Page): Promise<{ outside: string[]; scale: number; smallestTextPx: number; pictureHeightPx: number; spaceHeightPx: number }> {
   await screen.waitForTimeout(150);
-  return screen.evaluate(() => {
+  const scale = Number(await screen.locator(".screen-stage").getAttribute("data-scale"));
+  const { outside, smallestTextPx } = await reachAndText(screen, { root: ".screen-stage", withRoot: false, bounds: ".screen-stage-space", scale, clipToScrollers: false });
+  const sizes = await screen.evaluate(() => {
     const space = document.querySelector(".screen-stage-space")!.getBoundingClientRect();
-    const stage = document.querySelector<HTMLElement>(".screen-stage")!;
-    const scale = Number(stage.dataset["scale"]);
+    // The tallest drawing or picture: what everyone is looking at, and what should shrink last.
+    let pictureHeightPx = 0;
+    for (const picture of document.querySelectorAll(".screen-stage :is(.kit-drawing svg, .kit-picture)")) pictureHeightPx = Math.max(pictureHeightPx, picture.getBoundingClientRect().height);
+    return { pictureHeightPx: Math.round(pictureHeightPx), spaceHeightPx: Math.round(space.height) };
+  });
+  return { outside, scale, smallestTextPx, ...sizes };
+}
+
+/**
+ * What reaches outside `bounds` (an element's box, or the window when null) among `root`'s
+ * elements (and `root` itself, `withRoot`), and the smallest text among them in real pixels: its CSS
+ * size times `scale`, leaving out text inside a Game's pictures, being the Game's. With
+ * `clipToScrollers`, only the part of an element that no box of its own scrolls or clips away counts.
+ */
+async function reachAndText(page: Page, options: { root: string; withRoot: boolean; bounds: string | null; scale: number; clipToScrollers: boolean }): Promise<{ outside: string[]; smallestTextPx: number }> {
+  return page.evaluate(({ root: rootSelector, withRoot, bounds, scale, clipToScrollers }) => {
+    const root = document.querySelector(rootSelector)!;
+    const limit = bounds === null ? { left: 0, top: 0, right: innerWidth, bottom: innerHeight } : document.querySelector(bounds)!.getBoundingClientRect();
     const outside: string[] = [];
     let smallestTextPx = Infinity;
-    for (const element of stage.querySelectorAll("*")) {
-      const box = element.getBoundingClientRect();
-      if (box.width === 0 && box.height === 0) continue;
-      if (box.left < space.left - 0.5 || box.right > space.right + 0.5 || box.top < space.top - 0.5 || box.bottom > space.bottom + 0.5) {
-        outside.push(`${element.tagName.toLowerCase()}.${element.getAttribute("class") ?? ""}`);
+    for (const element of [...(withRoot ? [root] : []), ...root.querySelectorAll("*")]) {
+      const whole = element.getBoundingClientRect();
+      if (whole.width === 0 && whole.height === 0) continue;
+      const box = { left: whole.left, top: whole.top, right: whole.right, bottom: whole.bottom };
+      for (let up = element.parentElement; clipToScrollers && up !== null && up !== root.parentElement; up = up.parentElement) {
+        if (getComputedStyle(up).overflowY === "visible") continue;
+        const clip = up.getBoundingClientRect();
+        box.left = Math.max(box.left, clip.left);
+        box.top = Math.max(box.top, clip.top);
+        box.right = Math.min(box.right, clip.right);
+        box.bottom = Math.min(box.bottom, clip.bottom);
       }
+      if (box.right <= box.left || box.bottom <= box.top) continue;
+      if (box.left < limit.left - 0.5 || box.top < limit.top - 0.5 || box.right > limit.right + 0.5 || box.bottom > limit.bottom + 0.5) outside.push(`${element.tagName.toLowerCase()}.${element.getAttribute("class") ?? ""}`);
       const hasText = [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "");
       if (hasText && element.closest("svg") === null) smallestTextPx = Math.min(smallestTextPx, parseFloat(getComputedStyle(element).fontSize) * scale);
     }
-    // The tallest drawing or picture: what everyone is looking at, and what should shrink last.
-    let pictureHeightPx = 0;
-    for (const picture of stage.querySelectorAll(".kit-drawing svg, .kit-picture")) pictureHeightPx = Math.max(pictureHeightPx, picture.getBoundingClientRect().height);
-    return { outside, scale, smallestTextPx: Math.round(smallestTextPx * 10) / 10, pictureHeightPx: Math.round(pictureHeightPx), spaceHeightPx: Math.round(space.height) };
-  });
+    return { outside, smallestTextPx: Math.round(smallestTextPx * 10) / 10 };
+  }, options);
 }
