@@ -1,7 +1,7 @@
-// "Delete my account": what its confirm step says before anything is deleted.
+// The Account page: the order of what is edited there, and what "Delete my account"'s confirm step says before anything is deleted.
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import { DeleteAccountStep } from "./AccountPage.js";
+import { DeleteAccountStep, ProfileEditor } from "./AccountPage.js";
 
 const ME = { id: "a", email: "ada@purdue.edu", displayName: "Ada", description: "", avatar: { head: 2, eyes: 1, mouth: 0, brows: 3, nose: 1, face: 5, background: 2 } };
 const step = (games: number | undefined) => renderToStaticMarkup(<DeleteAccountStep me={ME} games={games} onKeep={() => undefined} onDeleted={() => undefined} />);
@@ -28,4 +28,16 @@ test("the delete button can't be pressed until the account's email address is ty
   const html = step(3);
   expect(html).toContain('<button class="page-button" type="button">Keep my account</button>');
   expect(html).toContain('<button class="page-button page-button-quiet" type="submit" disabled="">Delete my account and everything in it</button>');
+});
+
+test("the Account page has the display name and the Profile description together, each with its own Save, then the Profile card", () => {
+  const html = renderToStaticMarkup(<ProfileEditor me={ME} lengths={undefined} onSaved={() => undefined} />);
+  const at = (words: string) => {
+    expect(html).toContain(words);
+    return html.indexOf(words);
+  };
+  expect(at("Display name")).toBeLessThan(at("Save name"));
+  expect(at("Save name")).toBeLessThan(at("Profile description"));
+  expect(at("Profile description")).toBeLessThan(at("Save description"));
+  expect(at("Save description")).toBeLessThan(at("Your Profile"));
 });
