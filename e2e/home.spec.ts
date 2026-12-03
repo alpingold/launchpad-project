@@ -1,6 +1,6 @@
 // The restyled pages people play on, in a real browser: what only a browser can show. The home
 // page at a laptop's width and a phone's, its shelf of Games, a Player's colour on the Screen and
-// on their own phone, and "Try now" after a phone loses its connection.
+// on their own phone, and "Try now" after a phone loses its connection or a Screen can't reach the Room.
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
 import { APP } from "./origins.js";
@@ -179,4 +179,39 @@ test("a phone that loses its connection says its Seat is kept, and Try now bring
   await phone.getByRole("button", { name: "Try now" }).click();
   await expect(phone.getByRole("heading", { name: "You're in" })).toBeVisible();
   await expect(phone.getByRole("button", { name: "Try now" })).toHaveCount(0);
+});
+
+test("a Screen that can't reach the Room says it is still trying, with Try now and a way home, and Try now opens the Lobby once it can", async ({ another }) => {
+  const screen = await (await another("Screen", LAPTOP)).newPage();
+  // The site's pages and its answers come through; the Room's socket is refused until `cut` is lifted.
+  let cut = true;
+  let refused = 0;
+  await screen.routeWebSocket(/\/ws$/, async (ws) => {
+    if (cut) return void (refused++, await ws.close());
+    ws.connectToServer();
+  });
+  await screen.clock.install();
+  await screen.goto(`${APP}/screen`);
+  await expect(screen.getByText("Opening a Room…")).toBeVisible();
+  // The site has answered and the socket is being tried: from here the page waits its few seconds.
+  await expect.poll(() => refused).toBeGreaterThan(0);
+  // Nothing new for the first few seconds: a Room that opens in that time shows only its Lobby.
+  await expect(screen.getByRole("button", { name: "Try now" })).toHaveCount(0);
+
+  await screen.clock.runFor(6_000);
+  await expect(screen.getByRole("heading", { name: "Can't reach the Room yet" })).toBeVisible();
+  await expect(screen.getByText("Trying again every few seconds")).toBeVisible();
+  // Still a waiting page, not an error page.
+  await expect(screen.getByText("Opening a Room…")).toBeVisible();
+  await expect(screen.getByRole("link", { name: "Go to the home page" })).toHaveAttribute("href", "/");
+
+  // Still refused: Try now tries, and the notice stays.
+  await screen.getByRole("button", { name: "Try now" }).click();
+  await expect(screen.getByRole("heading", { name: "Can't reach the Room yet" })).toBeVisible();
+
+  cut = false;
+  await screen.getByRole("button", { name: "Try now" }).click();
+  await expect(screen.getByLabel("Room Code")).toHaveText(/^[A-HJ-NP-Z]{4}$/);
+  await expect(screen.getByRole("button", { name: "Try now" })).toHaveCount(0);
+  await expect(screen.getByRole("heading", { name: "Can't reach the Room yet" })).toHaveCount(0);
 });

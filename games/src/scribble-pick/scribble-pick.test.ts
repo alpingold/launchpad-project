@@ -104,3 +104,30 @@ test("the most Players, each sending the biggest drawing a pad allows, still fit
   for (let step = 0; step < 16 && match.snapshot().status === "running"; step++) expect(match.timerFired().status).not.toBe("broken");
   expect(match.snapshot().status).toBe("ended");
 });
+
+/** Whether a View holds the Kit's timer Part, which counts down the Match's one timer. */
+const hasTimer = (view: { readonly parts: readonly { readonly kind: string }[] }) => view.parts.some((part) => part.kind === "timer");
+
+test("every phone shows the countdown while Players draw or pick, done or not, the artist's too, and none shows it on a reveal", () => {
+  const match = begin(3);
+  const phones = () => Object.values(match.views().controllers);
+  // Drawing: p1 has sent theirs, the others are still drawing.
+  match.act("p1", { type: "draw", drawing: line });
+  expect(phones()).toHaveLength(3);
+  expect(hasTimer(match.views().screen)).toBe(true);
+  expect(phones().every(hasTimer)).toBe(true);
+  // Picking: the artist's phone, a phone that has picked and one that hasn't.
+  match.act("p2", { type: "draw", drawing: line });
+  match.act("p3", { type: "draw", drawing: line });
+  const views = match.views().controllers;
+  const artist = Object.keys(views).find((id) => JSON.stringify(views[id]).includes("This one is yours"))!;
+  const picker = ["p1", "p2", "p3"].find((id) => id !== artist)!;
+  match.act(picker, { type: "pick", word: "kite" });
+  expect(hasTimer(match.views().screen)).toBe(true);
+  expect(phones().every(hasTimer)).toBe(true);
+  // The reveal: no countdown on the Screen, nor on any phone.
+  match.timerFired();
+  expect(JSON.stringify(match.views().screen)).toContain("It was");
+  expect(hasTimer(match.views().screen)).toBe(false);
+  expect(phones().some(hasTimer)).toBe(false);
+});

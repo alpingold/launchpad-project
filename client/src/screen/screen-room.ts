@@ -56,6 +56,9 @@ export const SITE_ERROR = "The site answered with an error, so no Room could be 
 
 const SAVED = "boilergames.screen";
 
+/** How long the Screen waits for its Room before saying it is still trying. */
+const STILL_TRYING_AFTER_MS = 5_000;
+
 export interface ScreenState {
   /** connecting: no Room yet; lobby; match: a Match is on; gone: the Room is over for this page. */
   readonly phase: "connecting" | "lobby" | "match" | "gone";
@@ -75,19 +78,26 @@ export interface ScreenState {
   readonly notice: string | null;
   /** Why no Room could be opened, when the site didn't give what opening one needs. `begin` tries again. */
   readonly cantOpen: string | null;
+  /**
+   * The site answered, but the Room hasn't come over the socket within a few seconds: the page says
+   * it is still trying and offers Try now (`tryNow`). False again once the Room opens.
+   */
+  readonly stillTrying: boolean;
   /** Why this page's Room is over, when phase is gone. */
   readonly gone: string | null;
   readonly match: { readonly title: string; readonly look: Look | undefined; readonly view: ScreenView | null; readonly timerEndsAt: number | null } | null;
 }
 
 export class ScreenRoom {
-  state: ScreenState = { phase: "connecting", room: null, online: false, games: [], trying: null, chosenId: null, notice: null, cantOpen: null, gone: null, match: null };
+  state: ScreenState = { phase: "connecting", room: null, online: false, games: [], trying: null, chosenId: null, notice: null, cantOpen: null, stillTrying: false, gone: null, match: null };
   /** The page is done with this object (see `close`). */
   #done = false;
   readonly #listeners = new Set<() => void>();
   readonly #frameContainer: HTMLElement;
   #frameUrl = "";
   #connection: Connection<ServerToScreen> | undefined;
+  /** Runs out when the Room has taken too long to open (see `stillTrying`). */
+  #stillTrying: ReturnType<typeof setTimeout> | undefined;
   #saved: Saved | undefined = load<Saved>(SAVED);
   #frame: GameFrame | undefined;
   /** The Game the frame is playing: set before every frame is made, so there is one whenever a frame answers. */
@@ -144,6 +154,7 @@ export class ScreenRoom {
       onMessage: (message) => this.#receive(message),
       onStatus: (online) => this.#set({ online }),
     });
+    this.#waitForRoom();
   }
 
   /**
@@ -152,6 +163,7 @@ export class ScreenRoom {
    */
   close(): void {
     this.#done = true;
+    clearTimeout(this.#stillTrying);
     this.#connection?.stop();
     this.#frame?.destroy();
     this.#frame = undefined;
@@ -206,6 +218,22 @@ export class ScreenRoom {
     this.#saved = undefined;
     this.#set({ phase: "connecting", room: null, gone: null, notice: null, match: null });
     this.#connection?.restart();
+    this.#waitForRoom();
+  }
+
+  /**
+   * "Try now", while the Room can't be reached: opens a fresh socket at once, without waiting out the
+   * pause between tries (up to 8 seconds).
+   */
+  tryNow(): void {
+    this.#connection?.restart();
+  }
+
+  /** Gives the Room a few seconds to come before the page says it is still trying. */
+  #waitForRoom(): void {
+    clearTimeout(this.#stillTrying);
+    this.#set({ stillTrying: false });
+    this.#stillTrying = setTimeout(() => this.#set({ stillTrying: this.state.room === null }), STILL_TRYING_AFTER_MS);
   }
 
   // -------------------------------------------------------------------------------------------
@@ -215,7 +243,8 @@ export class ScreenRoom {
       case "roomOpened": {
         this.#saved = { ...this.#saved, code: message.room.code, hostToken: message.hostToken };
         save(SAVED, this.#saved);
-        this.#set({ room: message.room, phase: this.#frame === undefined ? "lobby" : "match" });
+        clearTimeout(this.#stillTrying);
+        this.#set({ room: message.room, phase: this.#frame === undefined ? "lobby" : "match", stillTrying: false });
         // A page that has chosen nothing (a reload) takes the Game its Room had chosen, which the
         // server kept, if the Lobby still offers one of that title.
         if (this.state.chosenId === null && message.room.chosen !== null) {
