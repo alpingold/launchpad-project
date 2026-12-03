@@ -137,16 +137,22 @@ test("the AI changes an uploaded Game: a new Version, not published, whose chang
 
   // On My Games, at phone width, a tap anywhere on a row opens it: the Game's, and the Generation's.
   const game = page.url();
+  const gameRow = page.getByRole("listitem").filter({ hasText: "Version 2: ready" });
+  const generationRow = page.getByRole("listitem").filter({ hasText: "A change: Give the vote a longer timer." });
   await page.getByRole("navigation").getByRole("link", { name: "My Games" }).click();
-  await tapNearTheEdge(page.getByRole("listitem").filter({ hasText: "Version 2: ready" }));
+  await tapNearTheEdge(gameRow, generationRow);
   await expect(page).toHaveURL(game);
   await page.goBack();
-  await tapNearTheEdge(page.getByRole("listitem").filter({ hasText: "A change: Give the vote a longer timer." }));
+  await tapNearTheEdge(generationRow, gameRow);
   await expect(page.getByRole("heading", { name: "A change to your Game" })).toBeVisible();
 });
 
-/** Taps a row in its bottom right corner, away from its title, wherever the tap lands. */
-async function tapNearTheEdge(row: Locator): Promise<void> {
+/**
+ * Taps a row in its bottom right corner, away from its title, wherever the tap lands. Waits for the
+ * other row first: My Games fills in from two lists, and the second would move the first.
+ */
+async function tapNearTheEdge(row: Locator, other: Locator): Promise<void> {
+  await expect(other).toBeVisible();
   await row.scrollIntoViewIfNeeded();
   const box = await row.boundingBox();
   if (box === null) throw new Error("The row isn't on the page.");

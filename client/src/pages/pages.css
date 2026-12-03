@@ -665,11 +665,12 @@ a { color: inherit; text-underline-offset: 3px; }
   .site-fact small { font-size: var(--site-small-text); }
   .site-row-mine > .site-by { grid-row: 1; }
   .site-row-said { grid-column: 1 / -1; }
-  /* One of the Creator's own: an arrow at the end of the row, in place of its Open button. */
+  /* One of the Creator's own: an arrow at the end of the row, in place of its Open button. The
+     arrow is written twice: a browser that can't keep it from a screen reader still draws it. */
   .site-row-open { display: none; }
   .site-row-mine { grid-template-columns: minmax(0, 1fr) auto auto; }
   .site-row-mine > .site-row-said { grid-column: 1 / span 2; }
-  .site-row-mine::after { content: "\2192" / ""; grid-row: 1 / span 2; grid-column: 3; align-self: center; font: 800 var(--site-heading-4) / 1 var(--site-display); color: var(--site-quiet-ink); }
+  .site-row-mine::after { content: "\2192"; content: "\2192" / ""; grid-row: 1 / span 2; grid-column: 3; align-self: center; font: 800 var(--site-heading-4) / 1 var(--site-display); color: var(--site-quiet-ink); }
   .site-sort { width: 100%; }
   .site-sort button { padding-inline: var(--site-space-3); font-size: var(--site-text); }
   .library-people { flex: 1 1 100%; }
