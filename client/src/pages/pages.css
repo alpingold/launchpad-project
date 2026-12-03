@@ -382,6 +382,7 @@ a { color: inherit; text-underline-offset: 3px; }
 .play-lost { padding-top: 36px; }
 .play-lost::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: var(--site-hazard-band); background: var(--site-hazard); }
 .play-lost p { margin: var(--site-space-4) 0 0; font-size: var(--site-button-text-small); color: var(--site-quiet-ink); }
+.play-lost-home { align-self: center; margin-top: var(--site-space-4); padding: var(--site-space-3); font-size: var(--site-button-text-small); color: var(--site-quiet-ink); }
 /* During a Match the area is the Game's: its View, in its own Look, fills it. */
 .play-match { flex: 1 0 auto; display: flex; flex-direction: column; border-radius: var(--site-radius-area); overflow: hidden; }
 .play-match[hidden] { display: none; }

@@ -45,7 +45,7 @@ export function HomePage() {
           <div>
             <p className="home-door-who">On your phone</p>
             <h2>Join a Room</h2>
-            <p>Type the Room Code from the Screen.</p>
+            <p>Type the Room Code from the Screen. No account needed.</p>
           </div>
           <JoinDoor />
         </section>

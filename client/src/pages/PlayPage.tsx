@@ -43,6 +43,9 @@ export function Phone({
   onTryNow: () => void;
 }) {
   const names = useMemo(() => new Map((state.room?.seats ?? []).map((s) => [s.id, s.name])), [state.room]);
+  // What the Player has typed belongs to the page, not the form: the form is gone while joining,
+  // and when it comes back (a refused code, leaving, a closed Room) the code and name are still in it.
+  const [typed, setTyped] = useState(() => ({ code: code.toUpperCase().slice(0, CODE_LETTERS), name: "" }));
 
   if (state.phase === "gone") {
     return (
@@ -61,7 +64,7 @@ export function Phone({
     return (
       <PageShell name="play-form" foot="close">
         <SiteNav />
-        <JoinForm code={code} onJoin={onJoin} />
+        <JoinForm typed={typed} onType={setTyped} onJoin={onJoin} />
         <Notice>{state.notice}</Notice>
       </PageShell>
     );
@@ -92,6 +95,11 @@ export function Phone({
           <button type="button" className="page-button page-button-quiet page-button-big" onClick={onTryNow}>
             Try now
           </button>
+          {/* A way out if the connection never comes back. No Leave: a leave can't be sent offline,
+              so the Seat stays kept and shows as away on the Screen, as when a phone sleeps. */}
+          <a className="play-lost-home" href="/">
+            Go to the home page
+          </a>
         </section>
       )}
       {room.match !== null && state.view !== null ? (
@@ -195,9 +203,13 @@ function PhoneLobby({ room, seatId, number, name, names }: { room: Room; seatId:
   );
 }
 
-function JoinForm({ code: startCode, onJoin }: { code: string; onJoin: (code: string, name: string) => void }) {
-  const [code, setCode] = useState(startCode.toUpperCase().slice(0, CODE_LETTERS));
-  const [name, setName] = useState("");
+interface Typed {
+  readonly code: string;
+  readonly name: string;
+}
+
+function JoinForm({ typed, onType, onJoin }: { typed: Typed; onType: (typed: Typed) => void; onJoin: (code: string, name: string) => void }) {
+  const { code, name } = typed;
   const codeId = useId();
   const nameId = useId();
   const ready = code.trim().length === CODE_LETTERS && name.trim() !== "";
@@ -212,14 +224,14 @@ function JoinForm({ code: startCode, onJoin }: { code: string; onJoin: (code: st
         <label className="site-label" htmlFor={codeId}>
           Room Code, from the Screen
         </label>
-        <CodeField id={codeId} value={code} onChange={setCode} />
+        <CodeField id={codeId} value={code} onChange={(changed) => onType({ code: changed, name })} />
       </div>
       <div className="play-field">
         <label className="site-label" htmlFor={nameId}>
           Your name
         </label>
         {/* Written the way it will appear on the Screen. */}
-        <input id={nameId} className="play-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={MAX_NAME_LENGTH} autoComplete="nickname" aria-describedby={`${nameId}-hint`} />
+        <input id={nameId} className="play-name" value={name} onChange={(e) => onType({ code, name: e.target.value })} maxLength={MAX_NAME_LENGTH} autoComplete="nickname" aria-describedby={`${nameId}-hint`} />
         <p id={`${nameId}-hint`} className="page-quiet">
           Everyone in the room will see it on the Screen.
         </p>
