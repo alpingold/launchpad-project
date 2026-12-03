@@ -168,7 +168,7 @@ describe("the Screen while its Room is opening", () => {
     expect(html).toMatch(/<section [^>]*role="status"[^>]*><h1>Can&#x27;t reach the Room yet<\/h1>/);
     expect(said).toContain("Trying again every few seconds.");
     expect(html).toMatch(/<button [^>]*>Try now<\/button>/);
-    expect(html).toContain('<a class="play-lost-home" href="/">Go to the home page</a>');
+    expect(html).toContain('<a class="trying-again-home" href="/">Go to the home page</a>');
     // A waiting page, not an error page: not the page that says no Room could be opened.
     expect(html).not.toContain("screen-stopped");
   });
