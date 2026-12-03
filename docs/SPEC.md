@@ -442,3 +442,26 @@ On 2026-12-03 the owner agreed to these changes to the approved pages:
   member's Avatar and name and My Games. "Signed in as" and Sign out are on a laptop only; on a
   phone, signing out is on the account's page. At every width the name is underlined, as a link.
 - On a phone, a Profile's Avatar sits above the name, so a long name has the whole width.
+- The Screen's Lobby shows every Player's whole name, so two Players with the same name can be
+  told apart by the "(2)": a name too long for one line wraps inside its strip, and the strip grows
+  rather than cut it. The names and the remove button are smaller, so 16 Seats of the longest
+  names still fit 1280×720 and 1920×1080 without scrolling.
+- In My Games, a row, a Game's or one made with the AI, opens when tapped anywhere on it; on a
+  phone it ends in an arrow in place of its Open button. "Upload a new Game" is as wide as the
+  sections above it, the link to the GenAI Studio key is under "Made with the AI", and with
+  nothing yet the page says "You haven't made or uploaded a Game yet."
+- The Account page has the display name and the Profile description together, then the "Your
+  Profile" card. On a phone, the Avatar's editor keeps Save Avatar pinned to the bottom of the
+  window, as the preview is to the top.
+- Smaller ones, from the same review. The phone's join form keeps the Room Code and the name after
+  a refused code, and the home page's Join card says "No account needed." A phone that lost its
+  connection has a link to the home page under "Try now". A Screen that can't reach its Room says
+  so after 5 seconds, with "Try now" and a link home. The Lobby has a quiet Home link in its foot
+  and shows the chosen Game's description, cut to three lines. On a phone, a Game's page says
+  under "Host this Game" to do it on the laptop plugged into the TV. The drawing pad starts on a
+  pen that shows on its surface, the site's own pens turn light on a dark surface, every swatch
+  has a ring, and Clear waits for a stroke. The Official games show their countdown on the phones
+  too, and both sets of rules the AI writes Games from say to do the same. A failed Generation
+  says what failed in plain words, shows each problem once with its tries under "What the site
+  told the AI", and offers "Try again with this idea", which opens the AI maker with the idea
+  filled in. Cancelling a Generation or a change asks first.
