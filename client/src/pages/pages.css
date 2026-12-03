@@ -493,6 +493,8 @@ a { color: inherit; text-underline-offset: 3px; }
 .library-game-look .page-back { color: inherit; }
 .page .library-game-look h1 { font: 700 var(--site-heading-1) / 1 var(--kit-font); letter-spacing: 0; text-transform: none; }
 .library-game-look .page-button { font-family: var(--kit-font); font-weight: 700; letter-spacing: 0; text-transform: none; background: var(--kit-accent); color: var(--kit-on-accent); border-color: var(--kit-accent); border-radius: var(--kit-radius); }
+/* On a phone only (site-narrow-only), close under Host this Game, in the Look's own text colour. */
+.library-game-host-note { margin-top: calc(-1 * var(--site-space-4)); font-size: var(--site-small-text); line-height: 1.4; }
 .library-game-description { font-size: var(--site-button-text); line-height: 1.45; max-width: 34em; white-space: pre-line; overflow-wrap: anywhere; }
 .library-game h1, .library-game-maker { overflow-wrap: anywhere; }
 .library-game-maker { display: flex; flex-wrap: wrap; align-items: center; gap: var(--site-space-3) var(--site-space-4); }

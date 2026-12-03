@@ -273,7 +273,7 @@ test("a Game nobody can see has no page: the same answer as one that never exist
   }
 });
 
-test("at phone width, a long title and a description with no spaces wrap instead of widening the page", async ({ context, another, signedIn }) => {
+test("at phone width, a long title and a description with no spaces wrap instead of widening the page, and a note under Host this Game says to host from the laptop", async ({ context, another, signedIn }) => {
   const tag = freshTag();
   await context.addCookies(signedIn.cookies);
   const creator = context.pages()[0] ?? (await context.newPage());
@@ -289,4 +289,20 @@ test("at phone width, a long title and a description with no spaces wrap instead
   await expect(phone.getByRole("heading", { name: title })).toBeVisible();
   await expect(phone.getByRole("link", { name: "Host this Game" })).toBeInViewport();
   expect(await scrollsSideways(phone)).toBe(false);
+
+  // A phone is told to host from the laptop, just under the button, in the Game's Look's text colour.
+  const note = phone.getByText(HOST_NOTE);
+  await expect(note).toBeInViewport();
+  const button = await phone.getByRole("link", { name: "Host this Game" }).boundingBox();
+  const noteBox = await note.boundingBox();
+  expect(noteBox!.y).toBeGreaterThan(button!.y + button!.height);
+  expect(noteBox!.y - (button!.y + button!.height)).toBeLessThan(40);
+  expect(await note.evaluate((element) => getComputedStyle(element).color)).toBe(await phone.locator(".library-game-look").evaluate((element) => getComputedStyle(element).color));
+  // On a laptop the page is as it was: the note is there for a phone only.
+  await creator.goto(`${APP}/library/${id}`);
+  await expect(creator.getByRole("link", { name: "Host this Game" })).toBeVisible();
+  await expect(creator.getByText(HOST_NOTE)).toBeHidden();
 });
+
+/** What a phone is told on a Game's page, in the home page's words. */
+const HOST_NOTE = "Do this on the laptop that is plugged into the TV, not on a phone.";
