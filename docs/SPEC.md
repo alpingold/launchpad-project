@@ -96,6 +96,7 @@ for the ones they like.
 47. As the owner, I want the site's service to run as its own user with only what it needs, so that a bug in it can't reach the rest of the server.
 48. As the owner, I want an eval set I can run on demand that makes a fixed list of Games end to end and reports how many passed, how many Builds they took and how long, so that I know whether a change to the AI's instructions or the Kit helped.
 49. As the owner, I want a real group to play the Games for an evening, so that difficulty, timers and balance are tuned on people, not bots. *(To do.)*
+50. As a visitor, I want every page's foot, and the privacy page, to say that BoilerGames is a student project for Launchpad, a club at Purdue, and isn't an official Purdue University site, so that its name and its Purdue-only sign-in don't make me think Purdue runs it.
 
 ## Implementation Decisions
 

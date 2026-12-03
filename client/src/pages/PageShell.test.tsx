@@ -5,10 +5,11 @@ import { App } from "../App.js";
 import { PageShell } from "./PageShell.js";
 
 const LINKS =
-  '<a href="/privacy">Privacy</a><span class="report-problem"><a href="mailto:hello@boilergames.party?subject=A%20problem%20on%20BoilerGames">Report a problem</a><span>hello@boilergames.party</span></span>';
+  '<a href="/privacy">Privacy</a><span class="report-problem"><a href="mailto:hello@boilergames.party?subject=A%20problem%20on%20BoilerGames">Report a problem</a><span>hello@boilergames.party</span></span>' +
+  '<p class="site-foot-note">BoilerGames is a student project for Launchpad, a club at Purdue. It isn&#x27;t an official Purdue University site.</p>';
 const FOOT = `<footer class="site-foot">${LINKS}</footer>`;
 
-test("a page is its content with the privacy page's link and Report a problem at its foot", () => {
+test("a page is its content with the privacy page's link, Report a problem, and the line that says it isn't Purdue's at its foot", () => {
   expect(renderToStaticMarkup(<PageShell>Hello</PageShell>)).toBe(`<main class="page">Hello${FOOT}</main>`);
 });
 

@@ -8,6 +8,14 @@ import { AvatarDrawn, type Avatar } from "../avatar/Avatar.js";
 import { profileAddress, type LibraryEntry } from "../library/library-api.js";
 import { seatColour } from "./seat-colour.js";
 
+/**
+ * The last line of every page's foot: the site was made for a Purdue student club, so it says it
+ * isn't Purdue's own. Its name and its Purdue-only sign-in could make a visitor think it was.
+ */
+export function NotPurdue() {
+  return <p className="site-foot-note">BoilerGames is a student project for Launchpad, a club at Purdue. It isn't an official Purdue University site.</p>;
+}
+
 /** A Room Code is four letters. */
 export const CODE_LETTERS = 4;
 

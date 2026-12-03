@@ -12,6 +12,10 @@ export function PrivacyPage() {
         <h2>If you have an account</h2>
         <p>To make Games you sign in with your Purdue email address: the site emails you a link, and there is no password.</p>
         <p>
+          Asking for a Purdue address only checks that you're at Purdue. BoilerGames is a student project for Launchpad, a club at Purdue, and isn't an
+          official Purdue University site.
+        </p>
+        <p>
           The site keeps your email address, the display name you pick, the description you write for your Profile, the seven choices your Avatar is made of, when your account was made, and the Games you upload
           with the code of every Version of them.
         </p>
