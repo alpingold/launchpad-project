@@ -1,12 +1,13 @@
 // The Screen's Lobby as the room sees it: each Player's name in their Seat's colour, the Games to
-// pick from, the chosen one, and the last Match's result. (A browser test plays a Match on it.)
+// pick from, the chosen one, and the last Match's result; and the page before it, while the Room is
+// opening. (A browser test plays a Match on it.)
 import type { Room } from "@boilergames/protocol";
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import type { PhoneState } from "../play/phone-seat.js";
 import type { GameListing } from "../screen/screen-room.js";
 import { Phone } from "./PlayPage.js";
-import { Lobby, needs } from "./ScreenPage.js";
+import { Lobby, needs, Opening } from "./ScreenPage.js";
 
 const room: Room = {
   code: "FWKP",
@@ -118,4 +119,31 @@ test("the last Match's result shows the winner and every score, each Player in t
 
 test("the Lobby has no Stop the Match button", () => {
   expect(draw({ chosenId: "hot-takes" })).not.toContain("Stop");
+});
+
+describe("the Screen while its Room is opening", () => {
+  const opening = (stillTrying: boolean, notice: string | null = null) => renderToStaticMarkup(<Opening stillTrying={stillTrying} notice={notice} onTryNow={nothing} />);
+
+  test("for the first few seconds it only says a Room is opening", () => {
+    const html = opening(false);
+    expect(words(html).trim()).toBe("Opening a Room…");
+    expect(html).not.toContain("Try now");
+    expect(html).not.toContain('href="/"');
+  });
+
+  test("once the Room is slow to come, it still says a Room is opening, and adds that it is still trying, Try now and a way home", () => {
+    const html = opening(true);
+    const said = words(html);
+    expect(said).toContain("Opening a Room…");
+    expect(html).toMatch(/<section [^>]*role="status"[^>]*><h1>Can&#x27;t reach the Room yet<\/h1>/);
+    expect(said).toContain("Trying again every few seconds.");
+    expect(html).toMatch(/<button [^>]*>Try now<\/button>/);
+    expect(html).toContain('<a class="play-lost-home" href="/">Go to the home page</a>');
+    // A waiting page, not an error page: not the page that says no Room could be opened.
+    expect(html).not.toContain("screen-stopped");
+  });
+
+  test("a notice for the Host still shows while it waits", () => {
+    expect(words(opening(true, "The server didn't understand something."))).toContain("The server didn&#x27;t understand something.");
+  });
 });
