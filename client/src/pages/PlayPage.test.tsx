@@ -82,6 +82,20 @@ test("with the connection lost, the phone says the Seat is kept and offers Try n
   expect(said).toContain("Room FWKP");
 });
 
+test("with the connection lost, a quiet link to the home page sits below Try now, which stays the main button, and there is no Leave", () => {
+  const html = draw(seated({ online: false }));
+  const lost = /<section class="play-area play-lost"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+  const tryNow = lost.search(/<button [^>]*>Try now<\/button>/);
+  const home = lost.search(/<a [^>]*href="\/"[^>]*>Go to the home page<\/a>/);
+  expect(tryNow).toBeGreaterThan(-1);
+  expect(home).toBeGreaterThan(tryNow);
+  // Try now is the big button; the link is quiet and small.
+  expect(lost).toMatch(/<button [^>]*class="[^"]*page-button-big[^"]*"[^>]*>Try now/);
+  expect(lost).not.toMatch(/<a [^>]*class="[^"]*page-button-big[^"]*"[^>]*>Go to the home page/);
+  // A leave can't be sent while offline.
+  expect(html).not.toContain("Leave the Room");
+});
+
 test("while connected there is no Try now", () => {
   expect(draw(seated())).not.toContain("Try now");
 });
