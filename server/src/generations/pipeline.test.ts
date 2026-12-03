@@ -644,7 +644,7 @@ describe("a failed Generation leaves no Game", () => {
     const id = inReview(ada, "g1");
     pipe.approve(ada, id);
     await until(() => stateOf(id) === "failed");
-    expect(generation(id)).toMatchObject({ reason: `The Game still failed its check after ${MAX_BUILDS} Builds.`, gameId: null, versionId: null });
+    expect(generation(id)).toMatchObject({ reason: `The AI couldn't write a Game that passes its Playtest in ${MAX_BUILDS} Builds.`, gameId: null, versionId: null });
     expect(countGames(db, ada)).toBe(0);
     expect(db.prepare("SELECT count(*) AS n FROM versions").get()?.["n"]).toBe(0);
   });
@@ -654,7 +654,7 @@ describe("a failed Generation leaves no Game", () => {
     const pipe = pipeline(new GatedModel([], () => "no Concept here"));
     const id = started(pipe.start(ada, "taps"));
     await until(() => stateOf(id) === "failed");
-    expect(generation(id).reason).toMatch(/^The AI couldn't write a usable Concept in 3 tries/);
+    expect(generation(id).reason).toBe("The AI couldn't write a usable Concept in 3 tries.");
     expect(countGames(db, ada)).toBe(0);
   });
 
@@ -665,7 +665,7 @@ describe("a failed Generation leaves no Game", () => {
     db.prepare("UPDATE generations SET model_calls = ? WHERE id = ?").run(MAX_ASKS - 2, id);
     pipe.approve(ada, id);
     await until(() => stateOf(id) === "failed");
-    expect(generation(id)).toMatchObject({ asks: MAX_ASKS, reason: "The Generation used all the asks of the AI it may make, before the Game passed its check." });
+    expect(generation(id)).toMatchObject({ asks: MAX_ASKS, reason: "The AI has been asked as many times as it may be, and the Game still hadn't passed its Playtest." });
   });
 });
 
@@ -819,7 +819,25 @@ describe("GenAI Studio busy, down, or refusing the key", () => {
     pipeline(after);
     await until(() => stateOf(id) === "failed");
     expect(after.calls).toHaveLength(0);
-    expect(generation(id)).toMatchObject({ asks: 16, reason: "The Generation used all the asks of the AI it may make, before the Game passed its check." });
+    expect(generation(id)).toMatchObject({ asks: 16, reason: "The AI has been asked as many times as it may be, and the Game still hadn't passed its Playtest." });
+  });
+
+  test("a Concept still being drafted when the asks run out fails, saying so in the Creator's words", async () => {
+    const ada = account("ada");
+    const first = new GatedModel([], () => "no Concept here");
+    first.held = true;
+    const before = pipeline(first);
+    const id = started(before.start(ada, "taps"));
+    await until(() => first.waiting === 1, "the first ask, held");
+    before.stop();
+    await before.settled();
+    db.prepare("UPDATE generations SET model_calls = ? WHERE id = ?").run(MAX_ASKS, id);
+
+    const after = new GatedModel([], () => "no Concept here");
+    pipeline(after);
+    await until(() => stateOf(id) === "failed");
+    expect(after.calls).toHaveLength(0);
+    expect(generation(id).reason).toBe("The AI has been asked as many times as it may be, and the Concept still wasn't usable.");
   });
 
   test("a rejected key fails it at once, saying to check the key", async () => {
@@ -1129,7 +1147,7 @@ describe("one budget: 16 asks, and every start counts", () => {
     expect(stateOf(id)).toBe("review");
     pipe.approve(ada, id);
     await throughWaits(id);
-    expect(generation(id)).toMatchObject({ state: "failed", reason: "The Generation used all the asks of the AI it may make, before the Game passed its check.", waiting: null });
+    expect(generation(id)).toMatchObject({ state: "failed", reason: "The AI has been asked as many times as it may be, and the Game still hadn't passed its Playtest.", waiting: null });
     expect(generation(id).asks).toBe(16);
     // 16 asks of 5 calls each: the busy answers neither used up asks nor bought more.
     expect(model.calls).toHaveLength(80);

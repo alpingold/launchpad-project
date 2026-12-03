@@ -399,6 +399,9 @@ test("screenshots, the Library and the Creator's pages: signing in, My Games, a 
   await page.getByRole("button", { name: "Draft a Concept" }).click();
   await expect(page.getByRole("status")).toContainText("Waiting on you", { timeout: 15_000 });
   await shootBoth(page, "generation-concept-to-review");
+  await page.getByRole("button", { name: "Cancel this Generation…" }).click();
+  await shootBoth(page, "generation-cancel-asks");
+  await page.getByRole("button", { name: "Keep going" }).click();
   await page.getByRole("button", { name: "Approve and make the Game" }).click();
   await expect(page.getByRole("status")).toContainText("Ready", { timeout: 60_000 });
   await shootBoth(page, "generation-ready");
