@@ -435,3 +435,10 @@ Host's "Stop the Match" button, editing a Concept by hand, "Go back to Version" 
 Concept" on a Version, drag-and-drop and a live checklist on Upload, a queue position and each
 simulated Match's progress on a Generation, and a count of Games out of the limit with a running
 Generation as a row on My Games. Anything of these the site already did stays as it was.
+
+On 2026-12-03 the owner agreed to these changes to the approved pages:
+
+- On a phone, the signed-in top bar takes two rows: the wordmark and the Library, then the
+  member's Avatar and name and My Games. "Signed in as" and Sign out are on a laptop only; on a
+  phone, signing out is on the account's page. At every width the name is underlined, as a link.
+- On a phone, a Profile's Avatar sits above the name, so a long name has the whole width.
