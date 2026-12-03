@@ -1,6 +1,7 @@
 // /my/generations/<id>: one Generation. Its Track: where it is, whether it waits on the AI, on the
 // Creator, or failed and why (one line, and four marks on a line of tape: maker/track.ts), and each
-// step with the problems it found, each shown once. Cancelling asks first. While the AI works, the page
+// step with the problems it found, each shown once. Cancelling asks first; a failed or cancelled
+// Generation offers to try its idea again (on the AI maker, /make/ai?from=<id>). While the AI works, the page
 // asks again every few seconds; otherwise not. In review, the Concept to read, change, send back for
 // a new draft with a note, or approve.
 import { MAX_SEATS } from "@boilergames/protocol";
@@ -147,6 +148,15 @@ export function GenerationPage({ id }: { id: string }) {
             Go to the Game
           </a>
           <span className="page-quiet">{shown.kind === "revision" ? "Its new Version isn't published. Play it, and publish it when you like." : "Play it, and publish it when you like."}</span>
+        </p>
+      ) : null}
+      {/* Only the Generation's id goes in the address: the AI maker reads the idea from the site. A Revision's request isn't an idea for a new Game. */}
+      {(shown.state === "failed" || shown.state === "cancelled") && shown.kind === "generation" ? (
+        <p className="page-actions">
+          <a className="page-button" href={`/make/ai?from=${encodeURIComponent(shown.id)}`}>
+            Try again with this idea
+          </a>
+          <span className="page-quiet">Your idea goes back in the box, to change if you like. Nothing starts until you press Draft a Concept.</span>
         </p>
       ) : null}
       <Notice role="alert">{error}</Notice>

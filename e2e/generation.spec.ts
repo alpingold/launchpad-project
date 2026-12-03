@@ -1,7 +1,8 @@
 // The site's AI maker, against the development fake (nothing leaves this machine) and the real
 // Playtest in a child process: an idea to a Concept, edited and approved, to a Game that is published
 // and says AI-made in the Library; a failed Generation with its reason in plain words and each problem
-// once; and a cancel that asks first. At phone width, with no page scrolling sideways.
+// once, and its idea tried again from the AI maker; and a cancel that asks first. At phone width,
+// with no page scrolling sideways.
 import type { Page } from "@playwright/test";
 import { FAKE_CHANGED, FAKE_FAIL } from "../server/src/generations/dev-fake.js";
 import { BEST_WORD, signInFromMyGames, someone, uploadGame, versionLine } from "./creator-helpers.js";
@@ -82,6 +83,53 @@ test("a Generation that fails says why, and leaves no Game", async ({ context },
   await page.getByRole("navigation").getByRole("link", { name: "My Games" }).click();
   await expect(page.getByText("You haven't uploaded a Game yet.")).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "A game the fake can't design" })).toContainText("failed");
+});
+
+test("a failed Generation's idea can be tried again: the AI maker has it filled in, nothing starts until the Creator presses the button, and another member gets an empty box", async ({ context, another }, info) => {
+  const page = context.pages()[0] ?? (await context.newPage());
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { email, name } = someone(info.project.name);
+  await signInFromMyGames(page, email, name);
+  await saveAKey(page);
+  const idea = `A game of quick sketches the fake can't design ${FAKE_FAIL}`;
+  await makeFromIdea(page, idea);
+  await expect(page.getByRole("status")).toContainText("Failed.", { timeout: 15_000 });
+  const failed = new URL(page.url()).pathname;
+
+  // Every Generation the page starts from here on.
+  const started: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && new URL(request.url()).pathname === "/api/my/generations") started.push(request.url());
+  });
+  await page.getByRole("link", { name: "Try again with this idea" }).click();
+  await expect(page.getByRole("heading", { name: "Describe your Game" })).toBeVisible();
+  await expect(page.getByLabel("Your idea")).toHaveValue(idea);
+  expect(decodeURIComponent(page.url())).not.toContain("quick sketches");
+  expect(await scrollsSideways(page)).toBe(false);
+  expect(started).toEqual([]);
+
+  // Ready to change, and the Creator's own click starts it: a new Generation, not the failed one.
+  await page.getByLabel("Your idea").fill(`${idea} With teams.`);
+  await page.getByRole("button", { name: "Draft a Concept" }).click();
+  await expect(page).toHaveURL(/\/my\/generations\/[^/]+$/);
+  expect(new URL(page.url()).pathname).not.toBe(failed);
+  expect(started).toHaveLength(1);
+  await expect(page.locator(".generation-idea")).toHaveText(`${idea} With teams.`);
+
+  // Another member following the same link: their idea box is simply empty, with no error.
+  const theirs = await (await another("other-creator")).newPage();
+  await theirs.setViewportSize({ width: 390, height: 844 });
+  const other = someone(info.project.name);
+  await signInFromMyGames(theirs, other.email, other.name);
+  await saveAKey(theirs);
+  for (const from of [failed.split("/").at(-1) ?? "", "no-such-generation"]) {
+    const asked = theirs.waitForResponse((response) => new URL(response.url()).pathname === `/api/my/generations/${from}`);
+    await theirs.goto(`${APP}/make/ai?from=${from}`);
+    expect((await asked).status()).toBe(404);
+    await expect(theirs.getByLabel("Your idea")).toHaveValue("");
+    await expect(theirs.getByRole("alert")).toBeHidden();
+    await expect(theirs.getByRole("button", { name: "Draft a Concept" })).toBeDisabled();
+  }
 });
 
 test("cancelling a Generation asks first: Keep going leaves it as it was, and confirming cancels it", async ({ context }, info) => {
