@@ -133,12 +133,12 @@ export function Opening({ stillTrying, notice, onTryNow }: { stillTrying: boolea
           <h1>Can't reach the Room yet</h1>
           <p>Trying again every few seconds. Check this device's connection to the internet, then press Try now.</p>
           <span className="play-spacer" />
-          <div className="page-actions">
-            <button type="button" className="page-button page-button-quiet page-button-big" onClick={onTryNow}>
-              Try now
-            </button>
-            <a href="/">Go to the home page</a>
-          </div>
+          <button type="button" className="page-button page-button-quiet page-button-big" onClick={onTryNow}>
+            Try now
+          </button>
+          <a className="play-lost-home" href="/">
+            Go to the home page
+          </a>
         </section>
       ) : null}
     </PageShell>
