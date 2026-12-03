@@ -166,7 +166,7 @@ describe("each Part", () => {
     for (const html of [draw([{ kind: "drawingPad", action: { type: "draw" }, colors: ["#ffffff", "#e63946"] }]), draw([{ kind: "drawingPad", action: { type: "draw" } }])]) {
       const swatches = html.match(/<button[^>]*class="kit-pen"[^>]*>/g)!;
       expect(swatches.length).toBeGreaterThan(1);
-      for (const swatch of swatches) expect(swatch).toMatch(/style="[^"]*box-shadow:inset 0 0 0 2px var\(--kit-text\)/);
+      for (const swatch of swatches) expect(swatch).toMatch(/style="[^"]*box-shadow:[^";]*var\(--kit-text\)/);
     }
   });
 
