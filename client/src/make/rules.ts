@@ -3,16 +3,16 @@
  * (/make). The rules and the SDK's types come from the SDK's reference text, the one home they share
  * with the site's own AI (`@boilergames/sdk/v1/reference`).
  */
-import { fileRules, playtestSteps, type GameLimits } from "@boilergames/sdk/v1/reference";
+import { fileRules, playtestSteps, TIMER_RULE, type GameLimits } from "@boilergames/sdk/v1/reference";
 
-export { fileRules, playtestSteps, SDK_TYPES, type GameLimits } from "@boilergames/sdk/v1/reference";
+export { fileRules, playtestSteps, SDK_TYPES, TIMER_RULE, type GameLimits } from "@boilergames/sdk/v1/reference";
 
 /** Where the Creator's idea goes in the prompt. */
 export const IDEA_PLACEHOLDER = "[Describe your Game here: what the Players do on their phones, what the Screen shows, and how it ends.]";
 
 /**
- * The ready-made prompt: what the Game is for, the rules, the SDK's types and a place for the
- * Creator's idea. No example Game: an example is what every Game then copies (the owner's rule for
+ * The ready-made prompt: what the Game is for, the rules, how a timed phase should play, the SDK's
+ * types and a place for the Creator's idea. No example Game: an example is what every Game then copies (the owner's rule for
  * the site's own AI, which holds here too).
  */
 export function promptText(limits: GameLimits, sdkTypes: string): string {
@@ -24,6 +24,8 @@ export function promptText(limits: GameLimits, sdkTypes: string): string {
     "",
     "What the site does with the file:",
     ...playtestSteps(limits).map((step) => `- ${step}`),
+    "",
+    TIMER_RULE,
     "",
     'Here are the SDK\'s types, everything "@boilergames/sdk/v1" offers. Use only these:',
     "",

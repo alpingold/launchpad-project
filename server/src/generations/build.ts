@@ -23,7 +23,7 @@ import { EVERY_PHASE_RULE, type Concept } from "./concept.js";
 import type { ChatMessage, Completion, ModelFailure } from "./model.js";
 import { longestCodeBlock, withNote } from "./model.js";
 import { MAX_BUILDS, MAX_TYPE_FIXES_PER_BUILD } from "./numbers.js";
-import { playtestText, rulesText, typesText } from "./reference.js";
+import { playtestText, rulesText, TIMER_RULE, typesText } from "./reference.js";
 
 /** What a generated Game's Playtest also checks (playtest/src/expect.ts): the Concept's phases, whether it has scoring, its Player count. */
 export function expectOf(concept: Concept): Expect {
@@ -102,6 +102,9 @@ function systemText(withConcept = true): string {
           EVERY_PHASE_RULE,
         ]
       : []),
+    "",
+    // The same words as /make's prompt: advice for how a timed phase plays, not a rule the site checks.
+    TIMER_RULE,
     "",
     'The SDK\'s types, everything "@boilergames/sdk/v1" offers. Use only these:',
     "",

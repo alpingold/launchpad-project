@@ -357,6 +357,8 @@ describe("the skeleton and the prompt", () => {
     expect(system?.content).toContain("Every phase must happen in every Match");
     expect(system?.content).toContain("Players who act at random");
     expect(system?.content).toContain("must end whatever the Players do");
+    // In words only: a timer the Players race shows on their phones too.
+    expect(system?.content).toContain("When Players race a timer, show the timer Part on their phones as well as on the Screen");
     expect(user?.content).toContain(JSON.stringify(CONCEPT, null, 2));
     expect(user?.content).toContain(skeleton(CONCEPT));
     const everything = `${system?.content}\n${user?.content}`;
