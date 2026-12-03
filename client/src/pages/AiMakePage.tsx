@@ -1,9 +1,11 @@
 // /make/ai: describe an idea, and the site's AI makes a Game of it. The AI first drafts a
 // Concept for the Creator to read and approve; the Generation's own page (/my/generations/<id>)
-// follows it from there. With the AI maker off, or no key saved, the page says so.
+// follows it from there. With the AI maker off, or no key saved, the page says so. From a failed
+// or cancelled Generation (/make/ai?from=<id>), the idea box starts with that Generation's idea, read
+// from the site: only the id is in the address. Nothing starts until the Creator presses the button.
 import { useEffect, useState, type FormEvent } from "react";
 import { needsACreator } from "../creator/needs-a-creator.js";
-import { keyStatus, startGeneration } from "../maker/maker-api.js";
+import { generation, keyStatus, startGeneration } from "../maker/maker-api.js";
 import { useAiMaker, useSiteConfig } from "../site-config.js";
 import { Notice } from "./Notice.js";
 import { PageShell } from "./PageShell.js";
@@ -19,6 +21,15 @@ export function AiMakePage() {
     void keyStatus().then((reply) => {
       if (needsACreator(reply.status)) return;
       setHasKey(reply.ok && reply.value.saved && reply.value.usable !== false);
+    });
+    // Trying a Generation's idea again. Another member's Generation, or one that can't be read, leaves the box as it was.
+    const from = new URLSearchParams(location.search).get("from");
+    if (from === null || from === "") return;
+    void generation(from).then((reply) => {
+      if (!reply.ok || reply.value.kind !== "generation") return;
+      const before = reply.value.idea;
+      // Whatever the Creator has typed meanwhile is kept.
+      setIdea((typed) => (typed === "" ? before : typed));
     });
   }, []);
 
