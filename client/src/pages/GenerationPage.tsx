@@ -22,6 +22,7 @@ import { stepLines, trackMarks } from "../maker/track.js";
 import { useSiteConfig } from "../site-config.js";
 import { Notice } from "./Notice.js";
 import { PageShell } from "./PageShell.js";
+import { ConfirmRow } from "./site-parts.js";
 
 const BACK = { to: "/my/games", label: "My Games" };
 
@@ -236,16 +237,12 @@ function CancelAsksFirst({ kind, busy, onCancel }: { kind: Generation["kind"]; b
     );
   }
   return (
-    <div className="generation-cancel" role="dialog" aria-label={what}>
+    <ConfirmRow label={what} back="Keep going" onBack={() => setAsking(false)}>
       <span>Cancel? It still counts toward today's {kind === "revision" ? "changes" : "Generations"}.</span>
       <button type="button" className="page-button page-button-small" disabled={busy} onClick={onCancel}>
         Yes, cancel it
       </button>
-      {/* The safe answer has the focus. */}
-      <button type="button" className="page-button page-button-small page-button-quiet" autoFocus onClick={() => setAsking(false)}>
-        Keep going
-      </button>
-    </div>
+    </ConfirmRow>
   );
 }
 

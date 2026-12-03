@@ -10,7 +10,7 @@ import { ScreenRoom, type GameListing } from "../screen/screen-room.js";
 import { summarise } from "./match-result.js";
 import { PageShell } from "./PageShell.js";
 import { Notice } from "./Notice.js";
-import { MadeByLabel, NameStrip, TryingAgain } from "./site-parts.js";
+import { ConfirmRow, MadeByLabel, NameStrip, TryingAgain } from "./site-parts.js";
 
 export function ScreenPage() {
   const frames = useRef<HTMLDivElement>(null);
@@ -306,7 +306,7 @@ function RemoveDuringMatch({ room, screen }: { room: Room; screen: ScreenRoom })
     );
   }
   return (
-    <div className="screen-remove" role="dialog" aria-label="Remove a Player">
+    <ConfirmRow label="Remove a Player" back="Cancel" onBack={close}>
       {chosen === null ? (
         <>
           <span>Remove which Player?</span>
@@ -331,10 +331,7 @@ function RemoveDuringMatch({ room, screen }: { room: Room; screen: ScreenRoom })
           </button>
         </>
       )}
-      <button type="button" className="page-button page-button-small page-button-quiet" onClick={close}>
-        Cancel
-      </button>
-    </div>
+    </ConfirmRow>
   );
 }
 

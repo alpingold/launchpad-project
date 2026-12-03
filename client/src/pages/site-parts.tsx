@@ -137,6 +137,22 @@ export function CodeField({ id, label, value, onChange }: { id?: string; label?:
 }
 
 /**
+ * The second step of something asked first (removing a Player on the Screen, cancelling a
+ * Generation): what it does and the choices, in `children`, then the way back, which is the safe
+ * answer and has the focus.
+ */
+export function ConfirmRow({ label, back, onBack, children }: { label: string; back: string; onBack: () => void; children: ReactNode }) {
+  return (
+    <div className="site-confirm" role="dialog" aria-label={label}>
+      {children}
+      <button type="button" className="page-button page-button-small page-button-quiet" autoFocus onClick={onBack}>
+        {back}
+      </button>
+    </div>
+  );
+}
+
+/**
  * What a page says while it can't reach its Room and keeps trying, under hazard tape: what happened,
  * what to do, Try now, and a quiet way home. A phone that lost its connection, and a Screen whose
  * Room is slow to come. The page around it sets its size (pages.css): the Screen's is read from
