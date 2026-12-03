@@ -74,12 +74,9 @@ On `finish`, as of 2026-12-02: Steps 1 to 5 are done, and so is the agent's work
 account and reporting a problem), with the fixes from a code review of those steps. What waits on
 the owner:
 
-- Step 6's second half: done once. Three runs with `qwen3.8:27b` on 2026-12-02 stopped early, the
-  model not answering (GenAI Studio's own page showed the same). The fourth, with `gpt-oss:120b`
-  on 2026-12-03, ran in full: 9 of 12 passed, 51 minutes, 67 asks, no failed calls. The three
-  failures ask Players to type a number, which the Playtest's simulated Players then never did
-  (they now do, a third of the time). `qwen3.8:27b` is answering again and stays the model. Then
-  Step 7 (turning the AI maker on).
+- Step 6's second half is done: the live eval with `qwen3.8:27b` on 2026-12-03 (release 9983bf5)
+  passed 12 of 12 in 2 h 42 min and 46 asks (numbers in the README). Next is Step 7 (turning the
+  AI maker on), the owner's step.
 - Step 9's last line: looking at each page on their own phone.
 - Step 14: the play-test night (the database was started again from the baseline on
   2026-12-02, and the owner is an Admin again).

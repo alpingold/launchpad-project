@@ -105,8 +105,7 @@ run there again.
 
 The AI maker (a Creator's idea made into a Game, with their own Purdue GenAI Studio key; ADR 0008)
 needs three settings, and the Playtest. `GENAI_BASE_URL` and `GENAI_MODEL` say which model it asks:
-GenAI Studio is `https://genai.rcac.purdue.edu/api`. The eval's default model is `qwen3.8:27b`, but
-the one full live run so far used `gpt-oss:120b` (below).
+GenAI Studio is `https://genai.rcac.purdue.edu/api`, and `qwen3.8:27b` is the model measured (below).
 `KEY_SECRET_FILE` is a file holding the secret Creators' keys are encrypted with, 64 hexadecimal
 characters made with `openssl rand -hex 32`. Without all three (or without a Playtest) the maker is
 off: its pages say it isn't available yet and its routes refuse, and a Creator can still see and
@@ -128,12 +127,17 @@ sends the key only to a `purdue.edu` https address, and stops at a rejected key 
 failed call in the report says why: its HTTP status, how long it took, whether the 2-minute idle
 limit or the 20-minute overall limit fired, and how much of the answer had arrived.
 
-The one full live run so far: 3 December 2026, release 2863ef1, model `gpt-oss:120b`. 9 of the 12
-ideas passed, in 51 minutes and 67 asks (25 Builds, 24 type fixes, no failed calls); the slowest idea
-took about 10 minutes and none needed more than 8 asks. The three that failed each ask Players to
-type a number, and the Playtest's simulated Players then only typed letters, so no such Game could
-pass (they now type a number a third of the time). One run is a first measurement, not a settled
-number.
+The full live runs so far, both on 3 December 2026:
+
+| Model | Release | Passed | Asks | Builds | Type fixes | Time | Slowest idea |
+|---|---|---|---|---|---|---|---|
+| `qwen3.8:27b` | 9983bf5 | 12 of 12 | 46 | 17 | 14 | 2 h 42 min | 31 min |
+| `gpt-oss:120b` | 2863ef1 | 9 of 12 | 67 | 25 | 24 | 51 min | 10 min |
+
+Neither had a failed call. In the `gpt-oss:120b` run the three failures each asked Players to type a
+number, which the Playtest's simulated Players then never did; release 9983bf5 has them type one a
+third of the time, and gives the model's starting file the Part types. So the two runs differ in
+model and in those fixes, not one alone. Each is one run: a first measurement, not a settled number.
 
 The server also serves the Game frame on the next port up (http://localhost:3001/v1/), from
 `client/dist-frame`, which `npm run build` makes. It is built outside `client/dist` on purpose:
