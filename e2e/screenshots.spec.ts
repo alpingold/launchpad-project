@@ -367,7 +367,7 @@ test("screenshots, the Library and the Creator's pages: signing in, My Games, a 
   await shootAll(used, "sign-in-link-ran-out-phone");
 
   // My Games, empty; then a Game with three Versions: one published, one failed, one newer.
-  await expect(page.getByText("You haven't uploaded a Game yet.")).toBeVisible();
+  await expect(page.getByText("You haven't made or uploaded a Game yet.")).toBeVisible();
   await shootBoth(page, "my-games-empty");
   await uploadGame(page, BEST_WORD);
   await settles(page, 1, "Ready");

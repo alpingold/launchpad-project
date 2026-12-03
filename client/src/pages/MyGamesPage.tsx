@@ -61,7 +61,7 @@ export function MyGamesPage() {
       </div>
       <Notice role="alert">{error}</Notice>
       {games === null ? null : games.length === 0 ? (
-        <p>You haven't uploaded a Game yet.</p>
+        <p>You haven't made or uploaded a Game yet.</p>
       ) : (
         <ul className="my-games site-rows">
           {games.map((game) => {
@@ -77,20 +77,20 @@ export function MyGamesPage() {
                     Version {game.latest.number}: {STATES[game.latest.state]}
                   </span>
                 )}
-                {/* The title is the link; this is the same link drawn as a button, so a screen reader hears it once. */}
-                <a className="page-button page-button-small page-button-quiet site-row-open" href={address} aria-hidden="true" tabIndex={-1}>
-                  Open
-                </a>
+                <OpenButton href={address} />
               </li>
             );
           })}
         </ul>
       )}
       {generations === null ? null : (
-        <section className="page-part">
-          <h2>Made with the AI</h2>
+        <section className="page-part" aria-labelledby="made-with-the-ai">
+          <h2 id="made-with-the-ai">Made with the AI</h2>
           <p className="page-lead">
             Describe an idea, and the site's AI makes a Game of it with your GenAI Studio key.
+          </p>
+          <p className="page-quiet">
+            <a href="/my/genai-key">Your GenAI Studio key</a>, for the site's own AI maker.
           </p>
           {generations.length === 0 ? null : (
             <ul className="my-games site-rows">
@@ -101,13 +101,14 @@ export function MyGamesPage() {
                     {made.kind === "revision" ? `A change: ${[...made.idea].slice(0, 40).join("")}` : (made.concept?.title ?? [...made.idea].slice(0, 40).join(""))}
                   </a>
                   <span className="site-row-said">{MADE[made.state]}</span>
+                  <OpenButton href={`/my/generations/${encodeURIComponent(made.id)}`} />
                 </li>
               ))}
             </ul>
           )}
         </section>
       )}
-      <section className="page-part page-narrow-part" id="upload">
+      <section className="page-part" id="upload">
         <h2>Upload a new Game</h2>
         <p className="page-lead">
           Bring a Game you wrote yourself: one TypeScript file written against the SDK. The site type-checks it and plays it through before you get it.{" "}
@@ -115,9 +116,18 @@ export function MyGamesPage() {
         </p>
         <UploadBox label="Upload" send={uploadGame} onSent={(sent) => location.assign(`/my/games/${encodeURIComponent((sent as { game: Game }).game.id)}`)} />
       </section>
-      <p className="page-quiet">
-        <a href="/my/genai-key">Your GenAI Studio key</a>, for the site's own AI maker.
-      </p>
     </PageShell>
+  );
+}
+
+/**
+ * A row's way in on a laptop. The row's title is the link, and a tap anywhere on the row follows it;
+ * this is the same link drawn as a button, so a screen reader hears it once.
+ */
+function OpenButton({ href }: { href: string }) {
+  return (
+    <a className="page-button page-button-small page-button-quiet site-row-open" href={href} aria-hidden="true" tabIndex={-1}>
+      Open
+    </a>
   );
 }
