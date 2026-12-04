@@ -27,8 +27,9 @@ export const SHOW_MS = 15_000;
 export const SETTLE_MS = 4_000;
 export const BEST_MS = 12_000;
 /**
- * The most points a part is kept with. A pad allows 2,000; 36 parts that big (12 Players) come
- * close to the most state a Match may keep, so a bigger part is thinned as it is stored.
+ * The most points a part may hold: the pads ask for no more, and thin a bigger drawing as it is
+ * sent. A pad's own limit is 2,000; 36 parts that big (12 Players) come close to the most state a
+ * Match may keep.
  */
 export const KEPT_POINTS = 800;
 
@@ -174,7 +175,7 @@ export default defineGame<State, Action>({
         if (state.phase !== "draw" || !state.artists.includes(player.id)) return { state };
         const at = key(creatureFor(state, player.id, state.part), state.part);
         if (at in state.drawings) return { state };
-        return advance({ ...state, drawings: { ...state.drawings, [at]: thin(action.drawing, KEPT_POINTS) } }, ctx);
+        return advance({ ...state, drawings: { ...state.drawings, [at]: action.drawing } }, ctx);
       }
       case "rate":
         if (state.phase !== "show" || state.settled || player.id in state.ratings || !raters(state, ctx.players).includes(player.id)) return { state };
@@ -258,7 +259,7 @@ export default defineGame<State, Action>({
         const part = PARTS[state.part]!;
         const done = key(creatureFor(state, player.id, state.part), state.part) in state.drawings;
         if (done) return { parts: [{ kind: "timer" }, { kind: "text", size: "big", text: `Your ${part.name} is in. Waiting for the others.` }] };
-        return { parts: [{ kind: "timer" }, { kind: "text", size: "big", tone: "accent", text: part.told }, { kind: "drawingPad", action: { type: "draw" } }] };
+        return { parts: [{ kind: "timer" }, { kind: "text", size: "big", tone: "accent", text: part.told }, { kind: "drawingPad", action: { type: "draw" }, maxPoints: KEPT_POINTS }] };
       }
       case "show": {
         const creature = state.lineup[state.showing] ?? 0;
@@ -281,40 +282,17 @@ export default defineGame<State, Action>({
   },
 });
 
-/**
- * `drawing` with at most about `most` points: each stroke keeps its share, evenly spread, and always
- * its first and last point, so its shape barely changes. A drawing within the limit is kept as it is.
- */
-export function thin(drawing: Drawing, most: number): Drawing {
-  const total = drawing.strokes.reduce((sum, stroke) => sum + stroke.points.length / 2, 0);
-  if (total <= most) return drawing;
-  return {
-    strokes: drawing.strokes.map((stroke) => {
-      const count = stroke.points.length / 2;
-      const keep = Math.max(Math.min(2, count), Math.round((count * most) / total));
-      if (keep >= count) return stroke;
-      const points: number[] = [];
-      for (let i = 0; i < keep; i++) {
-        const at = keep === 1 ? 0 : Math.round((i * (count - 1)) / (keep - 1));
-        points.push(stroke.points[at * 2]!, stroke.points[at * 2 + 1]!);
-      }
-      return { ...stroke, points };
-    }),
-  };
-}
-
 // ---------------------------------------------------------------------------------------------
 // The creature, put together
 
 /** How far down each part starts: a little less than a pad's height, so the parts meet. */
 const PART_STEP = 900;
-/** Points per path: a path traced there and back stays well under the 2,000 characters a path may hold. */
-const CHUNK = 80;
+/** Points per path: at most 12 characters each, so a path stays under the 2,000 characters it may hold. */
+const CHUNK = 150;
 
 /**
- * One pen stroke as paths. A path is filled unless told otherwise, and an open line would fill
- * the shape it nearly closes, so each path goes along the stroke and back the same way: it encloses
- * nothing, and only its line shows. A stroke that is a single point is a dot.
+ * One pen stroke as unfilled paths, a long stroke in pieces that share their end points (round ends
+ * hide the joins). A stroke that is a single point is a dot.
  */
 function strokeShapes(stroke: Stroke, dy: number): Shape<never>[] {
   const xs: number[] = [];
@@ -328,11 +306,9 @@ function strokeShapes(stroke: Stroke, dy: number): Shape<never>[] {
   const shapes: Shape<never>[] = [];
   for (let start = 0; start < xs.length - 1; start += CHUNK - 1) {
     const end = Math.min(xs.length, start + CHUNK);
-    const out: string[] = [];
-    for (let i = start; i < end; i++) out.push(`${xs[i]},${ys[i]}`);
-    // Every chunk has at least two points, so the way back is never empty.
-    const back = out.slice(0, -1).reverse();
-    shapes.push({ shape: "path", d: `M ${out.join(" L ")} L ${back.join(" L ")}`, stroke: stroke.color, strokeWidth: stroke.width, fill: "surface" });
+    const along: string[] = [];
+    for (let i = start; i < end; i++) along.push(`${xs[i]},${ys[i]}`);
+    shapes.push({ shape: "path", d: `M ${along.join(" L ")}`, stroke: stroke.color, strokeWidth: stroke.width, fill: "none" });
   }
   return shapes;
 }

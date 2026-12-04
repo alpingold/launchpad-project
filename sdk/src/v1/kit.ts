@@ -110,12 +110,22 @@ export interface DrawingPart {
 // The picture: free-form shapes
 
 interface ShapeStyle<Action> {
-  readonly fill?: Color;
+  /**
+   * The inside's colour: the Look's text colour if left out (a line has no inside). `"none"` leaves
+   * it empty, for an outline, an arc or a pen stroke: give it a `stroke` to see it.
+   */
+  readonly fill?: Color | "none";
+  /** The outline's colour. A line's is the Look's text colour if left out; other shapes have none. */
   readonly stroke?: Color;
+  /** Lines and paths have round ends and corners, like a pen's; the other shapes keep sharp ones. */
   readonly strokeWidth?: number;
   /** From 0 (invisible) to 1. */
   readonly opacity?: number;
-  /** On a Controller: tapping this shape sends this Action. */
+  /**
+   * On a Controller: tapping this shape sends this Action, anywhere on it, filled or not. Only a shape
+   * with an Action takes taps: a label or a picture drawn over it never stands in the way. To stop a
+   * shape being tapped, leave its Action out; covering it up does nothing.
+   */
   readonly action?: Action;
 }
 
@@ -182,6 +192,13 @@ export interface DrawingPadPart<Action> {
   readonly action: Unfilled<Action, "drawing", Drawing>;
   /** The pen colours offered. The site's own set if left out. */
   readonly colors?: readonly Hex[];
+  /**
+   * The most points the drawing sent may hold, from 400 to 2,000; 2,000 if left out. A drawing with
+   * more is thinned as it is sent, keeping every stroke and its ends, so it looks nearly the same.
+   * The Engine turns away one over the limit, so the Game never gets one. Lower it when the state
+   * keeps many drawings: each point is a few bytes, and the state has a size limit.
+   */
+  readonly maxPoints?: number;
 }
 
 // ---------------------------------------------------------------------------------------------

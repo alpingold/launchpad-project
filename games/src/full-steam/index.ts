@@ -307,10 +307,9 @@ function arc(from: number, to: number, radius: number): string {
  */
 function gauge(state: State): { kind: "picture"; width: number; height: number; shapes: Shape<never>[] } {
   const bands: Shape<never>[] = [
-    // A path is filled with the text colour unless told otherwise: the background keeps the arcs hollow.
-    { shape: "path", d: arc(0, 40, R), stroke: "#57a773", strokeWidth: 36, fill: "background" },
-    { shape: "path", d: arc(40, 70, R), stroke: "#e9c46a", strokeWidth: 36, fill: "background" },
-    { shape: "path", d: arc(70, DIAL_MAX, R), stroke: "#d1495b", strokeWidth: 36, fill: "background" },
+    { shape: "path", d: arc(0, 40, R), stroke: "#57a773", strokeWidth: 36, fill: "none" },
+    { shape: "path", d: arc(40, 70, R), stroke: "#e9c46a", strokeWidth: 36, fill: "none" },
+    { shape: "path", d: arc(70, DIAL_MAX, R), stroke: "#d1495b", strokeWidth: 36, fill: "none" },
   ];
   const marks: Shape<never>[] = [];
   for (let v = 0; v <= DIAL_MAX; v += 10) {

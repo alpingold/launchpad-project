@@ -96,6 +96,15 @@ describe("a drawing pad", () => {
     expect(offers(view, { type: "sketch", drawing: "a cat" })).toBe(false);
     expect(offers(view, { type: "sketch" })).toBe(false);
   });
+
+  test("refuses a Drawing over the pad's maxPoints, as a text box refuses text over its maxLength", () => {
+    const pad: ControllerView<unknown> = { parts: [{ kind: "drawingPad", action: { type: "sketch" }, maxPoints: 400 }] };
+    const line = (count: number) => ({ strokes: [{ color: "#000", width: 6, points: Array.from({ length: count * 2 }, (_, i) => i % 1000) }] });
+    expect(offers(pad, { type: "sketch", drawing: line(400) })).toBe(true);
+    expect(offers(pad, { type: "sketch", drawing: line(401) })).toBe(false);
+    // Left out, the limit is a Drawing's own.
+    expect(offers(view, { type: "sketch", drawing: line(2_000) })).toBe(true);
+  });
 });
 
 describe("whatever a phone sends", () => {
@@ -123,7 +132,7 @@ test("availableActions lists what the View offers, with text boxes and drawing p
     { kind: "exact", action: { type: "vote", for: "a" } },
     { kind: "exact", action: { type: "claim", cell: { row: 0, col: 0 } } },
     { kind: "text", template: { type: "write", round: 2 }, maxLength: 10 },
-    { kind: "drawing", template: { type: "sketch" } },
+    { kind: "drawing", template: { type: "sketch" }, maxPoints: 2_000 },
   ]);
   expect(availableActions({ parts: [{ kind: "text", text: "Waiting..." }] })).toEqual([]);
 });

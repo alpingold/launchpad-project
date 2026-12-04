@@ -4,3 +4,4 @@
 export * from "./validate.js";
 export * from "./offers.js";
 export * from "./look.js";
+export * from "./thin.js";

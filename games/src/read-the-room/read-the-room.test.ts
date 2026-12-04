@@ -1,4 +1,5 @@
 // Read the Room, played to its end by the simulator; its averages and scoring.
+import { availableActions } from "@boilergames/sdk/v1/check";
 import { simulate, startMatch, type Match } from "@boilergames/sdk/v1/engine";
 import { describe, expect, test } from "vitest";
 import readTheRoom, { MAJORITY_POINTS, mostCommon, QUESTIONS, ROUNDS, type State } from "./index.js";
@@ -52,6 +53,26 @@ test("a Player answers, then guesses; the round ends once everyone has done both
   // Average of 2, 4 and 4: 3.3. p1 is 0.7 off (2), p3 2.7 off (0), p2 5.7 off (0); 4 is the most common answer.
   expect(state(match)).toMatchObject({ phase: "reveal", average: 3.3, earned: { p1: 2, p2: MAJORITY_POINTS, p3: MAJORITY_POINTS } });
   expect(match.views().screen.parts).toEqual(expect.arrayContaining([{ kind: "text", size: "big", tone: "good", text: "Best read: Player 1" }]));
+});
+
+test("a phone's scale is a number line: each of 0 to 10 tapped on its own column, with its number on it", () => {
+  const match = begin(3);
+  for (const type of ["answer", "guess"]) {
+    expect(availableActions(match.views().controllers["p1"]!)).toEqual(Array.from({ length: 11 }, (_, value) => ({ kind: "exact", action: { type, value } })));
+    const picture = match.views().controllers["p1"]!.parts.find((part) => part.kind === "picture");
+    if (picture?.kind !== "picture") throw new Error("no picture");
+    const columns = picture.shapes.filter((shape) => shape.action !== undefined);
+    const labels = picture.shapes.filter((shape) => shape.shape === "label");
+    columns.forEach((column, value) => {
+      // Unfilled, so nothing hides the dot, and the label drawn on it is its number.
+      expect(column).toMatchObject({ shape: "rect", fill: "none", height: picture.height });
+      if (column.shape !== "rect") return;
+      const label = labels[value]!;
+      expect(label).toMatchObject({ text: String(value) });
+      if (label.shape === "label") expect(label.x > column.x && label.x < column.x + column.width).toBe(true);
+    });
+    match.act("p1", { type, value: 5 });
+  }
 });
 
 test("only whole numbers from 0 to 10 are taken", () => {

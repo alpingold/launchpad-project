@@ -67,7 +67,7 @@ One piece of a View: text, a button, a text box, a drawing pad, a timer, a score
 _Avoid_: Component, widget, element
 
 **Picture**:
-The Part made of free-form shapes at any position, each of which a Player can tap on a phone. The way out when the other Parts aren't enough.
+The Part made of free-form shapes at any position, each of which can carry an Action, sent when a Player taps it on a phone. A shape without one never stands in a tap's way. The way out when the other Parts aren't enough.
 _Avoid_: Canvas, SVG, image
 
 **View**:

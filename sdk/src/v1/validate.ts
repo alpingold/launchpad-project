@@ -44,6 +44,11 @@ export const MAX_STROKES = 200;
  * to 1000. So a Drawing is at most about 32 KB as JSON, and a View can show a few of them.
  */
 export const MAX_DRAWING_POINTS = 2_000;
+/**
+ * The lowest a drawing pad's `maxPoints` may be: room for both ends of every stroke a Drawing can
+ * hold, so a drawing can always be thinned to the limit without losing a stroke.
+ */
+export const LEAST_MAX_POINTS = 2 * MAX_STROKES;
 /** The side of the square a Drawing's points live in: 0 to 1000 on both axes. */
 export const DRAWING_SIZE = 1_000;
 /** Characters in a path's `d`. */
@@ -181,9 +186,9 @@ function hex(v: unknown, at: string, p: Problems): void {
   if (typeof v !== "string" || !HEX.test(v)) p.add(at, 'must be a colour written "#rgb" or "#rrggbb"');
 }
 
-function color(v: unknown, at: string, p: Problems): void {
+function color(v: unknown, at: string, p: Problems, orElse = ""): void {
   if (typeof v !== "string" || !(HEX.test(v) || LOOK_COLORS.has(v))) {
-    p.add(at, 'must be a colour written "#rgb" or "#rrggbb", or one of the Look\'s "background", "surface", "text", "accent"');
+    p.add(at, `must be a colour written "#rgb" or "#rrggbb", or one of the Look's "background", "surface", "text", "accent"${orElse}`);
   }
 }
 
@@ -500,7 +505,7 @@ function checkShape(v: unknown, at: string, p: Problems, side: Side): void {
   if (!fields(v, at, p, rule.noun, rule.fields)) return;
   for (const key of Object.keys(rule.fields)) if (rule.fields[key] === "required" && !has(v, key)) return;
   rule.check(v, at, p);
-  if (has(v, "fill")) color(v["fill"], `${at}.fill`, p);
+  if (has(v, "fill") && v["fill"] !== "none") color(v["fill"], `${at}.fill`, p, ', or "none" to leave it empty');
   if (has(v, "stroke")) color(v["stroke"], `${at}.stroke`, p);
   if (has(v, "strokeWidth")) num(v["strokeWidth"], `${at}.strokeWidth`, p, { min: 0 });
   if (has(v, "opacity")) num(v["opacity"], `${at}.opacity`, p, { min: 0, max: 1 });
@@ -619,9 +624,14 @@ const PARTS: { readonly [K in Kind]: PartRule & { readonly fields: Fields<PartOf
   drawingPad: {
     noun: "a drawing pad",
     input: true,
-    fields: { kind: "required", action: "required", colors: "optional" },
+    fields: { kind: "required", action: "required", colors: "optional", maxPoints: "optional" },
     check(part, at, p) {
       template(part["action"], `${at}.action`, p, "a drawing pad", "drawing");
+      if (has(part, "maxPoints")) {
+        const max = part["maxPoints"];
+        if (!Number.isInteger(max)) p.add(`${at}.maxPoints`, "must be a whole number");
+        else num(max, `${at}.maxPoints`, p, { min: LEAST_MAX_POINTS, max: MAX_DRAWING_POINTS });
+      }
       if (has(part, "colors")) {
         const colors = part["colors"];
         if (Array.isArray(colors) && colors.length === 0) p.add(`${at}.colors`, "needs at least one colour, or leave it out for the site's own set");

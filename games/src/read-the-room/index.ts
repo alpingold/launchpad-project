@@ -11,7 +11,7 @@
  *
  * Late joiners are welcome: they join in at once, and are waited for like everyone else.
  */
-import { defineGame, type ButtonPart, type Context, type ControllerPart, type PicturePart, type Player, type Shape, type Step } from "@boilergames/sdk/v1";
+import { defineGame, type Context, type PicturePart, type Player, type Shape, type Step } from "@boilergames/sdk/v1";
 
 export const ROUNDS = 5;
 export const ANSWER_MS = 45_000;
@@ -209,7 +209,7 @@ export default defineGame<State, Action>({
       case "answer": {
         const mine = state.answers[player.id];
         if (mine === undefined) {
-          return { parts: [timer, { kind: "text", size: "big", text: q.ask }, { kind: "text", tone: "accent", text: "What do you think?" }, ends, ...scale<Action>((value) => ({ type: "answer", value }))] };
+          return { parts: [timer, { kind: "text", size: "big", text: q.ask }, { kind: "text", tone: "accent", text: "What do you think?" }, ends, scale<Action>((value) => ({ type: "answer", value }))] };
         }
         const guess = state.guesses[player.id];
         if (guess === undefined) {
@@ -219,7 +219,7 @@ export default defineGame<State, Action>({
               { kind: "text", text: `You said ${mine}.` },
               { kind: "text", size: "big", tone: "accent", text: "Now guess the room's average" },
               ends,
-              ...scale<Action>((value) => ({ type: "guess", value })),
+              scale<Action>((value) => ({ type: "guess", value })),
             ],
           };
         }
@@ -250,17 +250,28 @@ function closestGuessers(state: State, players: readonly Player[]): string[] {
   return guessed.filter((p) => off(p) === best).map((p) => p.name);
 }
 
+/** How wide one number of the phone's scale is, in the picture's units, and how tall the scale is. */
+const PHONE_STEP = 100;
+const PHONE_HEIGHT = 160;
+
 /**
- * The 0 to 10 scale on a phone: two rows of buttons, 0 to 5 and 6 to 10, each sending the Action
- * `tap` makes for its number. Buttons, not a picture: each number is one thing to tap, and one name
- * for a screen reader.
+ * The 0 to 10 scale on a phone: a number line with a dot for each number, sending the Action `tap`
+ * makes for it. Each number's whole column takes the tap, an unfilled box from top to bottom, so a
+ * finger near the dot is enough; the dot and its number lie on it and let the tap through, and the
+ * number names the box for a screen reader.
  */
-function scale<A>(tap: (value: number) => A): ControllerPart<A>[] {
-  const button = (value: number): ButtonPart<A> => ({ kind: "button", label: String(value), action: tap(value) });
-  return [
-    { kind: "row", parts: [0, 1, 2, 3, 4, 5].map(button) },
-    { kind: "row", parts: [6, 7, 8, 9, 10].map(button) },
-  ];
+function scale<A>(tap: (value: number) => A): PicturePart<A> {
+  const cy = PHONE_HEIGHT / 2;
+  const shapes: Shape<A>[] = [{ shape: "line", x1: PHONE_STEP / 2, y1: cy, x2: PHONE_STEP * 10.5, y2: cy, stroke: "text", strokeWidth: 6 }];
+  for (let value = 0; value <= 10; value++) {
+    const x = PHONE_STEP * (value + 0.5);
+    shapes.push(
+      { shape: "rect", x: x - PHONE_STEP / 2, y: 0, width: PHONE_STEP, height: PHONE_HEIGHT, fill: "none", action: tap(value) },
+      { shape: "circle", x, y: cy, r: 46, fill: "accent" },
+      { shape: "label", x, y: cy, text: String(value), size: 50, align: "middle", fill: "surface" },
+    );
+  }
+  return { kind: "picture", width: PHONE_STEP * 11, height: PHONE_HEIGHT, shapes };
 }
 
 /** How wide one step of the Screen's number line is, and how tall one name tag. */

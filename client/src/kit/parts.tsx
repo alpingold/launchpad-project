@@ -16,7 +16,7 @@ import type {
   TextInputPart,
   TextPart,
 } from "@boilergames/sdk/v1";
-import { contrastRatio, DEFAULT_TEXT_INPUT_LENGTH, DRAWING_SIZE, MIN_ACCENT_CONTRAST, type FullLook } from "@boilergames/sdk/v1/check";
+import { contrastRatio, DEFAULT_TEXT_INPUT_LENGTH, DRAWING_SIZE, MAX_DRAWING_POINTS, MIN_ACCENT_CONTRAST, thinDrawing, type FullLook } from "@boilergames/sdk/v1/check";
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
 import { Ink } from "./ink.js";
 import { cssColor, readableOn } from "./look-style.js";
@@ -140,16 +140,24 @@ export function Picture({ part, context }: { part: PicturePart<unknown>; context
   );
 }
 
-/** One shape: its own fields, by name, and a tap only where the shape carries an Action and the page can send one. */
+/** Lines and paths end and turn round, like a pen's strokes; the other shapes keep their corners. */
+const ROUND = { strokeLinecap: "round", strokeLinejoin: "round" } as const;
+
+/**
+ * One shape: its own fields, by name, and a tap only where the shape carries an Action and the page
+ * can send one. Only such a shape takes taps, over its whole area even when it isn't filled: any
+ * other shape, a label on a button above all, lets them through to what is under it.
+ */
 function PictureShape({ shape, name, onAction }: { shape: Shape<unknown>; name: string | undefined; onAction: PartContext["onAction"] }) {
   const tappable = shape.action !== undefined && onAction !== undefined;
   const style = {
-    fill: cssColor(shape.fill) ?? (shape.shape === "line" ? "none" : "var(--kit-text)"),
+    fill: shape.fill === "none" ? "none" : (cssColor(shape.fill) ?? (shape.shape === "line" ? "none" : "var(--kit-text)")),
     stroke: cssColor(shape.stroke),
     strokeWidth: shape.strokeWidth,
     opacity: shape.opacity,
     cursor: tappable ? "pointer" : undefined,
-  };
+    pointerEvents: tappable ? "all" : "none",
+  } as const;
   // The page's own handlers, built here; nothing from the shape is spread in.
   const tap = tappable
     ? {
@@ -168,14 +176,14 @@ function PictureShape({ shape, name, onAction }: { shape: Shape<unknown>; name: 
     case "circle":
       return <circle cx={shape.x} cy={shape.y} r={shape.r} style={style} {...tap} />;
     case "line":
-      return <line x1={shape.x1} y1={shape.y1} x2={shape.x2} y2={shape.y2} style={{ ...style, stroke: style.stroke ?? "var(--kit-text)" }} {...tap} />;
+      return <line x1={shape.x1} y1={shape.y1} x2={shape.x2} y2={shape.y2} style={{ ...style, ...ROUND, stroke: style.stroke ?? "var(--kit-text)" }} {...tap} />;
     case "polygon": {
       const pairs: string[] = [];
       for (let p = 0; p + 1 < shape.points.length; p += 2) pairs.push(`${shape.points[p]},${shape.points[p + 1]}`);
       return <polygon points={pairs.join(" ")} style={style} {...tap} />;
     }
     case "path":
-      return <path d={shape.d} style={style} {...tap} />;
+      return <path d={shape.d} style={{ ...style, ...ROUND }} {...tap} />;
     case "label":
       return (
         <text x={shape.x} y={shape.y} fontSize={shape.size} textAnchor={shape.align ?? "start"} dominantBaseline="middle" style={style} {...tap}>
@@ -271,7 +279,8 @@ export function DrawingPad({ part, context }: { part: DrawingPadPart<unknown>; c
   const empty = drawing.strokes.length === 0;
   const send = () => {
     if (ink.current.isEmpty() || context.onAction === undefined) return;
-    context.onAction({ ...part.action, drawing: ink.current.drawing() });
+    // Thinned to the pad's own limit, as the Engine checks it: the same function on both sides.
+    context.onAction({ ...part.action, drawing: thinDrawing(ink.current.drawing(), part.maxPoints ?? MAX_DRAWING_POINTS) });
     clear();
   };
 

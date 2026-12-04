@@ -4,13 +4,15 @@
  * An Action arrives from a phone, and a phone can send anything. The Engine accepts an Action only
  * if the Player's current View offers it: an enabled button or a tappable shape carrying exactly
  * that Action, or a text box or drawing pad whose Action it is once the Player's text or drawing is
- * filled in. So a Game only ever sees Actions it put on that Player's screen itself.
+ * filled in, within the Part's `maxLength` or `maxPoints`. So a Game only ever sees Actions it put on
+ * that Player's screen itself.
  *
  * `view` must already have passed `checkControllerView`. `action` may be anything at all; these
  * functions never throw on it.
  */
 import type { ControllerPart, ControllerView } from "./kit.js";
-import { checkDrawing, DEFAULT_TEXT_INPUT_LENGTH, isRecord, MAX_ACTION_DEPTH } from "./validate.js";
+import { countPoints } from "./thin.js";
+import { checkDrawing, DEFAULT_TEXT_INPUT_LENGTH, isRecord, MAX_ACTION_DEPTH, MAX_DRAWING_POINTS } from "./validate.js";
 
 /** An Action a View offers, as the simulator (and later the Playtest) needs it. */
 export type AvailableAction =
@@ -18,8 +20,8 @@ export type AvailableAction =
   | { readonly kind: "exact"; readonly action: unknown }
   /** Add a non-blank `text` of at most `maxLength` characters to `template`, then send it. */
   | { readonly kind: "text"; readonly template: Readonly<Record<string, unknown>>; readonly maxLength: number }
-  /** Add a `drawing` of at least one stroke to `template`, then send it. */
-  | { readonly kind: "drawing"; readonly template: Readonly<Record<string, unknown>> };
+  /** Add a `drawing` of at least one stroke and at most `maxPoints` points to `template`, then send it. */
+  | { readonly kind: "drawing"; readonly template: Readonly<Record<string, unknown>>; readonly maxPoints: number };
 
 export function offers(view: ControllerView<unknown>, action: unknown): boolean {
   try {
@@ -48,7 +50,7 @@ export function availableActions(view: ControllerView<unknown>): AvailableAction
         found.push({ kind: "text", template: part.action, maxLength: part.maxLength ?? DEFAULT_TEXT_INPUT_LENGTH });
         break;
       case "drawingPad":
-        found.push({ kind: "drawing", template: part.action });
+        found.push({ kind: "drawing", template: part.action, maxPoints: part.maxPoints ?? MAX_DRAWING_POINTS });
         break;
     }
   };
@@ -69,7 +71,7 @@ function matches(offer: AvailableAction, action: unknown): boolean {
     case "drawing": {
       if (!isRecord(action)) return false;
       const drawing = checkDrawing(action["drawing"]);
-      if (!drawing.ok || drawing.drawing.strokes.length === 0) return false;
+      if (!drawing.ok || drawing.drawing.strokes.length === 0 || countPoints(drawing.drawing) > offer.maxPoints) return false;
       return sameJson(offer.template, without(action, "drawing"));
     }
   }

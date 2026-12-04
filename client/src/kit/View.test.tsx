@@ -114,6 +114,42 @@ describe("each Part", () => {
     expect(screen).not.toContain('aria-label="circle"');
   });
 
+  test("picture: only a shape with an Action takes taps, over its whole area; a label on it lets them through", () => {
+    const html = draw([
+      {
+        kind: "picture",
+        width: 100,
+        height: 100,
+        shapes: [
+          { shape: "circle", x: 50, y: 50, r: 20, fill: "none", stroke: "accent", action: { type: "tap" } },
+          { shape: "label", x: 50, y: 50, text: "7", size: 20, align: "middle" },
+          { shape: "rect", x: 0, y: 0, width: 10, height: 10 },
+        ],
+      },
+    ]);
+    expect(html).toMatch(/<circle [^>]*style="[^"]*fill:none;[^"]*pointer-events:all"[^>]*role="button"/);
+    expect(html).toMatch(/<text [^>]*style="[^"]*pointer-events:none"[^>]*>7<\/text>/);
+    expect(html).toMatch(/<rect [^>]*style="[^"]*pointer-events:none"/);
+  });
+
+  test("picture: lines and paths have round ends and corners; the other shapes keep sharp ones", () => {
+    const html = draw([
+      {
+        kind: "picture",
+        width: 100,
+        height: 100,
+        shapes: [
+          { shape: "line", x1: 0, y1: 0, x2: 9, y2: 9 },
+          { shape: "path", d: "M 0 0 L 5 5 L 9 0", fill: "none", stroke: "#ff0000", strokeWidth: 6 },
+          { shape: "polygon", points: [0, 0, 10, 0, 5, 8], stroke: "text" },
+        ],
+      },
+    ]);
+    expect(html).toMatch(/<line [^>]*stroke-linecap:round;stroke-linejoin:round/);
+    expect(html).toMatch(/<path d="M 0 0 L 5 5 L 9 0" style="fill:none;stroke:#ff0000;stroke-width:6;[^"]*stroke-linecap:round;stroke-linejoin:round/);
+    expect(html).not.toMatch(/<polygon [^>]*linecap/);
+  });
+
   test("button: its label; disabled when the Game says so", () => {
     expect(draw([{ kind: "button", label: "Vote", action: { type: "vote" } }])).toMatch(/<button class="kit-button" type="button">Vote<\/button>/);
     expect(draw([{ kind: "button", label: "Vote", action: { type: "vote" }, disabled: true }])).toContain("disabled");

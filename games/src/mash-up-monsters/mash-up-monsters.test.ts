@@ -1,9 +1,9 @@
 // Mash-Up Monsters, played to its end by the simulator; who draws what; and the biggest drawings.
 import type { Drawing } from "@boilergames/sdk/v1";
-import { MAX_DRAWING_POINTS, MAX_PATH_LENGTH, MAX_SHAPES, MAX_STROKES } from "@boilergames/sdk/v1/check";
+import { MAX_DRAWING_POINTS, MAX_PATH_LENGTH, MAX_SHAPES, MAX_STROKES, thinDrawing } from "@boilergames/sdk/v1/check";
 import { MAX_STATE_BYTES, simulate, startMatch, type Match } from "@boilergames/sdk/v1/engine";
 import { describe, expect, test } from "vitest";
-import mashUp, { artistOf, KEPT_POINTS, monster, PARTS, RATINGS, thin, type State } from "./index.js";
+import mashUp, { artistOf, KEPT_POINTS, monster, PARTS, RATINGS, type State } from "./index.js";
 
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
@@ -86,8 +86,8 @@ test("a creature nobody drew any of is skipped, and the Match ends after Best in
 });
 
 test("three of the biggest drawings still make a creature the site can show", () => {
-  // As many strokes and points as a drawing may hold, zig-zagging across the whole pad.
-  const perStroke = Math.floor(MAX_DRAWING_POINTS / MAX_STROKES);
+  // As many strokes and points as a part may hold, zig-zagging across the whole pad.
+  const perStroke = Math.floor(KEPT_POINTS / MAX_STROKES);
   const big: Drawing = {
     strokes: Array.from({ length: MAX_STROKES }, (_, s) => ({
       color: "#000000",
@@ -95,10 +95,10 @@ test("three of the biggest drawings still make a creature the site can show", ()
       points: Array.from({ length: perStroke }, (_, i) => [i % 2 === 0 ? 1000 : 0, (s * perStroke + i) % 1001]).flat(),
     })),
   };
-  const long: Drawing = { strokes: [{ color: "#000000", width: 4, points: Array.from({ length: MAX_DRAWING_POINTS }, (_, i) => [1000 - (i % 1001), 1000]).flat() }] };
+  const long: Drawing = { strokes: [{ color: "#000000", width: 4, points: Array.from({ length: KEPT_POINTS }, (_, i) => [1000 - (i % 1001), 1000]).flat() }] };
   for (const drawing of [big, long]) {
     const match = begin(4);
-    for (let part = 0; part < PARTS.length; part++) for (const id of ids(4)) expect(match.act(id, { type: "draw", drawing })).not.toMatchObject({ status: "broken" });
+    for (let part = 0; part < PARTS.length; part++) for (const id of ids(4)) expect(match.act(id, { type: "draw", drawing })).toMatchObject({ status: "running" });
     expect(state(match).phase).toBe("show");
     const picture = monster(state(match), state(match).lineup[0]!);
     expect(picture.shapes.length).toBeLessThanOrEqual(MAX_SHAPES);
@@ -106,15 +106,25 @@ test("three of the biggest drawings still make a creature the site can show", ()
   }
 });
 
-test("a stroke becomes paths that trace it there and back, so nothing is filled in", () => {
+test("a stroke becomes an unfilled path along it", () => {
   const match = begin(4);
   drawAll(match, 4);
   const paths = monster(state(match), state(match).lineup[0]!).shapes.filter((s) => s.shape === "path");
-  expect(paths[0]).toMatchObject({ shape: "path", d: "M 100,100 L 900,900 L 100,100", stroke: "#000000", strokeWidth: 8 });
+  expect(paths[0]).toEqual({ shape: "path", d: "M 100,100 L 900,900", stroke: "#000000", strokeWidth: 8, fill: "none" });
+});
+
+test("the pads ask for at most KEPT_POINTS, so a bigger drawing is thinned on the phone, and one that wasn't is turned away", () => {
+  const match = begin(4);
+  const pad = match.views().controllers["p1"]!.parts.find((part) => part.kind === "drawingPad");
+  expect(pad).toMatchObject({ maxPoints: KEPT_POINTS });
+  const full: Drawing = { strokes: [{ color: "#000000", width: 4, points: Array.from({ length: MAX_DRAWING_POINTS }, (_, i) => [i % 1001, 500]).flat() }] };
+  expect(match.act("p1", { type: "draw", drawing: full })).toMatchObject({ status: "ignored" });
+  expect(match.act("p1", { type: "draw", drawing: thinDrawing(full, KEPT_POINTS) })).toMatchObject({ status: "running" });
+  expect(Object.keys(state(match).drawings)).toHaveLength(1);
 });
 
 test("twelve Players drawing as much as a pad allows keep the Match's state under 60% of what it may hold", () => {
-  const perStroke = Math.floor(MAX_DRAWING_POINTS / MAX_STROKES);
+  const perStroke = Math.floor(KEPT_POINTS / MAX_STROKES);
   // Every coordinate three or four digits long, as long as JSON writes them.
   const biggest: Drawing = {
     strokes: Array.from({ length: MAX_STROKES }, (_, s) => ({ color: "#123456", width: 12, points: Array.from({ length: perStroke }, (_, i) => [1000 - (i % 7), 999 - ((s * 7 + i) % 800)]).flat() })),
@@ -122,20 +132,9 @@ test("twelve Players drawing as much as a pad allows keep the Match's state unde
   const match = begin(12);
   for (let part = 0; part < PARTS.length; part++) for (const id of ids(12)) match.act(id, { type: "draw", drawing: biggest });
   expect(match.snapshot().status).toBe("running");
-  // Without thinning it was about 85%. What is left is mostly the 200 strokes each of 36 parts may
-  // have, which thinning keeps.
+  // At a pad's own limit of 2,000 points it was about 85%. What is left is mostly the 200 strokes
+  // each of 36 parts may have, which thinning keeps.
   expect(JSON.stringify(match.snapshot().state).length).toBeLessThan(MAX_STATE_BYTES * 0.6);
-});
-
-test("a drawing within the limit is kept as it is; a bigger one keeps each stroke's ends and about its share of points", () => {
-  expect(thin(line, KEPT_POINTS)).toBe(line);
-  const long: Drawing = { strokes: [{ color: "#000000", width: 4, points: Array.from({ length: 1_000 }, (_, i) => [i, 1000 - i]).flat() }, { color: "#ff0000", width: 4, points: [5, 5] }] };
-  const thinned = thin(long, 100);
-  const kept = thinned.strokes[0]!.points;
-  expect(kept.length / 2).toBeLessThanOrEqual(101);
-  expect(kept.slice(0, 2)).toEqual([0, 1000]);
-  expect(kept.slice(-2)).toEqual([999, 1]);
-  expect(thinned.strokes[1]!.points).toEqual([5, 5]);
 });
 
 test("every phone counts down while a creature is rated, artists and raters alike", () => {

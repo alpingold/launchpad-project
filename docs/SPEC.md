@@ -163,7 +163,14 @@ for the ones they like.
   scaled: a short one sits in the middle of the phone, a tall one scrolls.
 - Views are plain data made of Kit Parts, written as object literals. The
   **Picture** Part (shapes at any position, tappable on a phone) is the way out when the ready-made
-  Parts aren't enough. There is no Canvas and no Game-written HTML.
+  Parts aren't enough. There is no Canvas and no Game-written HTML. Only a shape with an Action
+  takes taps, over its whole area even when it is unfilled (`fill: "none"`); every other shape lets
+  them through, so a number written on a button never stands in its way. To stop a tap, a Game
+  leaves the Action out: covering a shape never stopped one, since the Action is still in the View.
+- A drawing pad may set `maxPoints` (400 to 2,000). The pad thins a bigger drawing as it sends it,
+  every stroke kept with its ends, and the Engine turns away one over the limit, as it does text
+  over a text box's `maxLength`. So a Game that keeps many drawings stays under the state's size
+  limit without thinning them itself.
 - SDK v1 is for turn- and phase-based Games. Real-time play (a tick, a joystick) is a goal for
   SDK v2, and nothing in v1 may rule it out.
 - One **Engine** runs every Match: in the Host's browser, in the Playtest and in tests. It calls the

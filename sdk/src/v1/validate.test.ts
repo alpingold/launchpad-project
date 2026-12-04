@@ -42,7 +42,7 @@ const validParts: Record<ControllerPart<Action>["kind"], ControllerPart<Action>>
   picture: { kind: "picture", width: 100, height: 50, shapes: [{ shape: "circle", x: 5, y: 5, r: 2, action: { type: "go", n: 1 } }] },
   button: { kind: "button", label: "Go", action: { type: "go" }, disabled: false },
   textInput: { kind: "textInput", action: { type: "say" }, placeholder: "A word", maxLength: 20 },
-  drawingPad: { kind: "drawingPad", action: { type: "draw" }, colors: ["#000", "#ffcc00"] },
+  drawingPad: { kind: "drawingPad", action: { type: "draw" }, colors: ["#000", "#ffcc00"], maxPoints: 800 },
   row: { kind: "row", parts: [{ kind: "text", text: "Left" }, { kind: "button", label: "Right", action: { type: "go" } }] },
 };
 
@@ -82,6 +82,9 @@ describe("every Part", () => {
     ["drawingPad", { kind: "drawingPad", action: { type: "draw", drawing } }, 'parts[0].action.drawing: a drawing pad fills in "drawing" itself'],
     ["drawingPad", { kind: "drawingPad", action: { type: "draw" }, colors: ["blue"] }, "parts[0].colors[0]: must be a colour"],
     ["drawingPad", { kind: "drawingPad", action: { type: "draw" }, colors: [] }, "parts[0].colors: needs at least one colour"],
+    ["drawingPad", { kind: "drawingPad", action: { type: "draw" }, maxPoints: 399 }, "parts[0].maxPoints: must be at least 400"],
+    ["drawingPad", { kind: "drawingPad", action: { type: "draw" }, maxPoints: 2_001 }, "parts[0].maxPoints: must be at most 2000"],
+    ["drawingPad", { kind: "drawingPad", action: { type: "draw" }, maxPoints: 500.5 }, "parts[0].maxPoints: must be a whole number"],
     ["row", { kind: "row", parts: [{ kind: "row", parts: [] }] }, "parts[0].parts[0]: rows don't nest"],
     ["row", { kind: "row", parts: [{ kind: "text" }] }, 'parts[0].parts[0]: a text needs "text"'],
   ];
@@ -145,6 +148,13 @@ describe("every shape", () => {
     for (const fill of ["#abcd", "#ggg", "abc", "rgb(0,0,0)", "url(#x)", "transparent"]) {
       expect(controllerProblems(picture({ ...validShapes.circle, fill }))).toHaveLength(1);
     }
+  });
+
+  test('a fill may also be "none", for an outline; a stroke may not', () => {
+    expect(controllerProblems(picture({ ...validShapes.path, fill: "none", stroke: "accent", strokeWidth: 4 }))).toEqual([]);
+    expect(controllerProblems(picture({ ...validShapes.circle, fill: "none", action: { type: "go", n: 1 } }))).toEqual([]);
+    expect(controllerProblems(picture({ ...validShapes.circle, stroke: "none" }))[0]).toMatch(/^parts\[0\]\.shapes\[0\]\.stroke: must be a colour/);
+    expect(controllerProblems(picture({ ...validShapes.circle, fill: "nothing" }))[0]).toMatch(/or "none" to leave it empty$/);
   });
 });
 
