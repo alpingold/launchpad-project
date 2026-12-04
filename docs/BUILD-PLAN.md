@@ -337,7 +337,8 @@ site's own header and footer stay in the site's style.
 One evening, one real group, real phones, on the live site: the Official games and at least one
 AI-made Game. Before it: check last night's backup is in the bucket, and that nothing is waiting
 to deploy. Write down what broke, what was confusing, and which timers and Player counts felt
-wrong; fix what can be fixed. From this night SDK v1 is frozen.
+wrong; fix what can be fixed. SDK v1 is not frozen by this night: it is frozen once Generations
+stop turning up major quirks in it (SPEC, "Every Version records the SDK version").
 
 **One migration file, before the night.** Done in the code: `server/migrations/` holds one
 `0001-baseline.sql` that creates the tables as they finally are (the same tables the eleven files

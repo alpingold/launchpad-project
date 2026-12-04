@@ -187,8 +187,10 @@ for the ones they like.
   the frame is the next port up, the same site; its sandbox and policy still apply.
 - Every Version records the SDK version it was checked against and runs on that version's frozen
   Engine. The View format is the part phones depend on, so within an SDK version it only grows.
-  SDK v1 is frozen at the play-test night. Until then it may change in place, with the Official
-  games fixed in the same commit: no Game made so far has to keep working.
+  SDK v1 is frozen once Generations stop turning up major quirks in it: the owner runs Generations,
+  reads their results, fixes what they show, and decides when that point is reached. Until then it
+  may change in place, with the Official games fixed in the same commit: no Game made so far has to
+  keep working.
 - Official games are ordinary Games published by the owner. None of the first site's games is
   carried over; new ones are written for the SDK. Four are for players: Full Steam, Odd One Out,
   Read the Room and Mash-Up Monsters. The first three (Sum It Up, Scribble Pick, Allotments) were
