@@ -250,28 +250,39 @@ function closestGuessers(state: State, players: readonly Player[]): string[] {
   return guessed.filter((p) => off(p) === best).map((p) => p.name);
 }
 
-/** How wide one number of the phone's scale is, in the picture's units, and how tall the scale is. */
+/** How wide and tall one number of the phone's scale is, in the picture's units. */
 const PHONE_STEP = 100;
-const PHONE_HEIGHT = 160;
+const PHONE_ROW = 120;
+/** The phone's scale in two rows, so each number is a big enough target on a narrow phone. */
+const PHONE_ROWS: readonly (readonly number[])[] = [
+  [0, 1, 2, 3, 4, 5],
+  [6, 7, 8, 9, 10],
+];
 
 /**
- * The 0 to 10 scale on a phone: a number line with a dot for each number, sending the Action `tap`
- * makes for it. Each number's whole column takes the tap, an unfilled box from top to bottom, so a
- * finger near the dot is enough; the dot and its number lie on it and let the tap through, and the
- * number names the box for a screen reader.
+ * The 0 to 10 scale on a phone: a number line in two rows, 0 to 5 and 6 to 10, with a dot for each
+ * number, sending the Action `tap` makes for it. Each number's whole cell takes the tap, an unfilled
+ * box around its dot, so a finger near the dot is enough; the dot and its number lie on it and let
+ * the tap through, and the number names the box for a screen reader.
  */
 function scale<A>(tap: (value: number) => A): PicturePart<A> {
-  const cy = PHONE_HEIGHT / 2;
-  const shapes: Shape<A>[] = [{ shape: "line", x1: PHONE_STEP / 2, y1: cy, x2: PHONE_STEP * 10.5, y2: cy, stroke: "text", strokeWidth: 6 }];
-  for (let value = 0; value <= 10; value++) {
-    const x = PHONE_STEP * (value + 0.5);
-    shapes.push(
-      { shape: "rect", x: x - PHONE_STEP / 2, y: 0, width: PHONE_STEP, height: PHONE_HEIGHT, fill: "none", action: tap(value) },
-      { shape: "circle", x, y: cy, r: 46, fill: "accent" },
-      { shape: "label", x, y: cy, text: String(value), size: 50, align: "middle", fill: "surface" },
-    );
-  }
-  return { kind: "picture", width: PHONE_STEP * 11, height: PHONE_HEIGHT, shapes };
+  const columns = Math.max(...PHONE_ROWS.map((row) => row.length));
+  const shapes: Shape<A>[] = [];
+  PHONE_ROWS.forEach((row, r) => {
+    const cy = PHONE_ROW * (r + 0.5);
+    // A shorter row is centred under the one above.
+    const left = (PHONE_STEP * (columns - row.length)) / 2;
+    shapes.push({ shape: "line", x1: left + PHONE_STEP / 2, y1: cy, x2: left + PHONE_STEP * (row.length - 0.5), y2: cy, stroke: "text", strokeWidth: 6 });
+    row.forEach((value, c) => {
+      const x = left + PHONE_STEP * (c + 0.5);
+      shapes.push(
+        { shape: "rect", x: x - PHONE_STEP / 2, y: cy - PHONE_ROW / 2, width: PHONE_STEP, height: PHONE_ROW, fill: "none", action: tap(value) },
+        { shape: "circle", x, y: cy, r: 46, fill: "accent" },
+        { shape: "label", x, y: cy, text: String(value), size: 50, align: "middle", fill: "surface" },
+      );
+    });
+  });
+  return { kind: "picture", width: PHONE_STEP * columns, height: PHONE_ROW * PHONE_ROWS.length, shapes };
 }
 
 /** How wide one step of the Screen's number line is, and how tall one name tag. */

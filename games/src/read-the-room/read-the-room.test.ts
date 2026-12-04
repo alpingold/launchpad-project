@@ -55,7 +55,7 @@ test("a Player answers, then guesses; the round ends once everyone has done both
   expect(match.views().screen.parts).toEqual(expect.arrayContaining([{ kind: "text", size: "big", tone: "good", text: "Best read: Player 1" }]));
 });
 
-test("a phone's scale is a number line: each of 0 to 10 tapped on its own column, with its number on it", () => {
+test("a phone's scale is a number line in two rows: each of 0 to 10 tapped on its own cell, with its number on it", () => {
   const match = begin(3);
   for (const type of ["answer", "guess"]) {
     expect(availableActions(match.views().controllers["p1"]!)).toEqual(Array.from({ length: 11 }, (_, value) => ({ kind: "exact", action: { type, value } })));
@@ -65,11 +65,16 @@ test("a phone's scale is a number line: each of 0 to 10 tapped on its own column
     const labels = picture.shapes.filter((shape) => shape.shape === "label");
     columns.forEach((column, value) => {
       // Unfilled, so nothing hides the dot, and the label drawn on it is its number.
-      expect(column).toMatchObject({ shape: "rect", fill: "none", height: picture.height });
+      expect(column).toMatchObject({ shape: "rect", fill: "none" });
       if (column.shape !== "rect") return;
+      // 0 to 5 on top, 6 to 10 below.
+      expect(column.y).toBe(value <= 5 ? 0 : column.height);
       const label = labels[value]!;
       expect(label).toMatchObject({ text: String(value) });
-      if (label.shape === "label") expect(label.x > column.x && label.x < column.x + column.width).toBe(true);
+      if (label.shape === "label") {
+        expect(label.x > column.x && label.x < column.x + column.width).toBe(true);
+        expect(label.y > column.y && label.y < column.y + column.height).toBe(true);
+      }
     });
     match.act("p1", { type, value: 5 });
   }
