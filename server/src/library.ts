@@ -1,5 +1,5 @@
 /**
- * The Library: every Official game and every published Game, each with its description, its
+ * The Library: every Official game (but those kept only for tests) and every published Game, each with its description, its
  * Creator's display name, its Votes and its counted plays. Read-only and public. (Giving a Vote is
  * votes.ts.)
  *
@@ -123,7 +123,8 @@ export function libraryRoutes(options: LibraryOptions): Router {
   // Asked again every time: a Game can be published, unpublished or taken down at any moment.
   router.get("/api/library", (_request, response) => {
     response.setHeader("Cache-Control", "no-cache");
-    response.json(libraryList([...official.listing.map((listing) => officialEntry(database, official, listing)), ...libraryGames(database).map(uploadedEntry)]));
+    const listed = official.listing.filter((listing) => official.unlisted?.has(listing.id) !== true);
+    response.json(libraryList([...listed.map((listing) => officialEntry(database, official, listing)), ...libraryGames(database).map(uploadedEntry)]));
   });
 
   const notFound = (response: Response) => {
@@ -133,7 +134,8 @@ export function libraryRoutes(options: LibraryOptions): Router {
 
   router.get("/api/library/:id", (request, response) => {
     const id = String(request.params["id"]);
-    const officialOne = official.listing.find((listing) => listing.id === id);
+    // A Game kept for tests has no page: it isn't in the Library.
+    const officialOne = official.listing.find((listing) => listing.id === id && official.unlisted?.has(id) !== true);
     if (officialOne !== undefined) {
       response.setHeader("Cache-Control", "no-cache");
       return void response.json(officialEntry(database, official, officialOne));

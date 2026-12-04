@@ -50,6 +50,8 @@ export async function start(env: Settings): Promise<Started> {
   const server = createServer({
     clientDist: here("../../client/dist"),
     gamesDist: here("../../games/dist"),
+    // LIST_UNLISTED_GAMES=1 lists the Official games kept only for tests, to try them by hand.
+    ...(env["LIST_UNLISTED_GAMES"] === "1" ? { listUnlistedGames: true } : {}),
     siteOrigin,
     frameUrl: env["FRAME_URL"] ?? `http://localhost:${framePort}/v1/`,
     maxRooms,

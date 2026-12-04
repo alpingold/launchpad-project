@@ -5,14 +5,20 @@ import { expect, test } from "./fixtures.js";
 import { APP } from "./origins.js";
 import { actOnce, joinLate, joinPhone, openScreen, playToTheEnd, scribble, startGame, startWith, waitOnTheScreen } from "./site-helpers.js";
 
-for (const [id, title] of [
-  ["sum-it-up", "Sum It Up"],
-  ["scribble-pick", "Scribble Pick"],
-  ["allotments", "Allotments"],
+// Each with the fewest Players it takes, or three.
+for (const [title, count] of [
+  ["Sum It Up", 3],
+  ["Scribble Pick", 3],
+  ["Allotments", 3],
+  ["Full Steam", 3],
+  ["Odd One Out", 4],
+  ["Read the Room", 3],
+  ["Mash-Up Monsters", 4],
 ] as const) {
-  test(`plays ${title} to its end with one Screen and three phones`, async ({ context, another }) => {
+  test(`plays ${title} to its end with one Screen and ${count === 3 ? "three" : "four"} phones`, async ({ context, another }) => {
     const { screen, code } = await openScreen(context);
-    const phones = [await joinPhone(another, code, "Ada"), await joinPhone(another, code, "Ben"), await joinPhone(another, code, "Cy")];
+    const phones: Page[] = [];
+    for (const name of ["Ada", "Ben", "Cy", "Dee"].slice(0, count)) phones.push(await joinPhone(another, code, name));
     await startGame(screen, title);
     await expect(screen.locator(".screen-match .kit-view")).toBeVisible();
     await playToTheEnd(screen, phones);

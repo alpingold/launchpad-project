@@ -156,3 +156,38 @@ test(`the Library lists at most ${MAX_LIBRARY_GAMES} published Games: the first 
     many.close();
   }
 });
+
+test("an Official game kept only for tests is left out of the Library and has no page, but is still served to play; told to, the site lists it", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "library-unlisted-"));
+  await mkdir(join(folder, "client"));
+  await mkdir(join(folder, "games"));
+  await writeFile(join(folder, "client/index.html"), "<!doctype html><title>BoilerGames</title>");
+  const testOnly = { id: "old", title: "Old Test Game", players: { min: 2, max: 6 }, description: "Kept for the tests.", unlisted: true };
+  await writeFile(join(folder, "games/games.json"), JSON.stringify([{ ...OFFICIAL, description: "Tap things." }, testOnly]));
+  await writeFile(join(folder, "games/demo.js"), "var BoilerGamesGame = {};");
+  await writeFile(join(folder, "games/old.js"), "var BoilerGamesGame = { old: true };");
+  const started: RunningServer[] = [];
+  const open = async (listUnlistedGames: boolean) => {
+    const site = createServer({ clientDist: join(folder, "client"), gamesDist: join(folder, "games"), siteOrigin: SITE, frameUrl: "https://play.test/v1/", database, listUnlistedGames });
+    started.push(site);
+    await new Promise<void>((resolve) => site.http.listen(0, "127.0.0.1", resolve));
+    return `http://127.0.0.1:${(site.http.address() as AddressInfo).port}`;
+  };
+  try {
+    const hidden = await open(false);
+    const ids = ((await (await fetch(`${hidden}/api/library`)).json()) as { id: string }[]).map((entry) => entry.id);
+    expect(ids).toContain("demo");
+    expect(ids).not.toContain("old");
+    expect((await fetch(`${hidden}/api/library/old`)).status).toBe(404);
+    // Still a Game a Room can play, by its name.
+    expect(await (await fetch(`${hidden}/api/games/old`)).json()).toEqual({ id: "old", title: "Old Test Game", players: { min: 2, max: 6 } });
+    expect(await (await fetch(`${hidden}/api/games/old/bundle.js`)).text()).toContain("old: true");
+
+    const listed = await open(true);
+    expect(((await (await fetch(`${listed}/api/library`)).json()) as { id: string }[]).map((entry) => entry.id)).toContain("old");
+    expect((await fetch(`${listed}/api/library/old`)).status).toBe(200);
+  } finally {
+    for (const site of started) await site.close();
+    await rm(folder, { recursive: true });
+  }
+});

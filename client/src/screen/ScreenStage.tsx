@@ -31,11 +31,13 @@ export function ScreenStage({ background, children }: { background: string; chil
     if (outer === null || inner === null) return;
     /** The fit for the stage as it is laid out now, and how tall its picture would be on the display. */
     const fitNow = () => {
-      // offsetHeight is the stage's own height, unaffected by its scale.
-      const height = Math.max(1, inner.offsetHeight);
+      const current = Number(inner.dataset["scale"] ?? "1") || 1;
+      // The stage's own height, unaffected by its scale, to the fraction of a pixel. offsetHeight
+      // would round it: 797.4 read as 797, scaled 1.29 times to fill a 1080p display, ran half a
+      // pixel past its foot.
+      const height = Math.max(1, inner.getBoundingClientRect().height / current);
       const scale = Math.min(outer.clientWidth / STAGE_WIDTH, outer.clientHeight / height, MAX_SCALE);
       const picture = inner.querySelector(":scope > .kit-view > .kit-drawing svg, :scope > .kit-view > .kit-picture");
-      const current = Number(inner.dataset["scale"] ?? "1") || 1;
       const pictureHeight = picture === null ? 0 : (picture.getBoundingClientRect().height / current) * scale;
       return { height, scale, pictureHeight };
     };

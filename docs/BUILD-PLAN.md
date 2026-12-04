@@ -59,7 +59,7 @@ is live until the owner pushes it. Node 24, six npm workspace packages and the b
 | `protocol` | The room messages and their Zod schemas                             |
 | `server`   | The one server process: Rooms, the site's HTTP, the game domain, the database, the AI pipeline |
 | `client`   | The site's pages (React, Vite), the Kit renderer, the Game frame    |
-| `games`    | The three Official games and their build                            |
+| `games`    | The Official games (four listed, three kept for tests) and their build |
 | `playtest` | The Playtest, its walled runner, and how a Game's bundle is made    |
 | `e2e`      | Playwright tests: the walls, the frame, the real site               |
 | `deploy`   | The server's setup, service and release scripts (not a package)     |

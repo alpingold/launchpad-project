@@ -184,6 +184,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   const app = createSiteServer({
     clientDist: join(out, "client"),
     gamesDist: join(out, "site/games/official"),
+    // The first three Official games are kept for these tests, which play them; the real site
+    // leaves them out of the Library.
+    listUnlistedGames: true,
     siteOrigin: APP,
     frameUrl: `${APP_FRAME}/v1/`,
     addressOf: () => `test-${++sockets}`,

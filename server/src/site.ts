@@ -29,6 +29,11 @@ export interface SiteOptions {
   readonly clientDist: string;
   /** The built Official games: games/dist, with games.json and one <id>.js per Game. */
   readonly gamesDist: string;
+  /**
+   * Whether the Library lists the Official games kept only for tests (games.json marks them
+   * `unlisted`). Off on the real site; the browser tests turn it on, because they play them.
+   */
+  readonly listUnlistedGames?: boolean;
   /** The Game frame's page on the game domain, such as https://boilergames-play.party/v1/. */
   readonly frameUrl: string;
 }
@@ -97,10 +102,10 @@ const errors: ErrorRequestHandler = (error: { status?: number; statusCode?: numb
  * The listing and every bundle, read once at start, together: a bundle is served only if the
  * listing names it, and a request's `:id` is looked up, never turned into a file path.
  */
-function loadGames(gamesDist: string): OfficialGames {
-  let listed: (Listing & { readonly description?: unknown })[];
+function loadGames(gamesDist: string, listUnlisted: boolean): OfficialGames {
+  let listed: (Listing & { readonly description?: unknown; readonly unlisted?: unknown })[];
   try {
-    listed = JSON.parse(readFileSync(join(gamesDist, "games.json"), "utf8")) as (Listing & { readonly description?: unknown })[];
+    listed = JSON.parse(readFileSync(join(gamesDist, "games.json"), "utf8")) as (Listing & { readonly description?: unknown; readonly unlisted?: unknown })[];
   } catch (error) {
     // Not built yet (development before the first build): no Games, rather than no server.
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
@@ -109,19 +114,21 @@ function loadGames(gamesDist: string): OfficialGames {
   }
   const bundles = new Map<string, Buffer>();
   const descriptions = new Map<string, string>();
+  const unlisted = new Set<string>();
   const listing: Listing[] = [];
-  for (const { description, ...game } of listed) {
+  for (const { description, unlisted: forTests, ...game } of listed) {
     if (typeof (game.id as unknown) !== "string" || !/^[a-z0-9-]+$/.test(game.id)) throw new Error(`games.json lists a Game with a bad id: ${JSON.stringify(game.id)}`);
     bundles.set(game.id, readFileSync(join(gamesDist, `${game.id}.js`)));
     // The description is the Library's alone: a Game's own listing (/api/games/<id>) has none.
     descriptions.set(game.id, typeof description === "string" ? description : "");
+    if (forTests === true && !listUnlisted) unlisted.add(game.id);
     listing.push(game);
   }
-  return { listing, bundles, descriptions };
+  return { listing, bundles, descriptions, unlisted };
 }
 
 export function createSite(options: SiteOptions & SiteParts): Site {
-  const official = loadGames(options.gamesDist);
+  const official = loadGames(options.gamesDist, options.listUnlistedGames === true);
   const app = express();
   app.disable("x-powered-by");
   app.use((_request, response, next) => {

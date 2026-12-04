@@ -1,0 +1,1 @@
+Kept for the site's own tests, not for players: it was one of the first three Official games, and the browser tests and the Kit's coverage still play it. The site leaves it out of the Library and the Lobby (games/scripts/build.ts).

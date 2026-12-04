@@ -106,6 +106,12 @@ export interface OfficialGames {
   readonly bundles: ReadonlyMap<string, Buffer>;
   /** Each one's description, by id, for the Library. */
   readonly descriptions: ReadonlyMap<string, string>;
+  /**
+   * The ids of those kept only for the site's own tests (games.json marks them `unlisted`): left out
+   * of the Library, and so of the Lobby, but served and played like the rest. Empty when the site
+   * is told to list them, as the browser tests do.
+   */
+  readonly unlisted?: ReadonlySet<string>;
 }
 
 export interface GameRoutesOptions {

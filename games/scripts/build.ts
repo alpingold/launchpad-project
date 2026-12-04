@@ -1,5 +1,7 @@
 /**
- * Builds each Official game into one self-contained bundle, and lists them all in games.json.
+ * Builds each Official game into one self-contained bundle, and lists them all in games.json. A
+ * folder with an unlisted.txt is a Game kept for the site's own tests: it is built and listed like
+ * the rest, marked `unlisted`, and the site leaves it out of the Library.
  *
  *   npm run build -w @boilergames/games      → games/dist/<id>.js and games/dist/games.json
  *
@@ -37,6 +39,12 @@ export interface Listing {
    * keeps it out of the Lobby's list.
    */
   readonly description: string;
+  /**
+   * Present, and true, for a Game kept only for the site's own tests: its folder has an unlisted.txt
+   * saying why. The site serves its bundle like any other, but leaves it out of the Library and the
+   * Lobby unless it is told to list them (the browser tests do).
+   */
+  readonly unlisted?: true;
 }
 
 /** The Official games' ids: every folder in src/ with an index.ts. */
@@ -84,7 +92,8 @@ export async function buildOfficialGames(outDir: string): Promise<Listing[]> {
       refused.push(`${id}:\n  It has no description.txt beside its index.ts: two plain sentences saying what the Players do.`);
       continue;
     }
-    listing.push({ id, title, players, ...(look === undefined ? {} : { look }), description });
+    const unlisted = (await stat(join(src, id, "unlisted.txt")).catch(() => undefined)) !== undefined;
+    listing.push({ id, title, players, ...(look === undefined ? {} : { look }), description, ...(unlisted ? { unlisted: true as const } : {}) });
   }
   if (refused.length > 0) throw new Error(`These Games can't be used:\n${refused.join("\n")}`);
   await writeFile(join(outDir, "games.json"), `${JSON.stringify(listing, null, 2)}\n`);

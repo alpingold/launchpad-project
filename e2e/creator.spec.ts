@@ -90,7 +90,8 @@ test("published, a stranger Hosts it; a newer Version published mid-Match doesn'
   await expect(theirs).toContainText("Uploaded");
   await expect(games.nth(0)).toContainText("Allotments");
   const official = games.filter({ hasText: "made by BoilerGames" });
-  await expect(official).toHaveCount(3);
+  // All seven: the browser tests' site lists the three kept only for tests too (global-setup.ts).
+  await expect(official).toHaveCount(7);
   await expect(official.filter({ hasText: "Uploaded" })).toHaveCount(0);
   const phones = await threePhones(another, code);
   await startGame(screen, "Best Word");

@@ -183,7 +183,11 @@ for the ones they like.
   SDK v1 is frozen at the play-test night. Until then it may change in place, with the Official
   games fixed in the same commit: no Game made so far has to keep working.
 - Official games are ordinary Games published by the owner. None of the first site's games is
-  carried over; new ones are written for the SDK.
+  carried over; new ones are written for the SDK. Four are for players: Full Steam, Odd One Out,
+  Read the Room and Mash-Up Monsters. The first three (Sum It Up, Scribble Pick, Allotments) were
+  proofs of the SDK and are kept only for the site's own tests: each folder has an `unlisted.txt`,
+  and the site serves them but leaves them out of the Library and the Lobby, unless it is started
+  with `LIST_UNLISTED_GAMES=1` (the browser tests list them, because they play them).
 
 **Rooms (ADR 0005)**
 - The Screen is the referee: it runs the Game and decides every View. The server only passes
@@ -463,7 +467,9 @@ On 2026-12-03 the owner agreed to these changes to the approved pages:
   under "Host this Game" to do it on the laptop plugged into the TV. The drawing pad starts on a
   pen that shows on its surface, the site's own pens turn light on a dark surface, every swatch
   has a ring, and Clear waits for a stroke. The Official games show their countdown on the phones
-  too, and both sets of rules the AI writes Games from say to do the same. A failed Generation
+  too (all but Full Steam while its pressure rises: there the timer is a two-second tick, not a
+  deadline, and the phone shows the pressure instead), and both sets of rules the AI writes Games
+  from say to do the same. A failed Generation
   says what failed in plain words, shows each problem once with its tries under "What the site
   told the AI", and offers "Try again with this idea", which opens the AI maker with the idea
   filled in. Cancelling a Generation or a change asks first.

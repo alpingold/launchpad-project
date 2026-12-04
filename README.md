@@ -81,7 +81,8 @@ Settings, as environment variables: `HOST` (`localhost`: only this computer can 
 many Rooms may be open at once; `FRAME_URL`, where the Game frame's page is served (the next port
 up in development). Behind a proxy such as Caddy, set `TRUST_PROXY=1`, so the
 per-address limits see each phone's own address (the one the proxy appended to X-Forwarded-For)
-rather than the proxy's.
+rather than the proxy's. `LIST_UNLISTED_GAMES=1` puts the three Official games kept only for tests
+(Sum It Up, Scribble Pick, Allotments) back in the Library and the Lobby, to try them by hand.
 
 `DATABASE_FILE` is the database (SQLite, one file; ADR 0007). The server applies the migrations in
 `server/migrations` at start, copying the file beside itself first if it already holds data. Without

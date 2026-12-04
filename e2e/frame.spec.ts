@@ -137,7 +137,7 @@ test("ignores messages that don't come from its own frame", async ({ page }) => 
 });
 
 /** The Official games, by the id their bundle is named after. */
-const OFFICIAL = ["allotments", "scribble-pick", "sum-it-up"];
+const OFFICIAL = ["allotments", "full-steam", "mash-up-monsters", "odd-one-out", "read-the-room", "scribble-pick", "sum-it-up"];
 
 // Each Official game is played to its end through the real frame in site.spec.ts, from the same
 // built bundles, so it isn't played again here.
