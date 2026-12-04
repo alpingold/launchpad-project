@@ -3,7 +3,7 @@
 //
 // `npm run dev -- --lan` also serves the site and the Game frame to other devices on the network
 // (phones on the same Wi-Fi), at this computer's network address; `--lan=192.168.1.20` names the
-// address to use, such as the Windows computer's when the server runs in WSL2 (see the README).
+// address to use, such as the Windows computer's when the server runs in WSL2 (see docs/DEVELOPMENT.md).
 // Without the option the server answers only this computer.
 import { spawn } from "node:child_process";
 import { networkInterfaces } from "node:os";

@@ -55,4 +55,4 @@ baseline. The rule is unchanged from here on: a shipped file is never edited.
 
 This is the one place rolling back doesn't work. A database made by the old files is refused by a
 release with the baseline, and a database made by the baseline is refused by a release from before
-it; neither is changed by the refusal (README, "Starting again from an empty database").
+it; neither is changed by the refusal (docs/OPERATIONS.md, "Starting again from an empty database").

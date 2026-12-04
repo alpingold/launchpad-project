@@ -1,4 +1,4 @@
-// The server's settings from the environment, and that the README says what the code does.
+// The server's settings from the environment, and that docs/DEVELOPMENT.md says what the code does.
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { databaseFileFrom, maxRoomsFrom, playtestFrom } from "./config.js";
@@ -10,10 +10,10 @@ test("MAX_ROOMS is read from the environment, and refused unless it is a whole n
   for (const bad of ["0", "-3", "2.5", "lots"]) expect(() => maxRoomsFrom({ MAX_ROOMS: bad }), bad).toThrow(/MAX_ROOMS/);
 });
 
-test("without MAX_ROOMS, the default is 30, as the README says", () => {
+test("without MAX_ROOMS, the default is 30, as docs/DEVELOPMENT.md says", () => {
   expect(maxRoomsFrom({})).toBe(DEFAULT_MAX_ROOMS);
   expect(DEFAULT_MAX_ROOMS).toBe(30);
-  const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
+  const readme = readFileSync(new URL("../../docs/DEVELOPMENT.md", import.meta.url), "utf8");
   expect(readme).toContain(`\`MAX_ROOMS\` (${DEFAULT_MAX_ROOMS})`);
 });
 

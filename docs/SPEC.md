@@ -332,7 +332,7 @@ for the ones they like.
   the file's free space, where the deletion never reached it.
 - An **Admin** is an account the owner marked from the server. An Admin's takedown unpublishes a
   Game and keeps it from being published again until an Admin lifts it. There is no admin page: the
-  README says how to do both.
+  [OPERATIONS.md](OPERATIONS.md) says how to do both.
 - Reports are email: a link that opens a message to hello@boilergames.party. The site stores none.
 
 ## Testing Decisions

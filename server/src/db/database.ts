@@ -130,7 +130,7 @@ function migrate(db: Database, file: string, migrations: readonly Migration[], n
   if (first !== undefined && applied.size > 0 && !applied.has(first.name)) {
     throw new Error(
       `this database was made by migrations this release doesn't have (${[...applied.keys()].sort().join(", ")}) and has never had ${first.name}, so it can't be brought up to date. Nothing in it was changed, ` +
-        `and the release that made it still opens it. To run this release, start from an empty database: README, "Starting again from an empty database"`,
+        `and the release that made it still opens it. To run this release, start from an empty database: docs/OPERATIONS.md, "Starting again from an empty database"`,
     );
   }
   // Otherwise a migration the database has and this release doesn't is fine: it is what rolling a release

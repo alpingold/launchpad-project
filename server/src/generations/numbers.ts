@@ -12,7 +12,7 @@ const MINUTE_MS = 60 * SECOND_MS;
 // --- The model -------------------------------------------------------------------
 
 /**
- * What the experiment measured, and what the README suggests setting. For the site they are
+ * What the experiment measured, and what docs/DEVELOPMENT.md ("The eval set") suggests setting. For the site they are
  * settings (GENAI_MODEL, GENAI_BASE_URL), never defaults: the maker is off unless both are set. Only
  * a live eval run, which the owner starts with --live, falls back on them (eval.ts).
  */

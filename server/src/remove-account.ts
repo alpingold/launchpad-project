@@ -3,7 +3,7 @@
  * database the server made before a migration, which sit beside it: the same removal the site's
  * "Delete my account" button runs (db/remove-account.ts, removeAccountEverywhere). For an account
  * whose owner can't sign in to press the button, or asks by email. Run on the
- * server, as the site's user, from the release's folder (README, "Removing an account by hand"):
+ * server, as the site's user, from the release's folder (docs/OPERATIONS.md, "Removing an account by hand"):
  *
  *   sudo -u boilergames /usr/local/bin/node /opt/boilergames/current/server/dist/remove-account.js
  *

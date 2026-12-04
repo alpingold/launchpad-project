@@ -1,7 +1,7 @@
 #!/bin/bash
 # Copies the database off the server: one compressed copy into the S3 bucket named by BACKUP_BUCKET,
 # under database/, named after the time it was made. boilergames-backup.timer runs it once a night,
-# as the site's user. The README's "The database's backups" says how to get one back.
+# as the site's user. docs/OPERATIONS.md, "The database's backups", says how to get one back.
 #
 # The copy is made with VACUUM INTO, which gives one complete, consistent file while the site keeps
 # running. A plain copy of the database file can miss its latest changes, which sit in a second file.

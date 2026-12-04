@@ -2,7 +2,7 @@
  * Removing an account: everything the database keeps about the account, in the order the tables'
  * keys allow, in one transaction, so it is all gone or none of it is. Two things run it, and both
  * through `removeAccountEverywhere`: the site's "Delete my account" button (sign-in.ts, DELETE
- * /api/me) and the owner's command (server/src/remove-account.ts; README, "Removing an account by
+ * /api/me) and the owner's command (server/src/remove-account.ts; docs/OPERATIONS.md, "Removing an account by
  * hand").
  *
  * A table added later that holds something of an account must be added to `removeAccount` here,
@@ -33,7 +33,7 @@
  *
  * `removeAccountEverywhere` does both on the database and on each copy the server made of it before
  * a migration (database.ts, KEPT_COPIES), which would otherwise keep the account. The nightly backups
- * still hold it until each is deleted, within 60 days (README, "The database's backups").
+ * still hold it until each is deleted, within 60 days (docs/OPERATIONS.md, "The database's backups").
  */
 import { readdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";

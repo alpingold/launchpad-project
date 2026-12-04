@@ -426,7 +426,7 @@ describe("publishing", () => {
     const game = await readyGame(ada, "rude");
     const versionId = game.versions[0]?.id ?? "";
     await call("POST", `/api/my/games/${game.id}/publish`, { body: { versionId }, cookie: ada });
-    // Set by hand in the database, as README.md says.
+    // Set by hand in the database, as docs/OPERATIONS.md says.
     db.prepare("UPDATE accounts SET admin = 1 WHERE email = ?").run("bo@purdue.edu");
     expect((await call("POST", `/api/admin/games/${versionId}/take-down`, { body: {}, cookie: bo })).body).toEqual({ takenDown: game.id });
     const takenDown = await gameSeen(ada, game.id);

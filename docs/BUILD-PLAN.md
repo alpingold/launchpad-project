@@ -75,7 +75,7 @@ account and reporting a problem), with the fixes from a code review of those ste
 the owner:
 
 - Step 6's second half is done: the live eval with `qwen3.8:27b` on 2026-12-03 (release 9983bf5)
-  passed 12 of 12 in 2 h 42 min and 46 asks (numbers in the README). ADR 0008 accepted
+  passed 12 of 12 in 2 h 42 min and 46 asks (numbers in DEVELOPMENT.md). ADR 0008 accepted
   2026-12-03. Step 7 (turning the AI maker on) is under way: the settings are in
   `deploy/boilergames.env`; left are the live server's steps and the owner's first Game.
 - Step 9's last line: looking at each page on their own phone.
@@ -132,7 +132,7 @@ their Playtests.
 that fails its check is still rolled back; the installer never waits past 10:00 UTC.
 
 **Done when:** tests for each limit; the installer's wait is tested with a fake answer from the
-site; the README's "How the site is deployed" says how a release now arrives.
+site; OPERATIONS.md's "How the site is deployed" says how a release now arrives.
 
 ## Step 3: the AI pipeline, before it meets the real model
 
@@ -210,7 +210,7 @@ the "Official game plays through the frame" loop (`e2e/frame.spec.ts:161`) goes,
 `site.spec.ts` plays the same bundles through the real frame. The wall attacks keep all three
 browsers and both profiles.
 
-**Done when:** CI is green and its browser jobs' times are in the README.
+**Done when:** CI is green and its browser jobs' times are in DEVELOPMENT.md.
 
 ---
 
@@ -233,7 +233,7 @@ On a throwaway server, with the owner's yes and an `aws login`:
   live server.
 
 **Done when:** every attack is contained in 4 runs out of 4; the eval's numbers (passed, Builds,
-time) are written into the README; the server and anything made for it are gone, checked by
+time) are written into DEVELOPMENT.md; the server and anything made for it are gone, checked by
 listing instances, volumes, addresses and buckets.
 
 ## Step 7: turn the AI maker on, with the owner
@@ -324,7 +324,7 @@ site's own header and footer stay in the site's style.
   `server/src/db/remove-account.ts` and signs the browser out. Story 22.
 - **Report a problem:** a `mailto:` link to hello@boilergames.party on every Game's page (its
   subject naming the Game) and in the footer. Story 39.
-- The privacy page and the README say both.
+- The privacy page and OPERATIONS.md say both.
 
 **Done when:** the deletion is tested through the route with the same proof the command has.
 
@@ -348,7 +348,7 @@ start on the old database and changes nothing in it.
 Still to do, with the owner present: the live database is wiped. It starts fresh from the
 baseline, so every account, uploaded Game and count of plays so far is gone, and the owner signs in
 again and is made an Admin again. The local copies the server kept before earlier migrations go
-too. The steps, in order, are in the README, "Starting again from an empty database": the old
+too. The steps, in order, are in OPERATIONS.md, "Starting again from an empty database": the old
 database goes before the release is installed, not after. From then on the rule is the old one: a
 shipped file is never edited, and a change is a new file.
 

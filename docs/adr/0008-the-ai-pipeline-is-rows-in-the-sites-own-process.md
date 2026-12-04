@@ -5,7 +5,7 @@ status: accepted
 # The AI pipeline runs in the site's own process, as rows in the database
 
 Drafted 2026-11-19, amended 2026-12-01. **Accepted 2026-12-03**, by the owner, after the eval set
-ran against the real model (12 of 12 with `qwen3.8:27b`; the numbers are in the README). The numbers in force are in `docs/SPEC.md`, "Making Games".
+ran against the real model (12 of 12 with `qwen3.8:27b`; the numbers are in `docs/DEVELOPMENT.md`, "The eval set"). The numbers in force are in `docs/SPEC.md`, "Making Games".
 
 A Generation (idea → Concept → the Creator's approval → Build → Playtest, with failures going back
 to Build) is run by the one server process that already runs the site. Each thing it does is a row
