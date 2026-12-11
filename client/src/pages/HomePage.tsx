@@ -8,7 +8,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { library, playerCount, type LibraryEntry } from "../library/library-api.js";
 import { LIBRARY_ORDER, shown } from "../library/shown.js";
-import { Notice } from "./Notice.js";
 import { PageShell } from "./PageShell.js";
 import { CODE_LETTERS, CodeField, CreatorName, HOST_ON_THE_LAPTOP, MadeByLabel, SiteNav } from "./site-parts.js";
 
@@ -19,10 +18,6 @@ export function HomePage() {
   return (
     <PageShell name="page-home">
       <SiteNav />
-      {/* While the rewrite is under way: the README and its screenshots show the earlier site. Take out when they match again. */}
-      <Notice role="note">
-        <strong>Under reconstruction.</strong> This site is being rebuilt, so what you see here doesn't match the project's README and screenshots yet.
-      </Notice>
       <h1 className="home-pitch">
         Party games on a shared screen, <em>played from your phones.</em>
       </h1>

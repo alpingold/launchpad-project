@@ -8,6 +8,8 @@ Launchpad, a club at Purdue. It isn't an official Purdue University site.
 
 ## What it does
 
+![A Match of Read the Room: the question on the Screen, and one Player's phone beside it with a scale from 0 to 10 to tap](docs/images/match-with-phone.png)
+
 - **Host and play.** A Host opens a Room on a laptop plugged into a TV and gets a four-letter Room
   Code. Everyone else joins from their phone's browser with the code and a name: no app, and no
   account needed to play.
@@ -19,6 +21,10 @@ Launchpad, a club at Purdue. It isn't an official Purdue University site.
   before it can be published. It runs on the Creator's own Purdue GenAI Studio key.
 - **Upload a Game.** A Creator who writes a Game in TypeScript against the SDK can upload it
   instead, and it goes through the same Playtest.
+
+| The Screen's Lobby: the Room Code, the Players and the Game chosen | A Game's page in the Library, in that Game's own Look |
+| --- | --- |
+| ![The Screen's Lobby with seven Players and Read the Room chosen](docs/images/screen-lobby.png) | ![Read the Room's page in the Library](docs/images/library-game.png) |
 
 ## How it works
 

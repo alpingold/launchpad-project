@@ -3,314 +3,524 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BoilerGames Architecture Tour</title>
+<title>BoilerGames: how it works</title>
 <style>
-/* Layout idea: an engineer's notebook. One reading column, a contents rail beside it on wide
-   screens, diagrams drawn in the text colour with one colour kept for walls. */
+/* The tour wears the site's own style, "Spike Tape" (client/src/pages/pages.css): a near-black
+   stage floor, chalk for words, and yellow tape. In every figure the striped tape means one thing
+   only: a wall, inside which a stranger's code runs.
+
+   Each figure marked .slide is also a presentation slide: scripts/tour-slides.mjs renders it to a
+   1920 x 1080 PNG in docs/tour/slides/. So a slide is 16:9, its sizes are in cqw (a hundredth of its
+   own width), and its words are big enough to read from the back of a room.
+
+   The page loads nothing from any other server: its typefaces are the site's own files. */
+@font-face { font-family: "Big Shoulders Display"; src: url("../client/public/fonts/big-shoulders-display-800.woff2") format("woff2"); font-weight: 800; }
+@font-face { font-family: "Big Shoulders Display"; src: url("../client/public/fonts/big-shoulders-display-900.woff2") format("woff2"); font-weight: 900; }
+@font-face { font-family: "Instrument Sans"; src: url("../client/public/fonts/instrument-sans-400.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Instrument Sans"; src: url("../client/public/fonts/instrument-sans-500.woff2") format("woff2"); font-weight: 500; }
+@font-face { font-family: "Instrument Sans"; src: url("../client/public/fonts/instrument-sans-600.woff2") format("woff2"); font-weight: 600; }
+@font-face { font-family: "Permanent Marker"; src: url("../client/public/fonts/permanent-marker-400.woff2") format("woff2"); font-weight: 400; }
 :root {
-  --paper: #f4f6f8;
-  --panel: #ffffff;
-  --ink: #16202b;
-  --muted: #55626f;
-  --rule: #cfd6dd;
-  --wall: #b4341f;      /* anything that is a security boundary */
-  --mark: #8a6a12;      /* draft and to-build marks */
-  --mark-bg: #f6edcf;
-  /* Fonts the device already has: this page asks no other server for anything. */
-  --display: "Arial Narrow", "Roboto Condensed", "Liberation Sans Narrow", system-ui, sans-serif;
-  --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ground: #0f0e0c; --ink: #f3eee2; --quiet: #a39c8d; --surface: #1b1916; --accent: #ffd21f;
+  --on-accent: #14120f; --line: #34302a; --faint-line: #57514a;
+  --pink: #ff5d93; --green: #49e08c; --blue: #5cb6ff; --orange: #ff8a2b; --violet: #b89cff;
+  --display: "Big Shoulders Display", Impact, "Arial Narrow Bold", "Arial Narrow", sans-serif;
+  --body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --hand: "Permanent Marker", "Comic Sans MS", cursive;
   --mono: ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --paper: #12181f; --panel: #1a222b; --ink: #e4e9ee; --muted: #9aa7b3; --rule: #33404c;
-    --wall: #ff8f78; --mark: #e6c766; --mark-bg: #3a3214; color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --paper: #12181f; --panel: #1a222b; --ink: #e4e9ee; --muted: #9aa7b3; --rule: #33404c;
-  --wall: #ff8f78; --mark: #e6c766; --mark-bg: #3a3214; color-scheme: dark;
+  --hazard: repeating-linear-gradient(-45deg, var(--accent) 0 12px, var(--on-accent) 12px 24px);
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.6 var(--body); }
-.wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; max-width: 1080px; margin: 0 auto; padding: 32px 20px 96px; }
-@media (min-width: 940px) { .wrap { grid-template-columns: 220px minmax(0, 1fr); } nav.rail { position: sticky; top: 24px; align-self: start; } }
-nav.rail { font-size: 14px; }
-nav.rail p { margin: 0 0 8px; font: 600 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-nav.rail ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; counter-reset: s; }
-@media (max-width: 939px) { nav.rail ol { flex-direction: row; flex-wrap: wrap; gap: 4px 14px; } }
-nav.rail li { counter-increment: s; }
-nav.rail a { display: block; padding: 3px 0; color: var(--ink); text-decoration: none; }
-nav.rail a::before { content: counter(s, decimal-leading-zero) "  "; font-family: var(--mono); font-size: 12px; color: var(--muted); }
-nav.rail a:hover, nav.rail a:focus-visible { text-decoration: underline; }
-a:focus-visible { outline: 2px solid var(--wall); outline-offset: 2px; }
-main { min-width: 0; }
-header.top h1 { font: 700 clamp(34px, 6vw, 52px)/1.02 var(--display); margin: 0 0 12px; text-wrap: balance; }
-header.top p { max-width: 62ch; margin: 0 0 10px; }
-.draft { display: inline-block; font: 500 12px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mark); background: var(--mark-bg); padding: 6px 8px; border-radius: 3px; margin-bottom: 16px; }
-section { padding-top: 48px; }
-h2 { font: 700 30px/1.1 var(--display); margin: 0 0 6px; text-wrap: balance; }
-h2 .n { font: 500 14px/1 var(--mono); color: var(--muted); display: block; margin-bottom: 8px; }
-h3 { font: 600 18px/1.3 var(--body); margin: 28px 0 6px; }
-p, ul, ol.steps { max-width: 66ch; }
-p { margin: 0 0 14px; }
-ul { margin: 0 0 14px; padding-left: 20px; }
-li { margin-bottom: 6px; }
-.lede { font-size: 19px; color: var(--ink); }
-code { font: 400 .88em var(--mono); background: color-mix(in srgb, var(--rule) 45%, transparent); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
-pre { font: 400 14px/1.55 var(--mono); background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 14px 16px; overflow-x: auto; margin: 0 0 14px; }
-pre code { background: none; padding: 0; font-size: inherit; }
-.c { color: var(--muted); }
-figure { margin: 20px 0 22px; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 16px; }
-figure .scroll { overflow-x: auto; }
-figure svg { display: block; width: 100%; min-width: 620px; height: auto; color: var(--ink); font-family: var(--body); }
-figcaption { font-size: 14.5px; color: var(--muted); margin-top: 12px; max-width: 70ch; }
-.why { border-left: 3px solid var(--ink); padding: 2px 0 2px 16px; margin: 18px 0; max-width: 66ch; }
-.why b { font: 600 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; display: block; margin-bottom: 6px; color: var(--muted); }
-.where { font-size: 14.5px; color: var(--muted); max-width: 70ch; }
-.where b { color: var(--ink); font-weight: 600; }
-.todo { font: 500 12px/1 var(--mono); color: var(--mark); background: var(--mark-bg); padding: 3px 6px; border-radius: 3px; white-space: nowrap; }
-/* nested walls */
-.walls { display: grid; gap: 10px; }
-.wallbox { border: 2px dashed var(--wall); border-radius: 6px; padding: 12px 14px; }
-.wallbox > .lab { font: 500 13px/1.35 var(--mono); color: var(--wall); margin-bottom: 8px; }
-.wallbox > .lab span { color: var(--muted); }
-.core { border: 1.5px solid var(--ink); border-radius: 4px; padding: 10px 12px; font-weight: 600; background: var(--paper); }
-.core small { display: block; font-weight: 400; color: var(--muted); font-size: 14px; }
-/* tables */
-.tbl { overflow-x: auto; margin: 0 0 16px; }
-table { border-collapse: collapse; font-size: 15px; min-width: 520px; width: 100%; }
-th, td { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--rule); }
-th { font: 600 12px/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-td:first-child { font-weight: 600; white-space: nowrap; }
-ol.steps { margin: 0 0 14px; padding: 0; list-style: none; counter-reset: st; display: grid; gap: 8px; }
-ol.steps li { counter-increment: st; display: grid; grid-template-columns: 30px 1fr; gap: 10px; margin: 0; }
-ol.steps li::before { content: counter(st); font: 500 13px/26px var(--mono); width: 26px; height: 26px; border: 1.5px solid var(--ink); border-radius: 50%; text-align: center; }
-dl.qa { max-width: 68ch; margin: 0; }
-dl.qa dt { font-weight: 600; margin-top: 18px; }
-dl.qa dd { margin: 4px 0 0; }
-footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--rule); font-size: 14px; color: var(--muted); max-width: 66ch; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 400 18px/1.6 var(--body); }
+a { color: var(--ink); text-decoration-color: var(--accent); text-underline-offset: 3px; }
+a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 40px 24px 120px; }
+.col { max-width: 760px; }
+header .stamp { display: inline-block; font: 600 13px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--on-accent); background: var(--accent); padding: 8px 10px; }
+h1 { font: 900 clamp(48px, 9vw, 104px)/.92 var(--display); text-transform: uppercase; margin: 24px 0 16px; letter-spacing: .005em; }
+h1 span { color: var(--accent); }
+h2 { font: 900 clamp(34px, 5vw, 54px)/1 var(--display); text-transform: uppercase; margin: 0 0 20px; }
+h2 .n { color: var(--accent); margin-right: 14px; }
+h3 { font: 800 26px/1.15 var(--display); text-transform: uppercase; letter-spacing: .02em; margin: 36px 0 8px; }
+p, li { max-width: 72ch; }
+.lead { font-size: 21px; color: var(--ink); }
+.quiet { color: var(--quiet); }
+code { font: 0.86em/1 var(--mono); background: var(--surface); border: 1px solid var(--line); padding: 1px 5px; border-radius: 3px; }
+section { padding-top: 72px; margin-top: 72px; border-top: 1px solid var(--line); }
+nav.toc { margin: 40px 0 0; padding: 20px 24px; background: var(--surface); border: 1px solid var(--line); }
+nav.toc p { margin: 0 0 10px; font: 600 13px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--quiet); }
+nav.toc ol { margin: 0; padding: 0; list-style: none; columns: 2 260px; column-gap: 32px; }
+nav.toc li { margin: 0 0 6px; break-inside: avoid; }
+nav.toc li span { font: 800 17px/1 var(--display); color: var(--accent); display: inline-block; width: 30px; }
+ol.steps { padding-left: 0; list-style: none; counter-reset: s; }
+ol.steps > li { counter-increment: s; position: relative; padding-left: 46px; margin: 0 0 12px; }
+ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; font: 900 24px/1.1 var(--display); color: var(--on-accent); background: var(--accent); width: 32px; text-align: center; }
+ul { padding-left: 22px; }
+ul li { margin-bottom: 8px; }
+ul li::marker { color: var(--accent); }
+.why { margin: 24px 0; padding: 18px 22px; background: var(--surface); border-left: 6px solid var(--accent); }
+.why b { display: block; font: 800 20px/1.2 var(--display); text-transform: uppercase; letter-spacing: .03em; margin-bottom: 6px; }
+.why p { margin: 6px 0 0; }
+.lesson { margin: 24px 0; padding: 18px 22px; background: var(--surface); border-left: 6px solid transparent; border-image: var(--hazard) 1; }
+.lesson b { display: block; font: 800 20px/1.2 var(--display); text-transform: uppercase; margin-bottom: 6px; }
+.code { margin: 20px 0 0; font-size: 15px; color: var(--quiet); }
+.code b { color: var(--ink); font-weight: 600; }
+table { border-collapse: collapse; width: 100%; margin: 16px 0; font-size: 16px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); }
+th { font: 600 12px/1.2 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--quiet); }
+pre { background: var(--surface); border: 1px solid var(--line); padding: 16px 18px; overflow-x: auto; font: 14px/1.55 var(--mono); }
+pre .c { color: var(--quiet); }
+dl.qa dt { font: 800 22px/1.2 var(--display); text-transform: uppercase; margin: 28px 0 6px; }
+dl.qa dd { margin: 0; }
+figure { margin: 32px 0; }
+figcaption { font-size: 15px; color: var(--quiet); margin-top: 10px; max-width: 80ch; }
+figcaption b { color: var(--ink); }
+.shots { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.shots img { border: 1px solid var(--line); height: 260px; width: auto; max-width: 100%; }
+footer { margin-top: 96px; padding-top: 24px; border-top: 1px solid var(--line); color: var(--quiet); font-size: 15px; }
+
+/* ---- Slides ---------------------------------------------------------------------------- */
+.slide { position: relative; width: 100%; aspect-ratio: 16 / 9; container-type: inline-size; background: var(--ground); border: 1px solid var(--line); overflow: hidden; color: var(--ink); }
+.slide > svg { display: block; width: 100%; height: 100%; }
+.slide .pad { position: absolute; inset: 0; padding: 4.4cqw 5cqw; display: flex; flex-direction: column; }
+.slide .k { font: 600 1.25cqw/1 var(--body); letter-spacing: .18em; text-transform: uppercase; color: var(--quiet); margin: 0; }
+.slide .t { font: 900 4.5cqw/1 var(--display); text-transform: uppercase; margin: 1.1cqw 0 0; letter-spacing: .005em; }
+.slide .t em { font-style: normal; color: var(--accent); }
+.slide img { display: block; border: .12cqw solid var(--faint-line); }
+.slide .cap { font: 500 1.4cqw/1.3 var(--body); color: var(--quiet); margin: .9cqw 0 0; }
+.slide .cap b { color: var(--ink); font-weight: 600; }
+.slide .tape { position: absolute; left: 0; right: 0; bottom: 0; height: .7cqw; background: repeating-linear-gradient(-45deg, var(--accent) 0 .75cqw, var(--on-accent) .75cqw 1.5cqw); }
+.slide ul.big { list-style: none; padding: 0; margin: 0; }
+.slide ul.big li { font: 500 1.75cqw/1.3 var(--body); margin: 0 0 1.5cqw; padding-left: 2.2cqw; position: relative; max-width: none; }
+.slide ul.big li::before { content: ""; position: absolute; left: 0; top: .55cqw; width: 1cqw; height: 1cqw; background: var(--accent); }
+.slide ul.big li b { font: 800 2.1cqw/1.1 var(--display); text-transform: uppercase; display: block; letter-spacing: .02em; }
+.slide ul.big li span { color: var(--quiet); }
+.slide table { font-size: 1.55cqw; margin: 2.2cqw 0 0; }
+.slide th { font-size: 1.05cqw; padding: .8cqw 1.5cqw .8cqw 0; }
+.slide td { padding: 1cqw 1.5cqw 1cqw 0; border-color: var(--line); }
+.slide td:first-child { font: 800 2cqw/1.1 var(--display); text-transform: uppercase; color: var(--accent); white-space: nowrap; }
+.slide td:nth-child(2) { color: var(--quiet); }
+
+/* The figures drawn in SVG: one vocabulary of shapes. */
+.sv { font-family: var(--body); }
+.sv text { fill: var(--ink); font-size: 24px; }
+.sv .bg { fill: var(--ground); }
+.sv .kick { fill: var(--quiet); font-size: 20px; font-weight: 600; letter-spacing: .18em; }
+.sv .ttl { font-family: var(--display); font-weight: 900; font-size: 72px; }
+.sv .h { font-family: var(--display); font-weight: 800; font-size: 32px; letter-spacing: .02em; }
+.sv .hb { font-family: var(--display); font-weight: 900; font-size: 44px; }
+.sv .big { font-family: var(--display); font-weight: 900; font-size: 64px; fill: var(--accent); }
+.sv .s { font-size: 22px; fill: var(--quiet); }
+.sv .s2 { font-size: 22px; }
+.sv .m { font-family: var(--mono); font-size: 21px; }
+.sv .on-y { fill: var(--on-accent); }
+.sv .y { fill: var(--accent); }
+.sv .box { fill: var(--surface); stroke: var(--line); stroke-width: 2; }
+.sv .box2 { fill: #24211c; stroke: var(--faint-line); stroke-width: 2; }
+.sv .ghost { fill: none; stroke: var(--faint-line); stroke-width: 2; stroke-dasharray: 8 7; }
+.sv .wall { fill: none; stroke: url(#hazard); stroke-width: 12; }
+.sv .fill-y { fill: var(--accent); }
+.sv .ln { fill: none; stroke: var(--ink); stroke-width: 3; marker-end: url(#arrow); }
+.sv .ln2 { fill: none; stroke: var(--ink); stroke-width: 3; marker-end: url(#arrow); marker-start: url(#arrow-back); }
+.sv .lq { fill: none; stroke: var(--quiet); stroke-width: 3; stroke-dasharray: 9 7; marker-end: url(#arrow-q); }
+.sv .life { stroke: var(--faint-line); stroke-width: 2; stroke-dasharray: 6 8; }
 </style>
 </head>
 <body>
+<!-- Shared shapes for every figure: the hazard tape and the arrowheads. Hidden by size, not by
+     display:none, which would stop a browser drawing the pattern. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <pattern id="hazard" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="12" height="24" fill="#ffd21f"/><rect x="12" width="12" height="24" fill="#14120f"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L12 6 L0 12 z" fill="#f3eee2"/></marker>
+    <marker id="arrow-back" viewBox="0 0 12 12" refX="2" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M12 0 L0 6 L12 12 z" fill="#f3eee2"/></marker>
+    <marker id="arrow-q" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L12 6 L0 12 z" fill="#a39c8d"/></marker>
+  </defs>
+</svg>
+
 <div class="wrap">
-<nav class="rail" aria-label="Contents">
-  <p>Contents</p>
-  <ol>
-    <li><a href="#map">The whole thing</a></li>
-    <li><a href="#game">What a Game is</a></li>
-    <li><a href="#tap">One tap, start to end</a></li>
-    <li><a href="#walls">The walls</a></li>
-    <li><a href="#rooms">Rooms on the server</a></li>
-    <li><a href="#design">How it looks</a></li>
-    <li><a href="#accounts">Accounts and data</a></li>
-    <li><a href="#library">The Library and its people</a></li>
-    <li><a href="#playtest">The Playtest</a></li>
-    <li><a href="#ai">The AI maker</a></li>
-    <li><a href="#deploy">Running it</a></li>
-    <li><a href="#mentor">Hard questions</a></li>
-    <li><a href="#notdone">Not done yet</a></li>
-  </ol>
-</nav>
-<main>
-<header class="top">
-  <span class="draft">As built · 2 December 2026 · branch rewrite</span>
-  <h1>How BoilerGames works</h1>
-  <p class="lede">A group shares one big screen and plays from their phones. Anyone at Purdue can make a new game: by uploading one they wrote, or (once it is switched on) by describing it to the site's AI. This page walks through every part that makes that work, and why each part is the way it is.</p>
-  <p>Words in the site's own vocabulary (Room, Screen, Seat, View, Step) are capitalised and mean exactly what <code>GLOSSARY.md</code> says. Each section says what the part does, then why it is built that way, and ends with where to find the code. It describes what the code does, checked against the code, not what was planned.</p>
-  <p><b>One thing to know before you start:</b> the AI maker is built and deployed, but switched off on the live site. Everything else here is running code. What is still to do is listed at <a href="#notdone">the end</a>.</p>
+<header>
+  <span class="stamp">As built · 3 December 2026 · branch rewrite at 690b085</span>
+  <h1>How Boiler<span>Games</span> works</h1>
+  <div class="col">
+    <p class="lead">A group shares one Screen and plays from their phones. Anyone at Purdue can make a new Game, by uploading one they wrote or by describing it to the site's AI. This page walks through every part that makes that work, and why each part is built the way it is.</p>
+    <p>Each section says what the part does, then why it is that way (the yellow boxes), and ends with where to find the code. Words in the site's own vocabulary, such as Room, Screen, Seat, View and Step, are capitalised and mean exactly what <code>GLOSSARY.md</code> says. Every number, and every part that changed since the last version of this page (2 December), was checked against the code on 3 December 2026; the rest was checked on 2 December. Where the page and the code disagree, the code is right.</p>
+    <p><b>The figures are slides.</b> Every figure with a 16:9 frame is also a 1920 × 1080 picture in <code>docs/tour/slides/</code>, ready to drop into a presentation. The list, in a good order to present them, is at the end.</p>
+  </div>
 </header>
 
-<section id="map">
-  <h2><span class="n">01</span>The whole thing on one page</h2>
-  <p>There is one server and it does very little during a game. The Game itself runs in the Host's browser, on the laptop that is the Screen. Phones never run any Game code at all.</p>
-  <figure>
-    <div class="scroll">
-    <svg viewBox="0 0 760 372" role="img" aria-label="System map: phones and the Host's browser each hold a WebSocket to the one server, which relays between them. The Game runs inside a walled frame in the Host's browser. The server also holds the database, starts the walled Playtest runner, and calls Purdue's GenAI Studio.">
-      <defs>
-        <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
-      </defs>
-      <g fill="none" stroke="currentColor" stroke-width="1.5">
-        <rect x="16" y="40" width="160" height="92" rx="5"/>
-        <rect x="290" y="24" width="190" height="324" rx="5"/>
-        <rect x="566" y="24" width="178" height="170" rx="5"/>
-        <rect x="16" y="262" width="160" height="70" rx="5" stroke="var(--wall)" stroke-dasharray="6 4" stroke-width="2"/>
-        <rect x="566" y="262" width="178" height="70" rx="5"/>
-        <rect x="582" y="92" width="146" height="88" rx="4" stroke="var(--wall)" stroke-dasharray="6 4" stroke-width="2"/>
-        <g stroke-width="1">
-          <rect x="306" y="66" width="158" height="54" rx="3"/>
-          <rect x="306" y="130" width="158" height="54" rx="3"/>
-          <rect x="306" y="194" width="158" height="54" rx="3"/>
-          <rect x="306" y="258" width="158" height="74" rx="3"/>
-        </g>
-        <line x1="178" y1="86" x2="288" y2="86" marker-end="url(#a1)" marker-start="url(#a1)"/>
-        <line x1="482" y1="86" x2="564" y2="86" marker-end="url(#a1)" marker-start="url(#a1)"/>
-        <line x1="304" y1="297" x2="178" y2="297" marker-end="url(#a1)"/>
-        <line x1="466" y1="297" x2="564" y2="297" marker-end="url(#a1)"/>
-      </g>
-      <g fill="currentColor" font-size="13">
-        <text x="96" y="72" text-anchor="middle" font-weight="600">Phones</text>
-        <text x="96" y="92" text-anchor="middle">up to 16 Seats</text>
-        <text x="96" y="110" text-anchor="middle">draw Views, send Actions</text>
-        <text x="385" y="48" text-anchor="middle" font-weight="600">The server (one process)</text>
-        <text x="385" y="89" text-anchor="middle" font-weight="600">Rooms</text>
-        <text x="385" y="107" text-anchor="middle" font-size="12">in memory, relays only</text>
-        <text x="385" y="153" text-anchor="middle" font-weight="600">The site</text>
-        <text x="385" y="171" text-anchor="middle" font-size="12">pages, API, sign-in</text>
-        <text x="385" y="217" text-anchor="middle" font-weight="600">Database</text>
-        <text x="385" y="235" text-anchor="middle" font-size="12">one SQLite file</text>
-        <text x="385" y="283" text-anchor="middle" font-weight="600">Making Games</text>
-        <text x="385" y="301" text-anchor="middle" font-size="12">Uploads, and the</text>
-        <text x="385" y="317" text-anchor="middle" font-size="12">AI pipeline (off)</text>
-        <text x="655" y="48" text-anchor="middle" font-weight="600">Host's browser</text>
-        <text x="655" y="68" text-anchor="middle">the Screen page</text>
-        <text x="655" y="84" text-anchor="middle" font-size="12">referee: decides every View</text>
-        <text x="655" y="116" text-anchor="middle" font-weight="600" fill="var(--wall)">Game frame</text>
-        <text x="655" y="136" text-anchor="middle">Engine + the Game</text>
-        <text x="655" y="154" text-anchor="middle" font-size="12">own domain, no network</text>
-        <text x="96" y="290" text-anchor="middle" font-weight="600" fill="var(--wall)">Playtest runner</text>
-        <text x="96" y="310" text-anchor="middle" font-size="12">walled process, no network</text>
-        <text x="655" y="290" text-anchor="middle" font-weight="600">Purdue GenAI Studio</text>
-        <text x="655" y="310" text-anchor="middle" font-size="12">the Creator's own key</text>
-        <text x="233" y="78" text-anchor="middle" font-size="12">WebSocket</text>
-        <text x="523" y="78" text-anchor="middle" font-size="12">WebSocket</text>
-        <text x="240" y="289" text-anchor="middle" font-size="12">Game code in</text>
-        <text x="515" y="289" text-anchor="middle" font-size="12">text only</text>
-      </g>
-    </svg>
+<figure>
+  <div class="slide" data-slide="01-title">
+    <div class="pad" style="padding-right:0">
+      <p class="k">BoilerGames · how it works</p>
+      <p class="t" style="font-size:6.4cqw;line-height:.92;margin-top:2.4cqw;max-width:38cqw">Party games<br>on a shared<br>Screen,<br><em>played from<br>your phones.</em></p>
+      <p class="cap" style="font-size:1.6cqw;max-width:36cqw;margin-top:auto">Anyone at Purdue can make a Game: upload one, or describe it to the site's AI. Every Game is checked by playing it before anyone can host it.</p>
     </div>
-    <figcaption>Dashed red boxes are the only two places a stranger's code ever runs: the Game frame in the Host's browser, and the Playtest runner on the server. Everything else only passes data. Caddy sits in front of the server for HTTPS; it is left out here.</figcaption>
-  </figure>
-  <div class="tbl"><table>
+    <img src="images/screen-lobby.png" alt="The Screen's Lobby: the Room Code, seven Players, and Read the Room chosen" style="position:absolute;right:5cqw;top:7cqw;width:52cqw">
+    <img src="images/phone-lobby.png" alt="Priya's phone in the Lobby: You're in" style="position:absolute;right:3cqw;top:24cqw;width:13cqw;border-radius:1cqw;border-width:.3cqw;border-color:#57514a;box-shadow:0 1cqw 3cqw rgba(0,0,0,.6)">
+    <div class="tape"></div>
+  </div>
+  <figcaption><b>Slide 1.</b> The Screen's Lobby on a laptop, and one Player's phone in the same Room.</figcaption>
+</figure>
+
+<nav class="toc" aria-label="Contents">
+  <p>Contents</p>
+  <ol>
+    <li><span>01</span><a href="#whole">The whole thing on one page</a></li>
+    <li><span>02</span><a href="#game">What a Game is</a></li>
+    <li><span>03</span><a href="#tap">One tap, start to end</a></li>
+    <li><span>04</span><a href="#walls">The walls around a Game</a></li>
+    <li><span>05</span><a href="#rooms">Rooms on the server</a></li>
+    <li><span>06</span><a href="#looks">How it looks</a></li>
+    <li><span>07</span><a href="#accounts">Accounts and the database</a></li>
+    <li><span>08</span><a href="#library">The Library and its people</a></li>
+    <li><span>09</span><a href="#playtest">The Playtest</a></li>
+    <li><span>10</span><a href="#maker">The AI maker</a></li>
+    <li><span>11</span><a href="#running">Running it</a></li>
+    <li><span>12</span><a href="#questions">Questions worth being ready for</a></li>
+    <li><span>13</span><a href="#left">What is left</a></li>
+    <li><span>→</span><a href="#slides">The slides, in order</a></li>
+  </ol>
+</nav>
+
+<!-- ============================================================================== 01 -->
+<section id="whole">
+<h2><span class="n">01</span>The whole thing on one page</h2>
+<div class="col">
+  <p>Someone plugs a laptop into the TV and opens a Room. That laptop's browser is the <b>Screen</b>. Everyone else goes to the site on their phone, types the four-letter Room Code and takes a <b>Seat</b>. Nobody installs an app and nobody needs an account to play.</p>
+</div>
+
+<figure>
+  <div class="slide" data-slide="02-a-room-in-use">
+    <div class="pad">
+      <p class="k">01 · What it looks like</p>
+      <p class="t">One Screen. <em>A phone each.</em></p>
+    </div>
+    <img src="images/screen-lobby.png" alt="The Screen's Lobby with seven Players" style="position:absolute;left:5cqw;top:14.5cqw;width:59cqw">
+    <p class="cap" style="position:absolute;left:5cqw;top:49cqw;width:59cqw"><b>The Screen</b>: the Host's laptop on the TV. The Room Code, every Player in their own colour, and the Library to pick from.</p>
+    <img src="images/phone-lobby.png" alt="A phone in the same Room" style="position:absolute;left:72cqw;top:4.5cqw;width:19cqw;border-radius:1.2cqw;border-width:.3cqw">
+    <p class="cap" style="position:absolute;left:70cqw;top:49cqw;width:25cqw"><b>A phone</b>: no app, no account. It shows what this Player can do now.</p>
+  </div>
+  <figcaption><b>Slide 2.</b> The Lobby of a Room with seven Players (one is away), and Priya's phone in it.</figcaption>
+</figure>
+
+<div class="col">
+  <p>Behind that there is one server, and during a game it does very little. The Game itself runs in the Host's browser, on the laptop that is the Screen. Phones never run any Game code at all.</p>
+</div>
+
+<figure>
+  <div class="slide" data-slide="03-the-whole-system">
+    <svg class="sv" viewBox="0 0 1600 900" role="img" aria-label="Phones talk to the server's Rooms over WebSockets. The server holds the Rooms, the site, one SQLite database, and the making of Games. The Host's laptop runs the Screen page and, inside a wall, the Game frame. On the server, a walled Playtest runner checks Game code. The AI maker sends only text to Purdue GenAI Studio, using the Creator's own key.">
+      <rect class="bg" width="1600" height="900"/>
+      <text x="80" y="82" class="kick">01 · THE WHOLE THING ON ONE PAGE</text>
+      <text x="80" y="160" class="ttl">ONE SERVER THAT MOSTLY PASSES NOTES</text>
+      <rect x="1150" y="64" width="44" height="24" fill="url(#hazard)"/>
+      <text x="1206" y="83" class="s">tape: a stranger's code runs inside</text>
+
+      <!-- Phones -->
+      <rect class="box" x="80" y="250" width="320" height="270"/>
+      <rect x="110" y="282" width="62" height="104" rx="10" fill="#ff5d93"/><rect x="118" y="294" width="46" height="76" rx="4" fill="#0f0e0c" opacity=".35"/>
+      <rect x="190" y="282" width="62" height="104" rx="10" fill="#49e08c"/><rect x="198" y="294" width="46" height="76" rx="4" fill="#0f0e0c" opacity=".35"/>
+      <rect x="270" y="282" width="62" height="104" rx="10" fill="#5cb6ff"/><rect x="278" y="294" width="46" height="76" rx="4" fill="#0f0e0c" opacity=".35"/>
+      <text x="110" y="434" class="h">PHONES</text>
+      <text x="110" y="466" class="s">up to 16 Seats a Room</text>
+      <text x="110" y="494" class="s">draw Views, send Actions</text>
+
+      <!-- The server -->
+      <rect class="box" x="520" y="220" width="520" height="452"/>
+      <text x="550" y="260" class="kick">THE SERVER · ONE PROCESS</text>
+      <rect class="box2" x="550" y="282" width="460" height="84"/>
+      <text x="575" y="318" class="h">ROOMS</text><text x="575" y="350" class="s">in memory · relays, never reads</text>
+      <rect class="box2" x="550" y="378" width="460" height="84"/>
+      <text x="575" y="414" class="h">THE SITE</text><text x="575" y="446" class="s">pages, the API, sign-in by email</text>
+      <rect class="box2" x="550" y="474" width="460" height="84"/>
+      <text x="575" y="510" class="h">DATABASE</text><text x="575" y="542" class="s">one SQLite file, plain SQL</text>
+      <rect class="box2" x="550" y="570" width="460" height="84"/>
+      <text x="575" y="606" class="h">MAKING GAMES</text><text x="575" y="638" class="s">Uploads, and the AI maker</text>
+
+      <!-- The Host's laptop -->
+      <rect class="box" x="1180" y="220" width="360" height="452"/>
+      <text x="1210" y="260" class="kick">THE HOST'S LAPTOP</text>
+      <rect class="box2" x="1210" y="282" width="300" height="130"/>
+      <text x="1235" y="320" class="h">SCREEN PAGE</text>
+      <text x="1235" y="352" class="s">the referee: checks</text>
+      <text x="1235" y="380" class="s">and saves the Match</text>
+      <rect class="wall" x="1216" y="440" width="288" height="200"/>
+      <text x="1240" y="486" class="h">GAME FRAME</text>
+      <text x="1240" y="520" class="s2">the Engine + the Game</text>
+      <text x="1240" y="554" class="s">its own domain</text>
+      <text x="1240" y="582" class="s">no network</text>
+      <text x="1240" y="610" class="s">draws nothing</text>
+
+      <!-- Below the server -->
+      <rect class="wall" x="526" y="736" width="508" height="110"/>
+      <text x="556" y="782" class="h">PLAYTEST RUNNER</text>
+      <text x="556" y="816" class="s">a walled process · no network · 60 s</text>
+      <rect class="box" x="1180" y="736" width="360" height="110"/>
+      <text x="1210" y="782" class="h">PURDUE GENAI STUDIO</text>
+      <text x="1210" y="816" class="s">with the Creator's own key</text>
+
+      <!-- Wires -->
+      <line class="ln2" x1="402" y1="324" x2="548" y2="324"/>
+      <text x="420" y="308" class="s">WebSocket</text>
+      <line class="ln2" x1="1012" y1="324" x2="1208" y2="324"/>
+      <text x="1056" y="308" class="s">WebSocket</text>
+      <line class="ln" x1="780" y1="656" x2="780" y2="728"/>
+      <text x="796" y="704" class="s">Game code in</text>
+      <path class="ln" d="M1012 612 H1110 V790 H1172"/>
+      <text x="1048" y="704" class="s">text</text><text x="1048" y="730" class="s">only</text>
+    </svg>
+  </div>
+  <figcaption><b>Slide 3.</b> The striped boxes are the only two places where a stranger's code ever runs: the Game frame in the Host's browser, and the Playtest runner on the server. Everything else only passes data along. Caddy, which handles HTTPS in front of the server, is left out.</figcaption>
+</figure>
+
+<div class="col">
+  <table>
     <thead><tr><th>Package</th><th>What it holds</th><th>Runs where</th></tr></thead>
     <tbody>
       <tr><td><code>sdk</code></td><td>The shape of a Game, the Kit of Parts, the Engine, the checkers, the simulator</td><td>Browser, server, tests</td></tr>
       <tr><td><code>protocol</code></td><td>Every message between Screen, server and phones, each with a Zod schema; and the list of an Avatar's choices</td><td>Browser and server</td></tr>
-      <tr><td><code>server</code></td><td>Rooms, the site's HTTP, sign-in, the database, the Library, the AI pipeline</td><td>Server</td></tr>
+      <tr><td><code>server</code></td><td>Rooms, the site's HTTP, sign-in, the database, the Library, the AI maker</td><td>Server</td></tr>
       <tr><td><code>client</code></td><td>The pages, the code that draws Views, the Screen's Match driver, the Game frame</td><td>Browser</td></tr>
       <tr><td><code>games</code></td><td>The three Official games</td><td>Built into bundles</td></tr>
       <tr><td><code>playtest</code></td><td>The check every Game must pass, and its walled runner</td><td>Server</td></tr>
     </tbody>
-  </table></div>
-  <div class="why"><b>Why not something bigger</b>One repository, one server process, one database file. No microservices, no queue product, no container platform. The site is for club nights of a few Rooms, and every extra service is one more thing to run, pay for and explain. Each section below says what would have to change if that stopped being true.</div>
-  <p class="where"><b>In the code:</b> the six folders above, plus <code>e2e/</code> (browser tests) and <code>deploy/</code> (the server's setup). The decisions are in <code>docs/SPEC.md</code> and <code>docs/adr/</code>.</p>
+  </table>
+  <div class="why"><b>Why not something bigger</b><p>One repository, one server process, one database file. No microservices, no queue product, no container platform. The site is for club nights with a few Rooms, and every extra service is one more thing to run, pay for and explain. Each section below says what would have to change if that stopped being true.</p></div>
+  <p class="code"><b>In the code:</b> the six folders above, plus <code>e2e/</code> (browser tests) and <code>deploy/</code> (the server's setup). The decisions are in <code>docs/SPEC.md</code> and <code>docs/adr/</code>.</p>
+</div>
 </section>
 
+<!-- ============================================================================== 02 -->
 <section id="game">
-  <h2><span class="n">02</span>What a Game is</h2>
-  <p>A Game is one TypeScript file. It holds no loops, no timers and no drawing code. It is a set of plain functions: each one is handed the current state and returns the next state. Two more functions turn a state into what people see.</p>
-<pre><code>interface Game&lt;State, Action&gt; {
+<h2><span class="n">02</span>What a Game is</h2>
+<div class="col">
+  <p>A Game is one TypeScript file. It has no loops, no timers and no drawing code. It is a set of plain functions: each one is handed the current state and returns the next one. Two more functions turn a state into what people see.</p>
+<pre>interface Game&lt;State, Action&gt; {
   about: { title, players: { min, max }, look? }
-
   <span class="c">// logic: each returns a Step = { state, timer?, end? }</span>
   start(ctx)
   onAction(state, player, action, ctx)
   onTimer?(state, ctx)
   onLeave(state, player, ctx)
-  onJoin?(state, player, ctx)      <span class="c">// having this means latecomers can play</span>
+  onJoin?(state, player, ctx)         <span class="c">// having this means latecomers can play</span>
+  <span class="c">// views: plain data made of the Kit's Parts</span>
+  screen(state, players)              <span class="c">// everyone sees it: no secrets</span>
+  controller(state, player, players)  <span class="c">// only that Player's phone gets it</span>
+}</pre>
+</div>
 
-  <span class="c">// views: plain data made of the site's Parts</span>
-  screen(state, players)           <span class="c">// everyone sees it: no secrets</span>
-  controller(state, player, players) <span class="c">// only that Player's phone gets it</span>
-}</code></pre>
+<figure>
+  <div class="slide" data-slide="04-a-game-is-plain-functions">
+    <svg class="sv" viewBox="0 0 1600 900" role="img" aria-label="A tap sends the Action its button carried. onAction takes the state, the Player and the Action and returns a Step: the new state, maybe a timer, maybe the end. screen and controller turn that state into Views: lists of Parts such as text, a timer and buttons, which the site draws. Each button carries the next Action.">
+      <rect class="bg" width="1600" height="900"/>
+      <text x="80" y="82" class="kick">02 · WHAT A GAME IS</text>
+      <text x="80" y="160" class="ttl">A GAME IS A FEW PLAIN FUNCTIONS</text>
+
+      <rect class="box" x="80" y="232" width="250" height="112"/>
+      <text x="104" y="274" class="h">ACTION</text>
+      <text x="104" y="314" class="m">{ type: "vote" }</text>
+      <line class="ln" x1="332" y1="288" x2="384" y2="288"/>
+      <rect class="box" x="392" y="232" width="300" height="112"/>
+      <text x="416" y="278" class="m" style="font-size:26px">onAction(…)</text>
+      <text x="416" y="316" class="s">state + who + what</text>
+      <line class="ln" x1="694" y1="288" x2="746" y2="288"/>
+      <rect class="box" x="754" y="232" width="330" height="112" style="stroke:#ffd21f"/>
+      <text x="778" y="274" class="h">A STEP</text>
+      <text x="778" y="314" class="m">{ state, timer?, end? }</text>
+
+      <path class="ln" d="M860 346 V384 H470 V414"/>
+      <path class="ln" d="M980 346 V414"/>
+      <rect class="box" x="300" y="420" width="340" height="70"/>
+      <text x="324" y="464" class="m">screen(state)</text>
+      <rect class="box" x="760" y="420" width="370" height="70"/>
+      <text x="784" y="464" class="m">controller(state, me)</text>
+      <line class="ln" x1="470" y1="492" x2="470" y2="540"/>
+      <line class="ln" x1="945" y1="492" x2="945" y2="540"/>
+
+      <!-- The Screen's View, as Parts -->
+      <rect class="box2" x="300" y="548" width="340" height="270"/>
+      <text x="324" y="584" class="kick">THE SCREEN'S VIEW</text>
+      <rect class="box" x="324" y="604" width="292" height="50"/><text x="340" y="637" class="s2">text "Round 1 of 3"</text>
+      <rect class="box" x="324" y="666" width="292" height="50"/><text x="340" y="699" class="s2">timer</text>
+      <rect class="box" x="324" y="728" width="292" height="50"/><text x="340" y="761" class="s2">player list</text>
+      <!-- A phone's View -->
+      <rect class="box2" x="800" y="548" width="290" height="272" rx="22"/>
+      <text x="828" y="590" class="kick">ONE PHONE'S VIEW</text>
+      <rect class="box" x="826" y="610" width="238" height="50"/><text x="842" y="643" class="s2">text "Which word?"</text>
+      <rect class="fill-y" x="826" y="676" width="238" height="56" rx="28"/><text x="945" y="712" class="on-y" text-anchor="middle" style="font-weight:600">regret</text>
+      <rect class="fill-y" x="826" y="746" width="238" height="56" rx="28"/><text x="945" y="782" class="on-y" text-anchor="middle" style="font-weight:600">perfection</text>
+      <!-- The loop back -->
+      <path class="lq" d="M945 822 V866 H180 V352"/>
+      <text x="200" y="854" class="s">the next tap sends what the button carried</text>
+
+      <!-- The three ideas -->
+      <text x="1190" y="258" class="kick">THREE IDEAS</text>
+      <rect class="fill-y" x="1190" y="290" width="14" height="14"/>
+      <text x="1220" y="304" class="h">STATE IS PLAIN DATA</text>
+      <text x="1220" y="338" class="s">so a Match is saved after</text>
+      <text x="1220" y="364" class="s">every Step, and survives a reload</text>
+      <rect class="fill-y" x="1190" y="440" width="14" height="14"/>
+      <text x="1220" y="454" class="h">A VIEW IS DATA</text>
+      <text x="1220" y="488" class="s">the site draws every Part,</text>
+      <text x="1220" y="514" class="s">so a Game can't fake a sign-in box</text>
+      <rect class="fill-y" x="1190" y="590" width="14" height="14"/>
+      <text x="1220" y="604" class="h">A BUTTON CARRIES</text>
+      <text x="1220" y="636" class="h">ITS ACTION</text>
+      <text x="1220" y="670" class="s">offer what the logic can't handle,</text>
+      <text x="1220" y="696" class="s">and the Game doesn't compile</text>
+    </svg>
+  </div>
+  <figcaption><b>Slide 4.</b> One turn of a Game: an Action goes in, a Step comes out, and two functions turn the new state into Views made of the Kit's Parts.</figcaption>
+</figure>
+
+<div class="col">
   <p>Three ideas carry most of the weight.</p>
   <ul>
-    <li><b>State is plain data.</b> No functions, Maps or Dates, and the compiler refuses a Game that tries. That is what lets a Match be saved after every Step and picked up after a reload.</li>
-    <li><b>A View is data, not drawing.</b> A Game returns a list of Parts from the Kit: text, a timer, a scoreboard, a player list, a button, a text box, a drawing pad, a Picture of shapes. The site's own code draws them. So a Game can never put a fake sign-in box of its own design on your phone, because it never draws anything.</li>
-    <li><b>A button carries its Action.</b> Each button holds the exact Action it will send, and <code>onAction</code> is typed to receive the same union. If a View offers something the logic doesn't handle, the Game fails to compile.</li>
+    <li><b>State is plain data.</b> No functions, Maps or Dates, and the compiler refuses a Game that tries. That is what lets a Match be saved after every Step and picked up again after a reload.</li>
+    <li><b>A View is data, not drawing.</b> A Game returns a list of Parts from the Kit: text, a timer, a scoreboard, a player list, a button, a text box, a drawing pad, a Picture made of shapes. The site's own code draws them. So a Game can never put a fake sign-in box of its own design on your phone, because it never draws anything.</li>
+    <li><b>A button carries its Action.</b> Each button holds the exact Action it will send, and <code>onAction</code> is typed to receive that same union. If a View offers something the logic doesn't handle, the Game fails to compile.</li>
   </ul>
-  <p>The platform owns time, randomness and the Player list. A Match has one timer, randomness comes from a seeded generator in <code>ctx.rng</code>, and every function is handed who is in the Match right now. Given the same seed and the same Actions, a Match plays out the same way, which is what makes Games testable by simulation.</p>
-  <div class="why"><b>Why this way</b>The first BoilerGames let a game be a free web page. The AI often got those wrong, and a web page in a frame can leak what it sees in ways no browser setting closes. Typed pure functions let the compiler and a simulator catch the crashes and stuck games that used to need an AI reviewer. The cost: a Game can only show what the Kit can draw, and there is no real-time play in this version.</div>
-  <p class="where"><b>In the code:</b> <code>sdk/src/v1/game.ts</code> (the contract, 129 lines), <code>sdk/src/v1/kit.ts</code> (every Part), <code>games/src/sum-it-up/index.ts</code>, <code>games/src/allotments/index.ts</code> and <code>games/src/scribble-pick/index.ts</code> (three whole Games, about 200 lines each). ADRs 0003 and 0006.</p>
+  <p>The platform owns time, randomness and the list of Players. A Match has one timer, randomness comes from a seeded generator in <code>ctx.rng</code>, and every function is handed who is in the Match right now. Given the same seed and the same Actions, a Match plays out the same way, which is what makes Games testable by simulation. Because there is one timer, the Official games show the same countdown on every phone as on the Screen while Players write, vote, draw, pick or take turns.</p>
+  <div class="why"><b>Why this way</b><p>The first BoilerGames let a game be a free web page. The AI often got those wrong, and a web page in a frame can leak what it sees in ways no browser setting closes. Typed plain functions let the compiler and a simulator catch the crashes and stuck games that used to need an AI reviewer. The cost: a Game can only show what the Kit can draw, and there is no real-time play in this version.</p></div>
+  <p class="code"><b>In the code:</b> <code>sdk/src/v1/game.ts</code> (the contract, 129 lines), <code>sdk/src/v1/kit.ts</code> (every Part), and three whole Games of about 200 lines each: <code>games/src/sum-it-up/index.ts</code>, <code>games/src/allotments/index.ts</code>, <code>games/src/scribble-pick/index.ts</code>. ADRs 0003 and 0006.</p>
+</div>
 </section>
 
+<!-- ============================================================================== 03 -->
 <section id="tap">
-  <h2><span class="n">03</span>One tap, start to end</h2>
-  <p>Follow a single button press. A Player taps "Lock in" on their phone during a Match.</p>
-  <figure>
-    <div class="scroll">
-    <svg viewBox="0 0 760 356" role="img" aria-label="Sequence: the phone sends an action to the server, which relays it to the Screen, which hands it to the Engine in the Game frame. The Engine runs the Game and returns state and Views. The Screen checks the reply, saves the Match, and sends changed Views through the server to the phones.">
-      <defs>
-        <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
-      </defs>
-      <g fill="currentColor" font-size="13" font-weight="600" text-anchor="middle">
-        <text x="80" y="20">Phone</text><text x="280" y="20">Server</text><text x="480" y="20">Screen page</text><text x="680" y="20" fill="var(--wall)">Game frame</text>
-      </g>
-      <g stroke="currentColor" stroke-width="1" stroke-dasharray="2 4" fill="none">
-        <line x1="80" y1="30" x2="80" y2="346"/><line x1="280" y1="30" x2="280" y2="346"/><line x1="480" y1="30" x2="480" y2="346"/>
-        <line x1="680" y1="30" x2="680" y2="346" stroke="var(--wall)"/>
-      </g>
-      <g stroke="currentColor" stroke-width="1.5" fill="none">
-        <line x1="84" y1="64" x2="274" y2="64" marker-end="url(#a2)"/>
-        <line x1="284" y1="104" x2="474" y2="104" marker-end="url(#a2)"/>
-        <line x1="484" y1="144" x2="674" y2="144" marker-end="url(#a2)"/>
-        <line x1="676" y1="224" x2="486" y2="224" marker-end="url(#a2)"/>
-        <line x1="476" y1="296" x2="286" y2="296" marker-end="url(#a2)"/>
-        <line x1="276" y1="336" x2="86" y2="336" marker-end="url(#a2)"/>
-      </g>
-      <g fill="currentColor" font-size="12" text-anchor="middle">
-        <text x="180" y="56">1  action</text>
-        <text x="380" y="96">2  action + which Seat</text>
-        <text x="580" y="136">3  action</text>
-        <text x="672" y="170" text-anchor="end">4  Engine: was it offered?</text>
-        <text x="672" y="186" text-anchor="end">runs onAction, builds Views, checks them</text>
-        <text x="580" y="216">5  state, Views, timer</text>
-        <text x="488" y="250" text-anchor="start">6  checks the reply again,</text>
-        <text x="488" y="266" text-anchor="start">saves the Match in the browser</text>
-        <text x="380" y="288">7  Views that changed</text>
-        <text x="180" y="328">8  your View</text>
-      </g>
+<h2><span class="n">03</span>One tap, start to end</h2>
+<div class="col"><p>Follow a single button press. A Player taps "Lock in" on their phone during a Match.</p></div>
+
+<figure>
+  <div class="slide" data-slide="05-one-tap">
+    <svg class="sv" viewBox="0 0 1600 900" role="img" aria-label="Sequence of one tap. 1: the phone sends the Action to the server. 2: the server forwards it with which Seat to the Screen page. 3: the Screen page passes it into the Game frame. 4: the frame's Engine checks it was offered, runs onAction and builds every View. 5: the frame replies with state, Views and timer. 6: the Screen page checks the reply again and saves the Match. 7: the Screen sends the Views that changed to the server. 8: the server sends each phone its View.">
+      <rect class="bg" width="1600" height="900"/>
+      <text x="80" y="82" class="kick">03 · ONE TAP</text>
+      <text x="80" y="160" class="ttl">ONE TAP, START TO END</text>
+
+      <rect class="box" x="80" y="196" width="240" height="60"/><text x="200" y="238" class="h" text-anchor="middle">PHONE</text>
+      <rect class="box" x="480" y="196" width="240" height="60"/><text x="600" y="238" class="h" text-anchor="middle">SERVER</text>
+      <rect class="box" x="880" y="196" width="240" height="60"/><text x="1000" y="238" class="h" text-anchor="middle">SCREEN PAGE</text>
+      <rect class="wall" x="1286" y="202" width="228" height="48"/><text x="1400" y="238" class="h" text-anchor="middle">GAME FRAME</text>
+      <line class="life" x1="200" y1="258" x2="200" y2="872"/>
+      <line class="life" x1="600" y1="258" x2="600" y2="872"/>
+      <line class="life" x1="1000" y1="258" x2="1000" y2="872"/>
+      <line class="life" x1="1400" y1="258" x2="1400" y2="872"/>
+
+      <line class="ln" x1="204" y1="310" x2="594" y2="310"/><text x="400" y="296" class="s2" text-anchor="middle"><tspan class="y" style="font-weight:600">1</tspan>  { type: "lock" }</text>
+      <line class="ln" x1="604" y1="376" x2="994" y2="376"/><text x="800" y="362" class="s2" text-anchor="middle"><tspan class="y" style="font-weight:600">2</tspan>  the Action + which Seat</text>
+      <line class="ln" x1="1004" y1="442" x2="1394" y2="442"/><text x="1200" y="428" class="s2" text-anchor="middle"><tspan class="y" style="font-weight:600">3</tspan>  the Action</text>
+      <rect class="box" x="1290" y="462" width="230" height="118" style="stroke:#ffd21f"/>
+      <text x="1308" y="496" class="s2"><tspan class="y" style="font-weight:600">4</tspan>  Was it offered?</text>
+      <text x="1308" y="528" class="s">onAction → a Step</text>
+      <text x="1308" y="558" class="s">builds every View</text>
+      <line class="ln" x1="1396" y1="622" x2="1006" y2="622"/><text x="1200" y="608" class="s2" text-anchor="middle"><tspan class="y" style="font-weight:600">5</tspan>  state, Views, timer</text>
+      <rect class="box" x="890" y="644" width="230" height="92" style="stroke:#ffd21f"/>
+      <text x="908" y="680" class="s2"><tspan class="y" style="font-weight:600">6</tspan>  checks it again</text>
+      <text x="908" y="712" class="s">saves the Match</text>
+      <line class="ln" x1="996" y1="782" x2="606" y2="782"/><text x="800" y="768" class="s2" text-anchor="middle"><tspan class="y" style="font-weight:600">7</tspan>  only the Views that changed</text>
+      <line class="ln" x1="596" y1="848" x2="206" y2="848"/><text x="400" y="834" class="s2" text-anchor="middle"><tspan class="y" style="font-weight:600">8</tspan>  your new View</text>
+
+      <rect class="box2" x="450" y="470" width="300" height="140"/>
+      <text x="472" y="506" class="h">RELAYS ONLY</text>
+      <text x="472" y="540" class="s">measures each message,</text>
+      <text x="472" y="568" class="s">never reads it</text>
+      <rect class="box2" x="50" y="470" width="300" height="140"/>
+      <text x="72" y="506" class="h">OFFERED ONLY</text>
+      <text x="72" y="540" class="s">a phone can't send an</text>
+      <text x="72" y="568" class="s">Action it wasn't shown</text>
     </svg>
-    </div>
-    <figcaption>The server relays in steps 2 and 8 without reading what an Action or a View contains. It only measures their size. All the Game logic happens at step 4, inside the wall.</figcaption>
-  </figure>
+  </div>
+  <figcaption><b>Slide 5.</b> All the Game's logic happens at step 4, inside the wall. The server relays in steps 2 and 8 without reading what an Action or a View holds.</figcaption>
+</figure>
+
+<div class="col">
   <ol class="steps">
-    <li><span>The phone sends the Action that the button was carrying. It is whatever the Game put there, for example <code>{ type: "lock" }</code>.</span></li>
-    <li><span>The server knows which Seat this socket belongs to and forwards the Action to the Room's Screen. To the server the Action is <code>unknown</code>; it only refuses one over 64 KB.</span></li>
-    <li><span>The Screen page passes it into the Game frame.</span></li>
-    <li><span>Inside the frame, the Engine first checks that this Player's current View really offered that Action. A phone can't send a move it was never shown. Then it calls the Game's <code>onAction</code>, gets a Step back, checks it, and calls <code>screen</code> and <code>controller</code> to build fresh Views.</span></li>
-    <li><span>The frame replies with the new state, every View and the timer.</span></li>
-    <li><span>The Screen checks that whole reply again itself, then saves the Match in the browser's storage. This is what survives a reload.</span></li>
-    <li><span>The Screen draws its own View and sends the phones' Views to the server: only the ones that changed, or every one again when the timer changed.</span></li>
-    <li><span>The server keeps each Seat's latest View and passes it on. A phone that wakes from sleep gets that kept View at once.</span></li>
+    <li>The phone sends the Action that the button was carrying: whatever the Game put there, for example <code>{ type: "lock" }</code>.</li>
+    <li>The server knows which Seat this socket belongs to and forwards the Action to the Room's Screen. To the server the Action is unknown; it only refuses one over 64 KB.</li>
+    <li>The Screen page passes it into the Game frame.</li>
+    <li>Inside the frame, the Engine first checks that this Player's current View really offered that Action. Then it calls the Game's <code>onAction</code>, gets a Step back, checks it, and calls <code>screen</code> and <code>controller</code> to build fresh Views.</li>
+    <li>The frame replies with the new state, every View and the timer.</li>
+    <li>The Screen checks that whole reply again itself, then saves the Match in the browser's storage. This is what survives a reload.</li>
+    <li>The Screen draws its own View and sends the phones' Views to the server: only the ones that changed, or all of them when the timer changed.</li>
+    <li>The server keeps each Seat's latest View and passes it on. A phone that wakes from sleep gets that kept View at once.</li>
   </ol>
-  <div class="why"><b>Why check twice (steps 4 and 6)</b>The Game and the Engine share one worker, so a hostile Game could tamper with the Engine or forge a reply that looks like the Engine's. The Screen page is outside the wall and can't be reached by the Game, so its check is the one that can be trusted. Phones check a View a third time before drawing it, because it arrived by way of someone else's browser.</div>
-  <div class="why"><b>Why messages are whole snapshots</b>The server always sends the whole Room, and the Screen always sends a phone's whole View, never "what changed". A lost message is repaired by the next one, and a phone that reconnects needs no special handling. With 16 Players the snapshots are small. The obvious "why didn't you just send diffs?" has this answer: diffs save bytes nobody is short of, and cost a whole class of out-of-step bugs.</div>
-  <p class="where"><b>In the code:</b> <code>protocol/src/messages.ts</code> (every message), <code>client/src/screen/screen-room.ts</code> (the Screen's driver), <code>client/src/screen/game-frame.ts</code>, <code>sdk/src/v1/engine.ts</code>, <code>sdk/src/v1/offers.ts</code> (the "was it offered?" check), <code>client/src/play/phone-seat.ts</code>.</p>
+  <div class="why"><b>Why check twice (steps 4 and 6)</b><p>The Game and the Engine share one worker, so a hostile Game could tamper with the Engine or forge a reply that looks like the Engine's. The Screen page is outside the wall and the Game can't reach it, so its check is the one that can be trusted. Phones check a View a third time before drawing it, because it arrived by way of someone else's browser.</p></div>
+  <div class="why"><b>Why messages are whole snapshots</b><p>The server always sends the whole Room, and the Screen always sends a phone's whole View, never "what changed". A lost message is repaired by the next one, and a phone that reconnects needs no special handling. With 16 Players the snapshots are small. So, to "why didn't you just send diffs?": diffs save bytes nobody is short of, and they cost a whole class of out-of-step bugs.</p></div>
+  <p class="code"><b>In the code:</b> <code>protocol/src/messages.ts</code> (every message), <code>client/src/screen/screen-room.ts</code> (the Screen's driver), <code>client/src/screen/game-frame.ts</code>, <code>sdk/src/v1/engine.ts</code>, <code>sdk/src/v1/offers.ts</code> (the "was it offered?" check), <code>client/src/play/phone-seat.ts</code>.</p>
+</div>
 </section>
 
+<!-- ============================================================================== 04 -->
 <section id="walls">
-  <h2><span class="n">04</span>The walls around a Game</h2>
-  <p>Games go public without anyone reviewing them. So the design assumes every Game is written by someone hostile, and makes that harmless. A Game sits inside several walls at once:</p>
-  <figure>
-    <div class="walls">
-      <div class="wallbox"><div class="lab">A separate domain: boilergames-play.party <span>· the site's cookies can never reach it</span></div>
-        <div class="wallbox"><div class="lab">A sandboxed, hidden frame <span>· scripts only; a null origin; almost no storage</span></div>
-          <div class="wallbox"><div class="lab">A Content-Security-Policy <span>· no request to any address, its own included</span></div>
-            <div class="wallbox"><div class="lab">A Web Worker, scrubbed first <span>· no page to navigate; caches, Worker and BroadcastChannel removed</span></div>
-              <div class="core">The Engine and the Game<small>returns data; draws nothing</small></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <figcaption>Each layer stops something the others don't. The network wall is the policy header: tested with it removed, a Game's <code>fetch</code> reached outside servers.</figcaption>
-  </figure>
+<h2><span class="n">04</span>The walls around a Game</h2>
+<div class="col"><p>Games go public without anyone reviewing them. So the design assumes every Game was written by someone hostile, and makes that harmless. A Game sits inside several walls at once, and each one stops something the others don't.</p></div>
+
+<figure>
+  <div class="slide" data-slide="06-the-walls">
+    <svg class="sv" viewBox="0 0 1600 900" role="img" aria-label="Four nested walls around a Game. Outermost, a separate domain the site's cookies can't reach. Inside it, a sandboxed hidden frame with a null origin. Inside that, a Content-Security-Policy that allows no request to any address. Inside that, a Web Worker scrubbed of caches and channels. At the centre, the Engine and the Game, which return data and draw nothing. The walls are tested by attacking them in three browsers.">
+      <rect class="bg" width="1600" height="900"/>
+      <text x="80" y="82" class="kick">04 · THE WALLS AROUND A GAME</text>
+      <text x="80" y="160" class="ttl">ASSUME EVERY GAME IS HOSTILE</text>
+
+      <rect class="wall" x="86" y="206" width="968" height="666"/>
+      <text x="124" y="256" class="h">A SEPARATE DOMAIN</text>
+      <text x="124" y="288" class="s">boilergames-play.party: the site's cookies can never reach it</text>
+      <rect x="140" y="312" width="860" height="546" fill="none" stroke="#a39c8d" stroke-width="3"/>
+      <text x="170" y="358" class="h">A SANDBOXED, HIDDEN FRAME</text>
+      <text x="170" y="390" class="s">scripts only · a null origin · almost no storage</text>
+      <rect x="190" y="414" width="760" height="430" fill="none" stroke="#c9c2b3" stroke-width="3"/>
+      <text x="220" y="460" class="h">A CONTENT-SECURITY-POLICY</text>
+      <text x="220" y="492" class="s">no request to any address, its own included</text>
+      <rect x="240" y="516" width="660" height="314" fill="none" stroke="#f3eee2" stroke-width="3"/>
+      <text x="270" y="562" class="h">A WEB WORKER, SCRUBBED FIRST</text>
+      <text x="270" y="594" class="s">no page to navigate · caches and channels removed</text>
+      <rect class="fill-y" x="290" y="620" width="560" height="190"/>
+      <text x="570" y="704" class="hb on-y" text-anchor="middle">THE ENGINE + THE GAME</text>
+      <text x="570" y="750" class="s2 on-y" text-anchor="middle" style="font-weight:600">returns data · draws nothing</text>
+
+      <text x="1120" y="258" class="kick">TESTED BY ATTACKING IT</text>
+      <text x="1120" y="318" class="big">3 × 2</text>
+      <text x="1120" y="360" class="s2">Chromium, Firefox and WebKit,</text>
+      <text x="1120" y="390" class="s2">each with a fresh profile</text>
+      <text x="1120" y="420" class="s2">and a saved one</text>
+      <text x="1120" y="490" class="s">Requests are counted on the</text>
+      <text x="1120" y="518" class="s">servers, not taken from the</text>
+      <text x="1120" y="546" class="s">browser's word: a browser can</text>
+      <text x="1120" y="574" class="s">report as failed a request</text>
+      <text x="1120" y="602" class="s">that really arrived.</text>
+      <text x="1120" y="672" class="s">With the policy header taken</text>
+      <text x="1120" y="700" class="s">away in a test, a Game's</text>
+      <text x="1120" y="728" class="s">request reached outside servers.</text>
+      <text x="1120" y="756" class="s">That is the network wall.</text>
+    </svg>
+  </div>
+  <figcaption><b>Slide 6.</b> Four walls, one inside the other. A Game that gets past one still meets the next.</figcaption>
+</figure>
+
+<div class="col">
   <ul>
     <li><b>Its own domain.</b> Browsers treat a subdomain as the same site, so the frame lives on a wholly separate domain. It serves one small static page and nothing else. This is a second wall behind the sandbox: it still holds if someone one day weakens the sandbox "to fix a bug".</li>
     <li><b>No network.</b> The frame's policy allows one inline script, identified by its hash, and nothing from any URL. A worker inherits the policy. So a Game cannot tell anyone what it saw.</li>
-    <li><b>No storage.</b> Most storage is refused by the browser because of the frame's null origin. One browser (WebKit) still hands out a cache store shared between Games, so the frame empties it before each Game, and the worker removes the ways back to it before the Game's code runs.</li>
+    <li><b>No storage.</b> The browser refuses most storage because of the frame's null origin. One browser engine (WebKit) still hands out a cache store shared between Games, so the frame empties it before each Game, and the worker removes the ways back to it before the Game's code runs.</li>
     <li><b>Nothing to show.</b> The frame is hidden. A Game returns data and the site draws it.</li>
   </ul>
   <p>These walls are tested by attacking them in real browsers: Chromium, Firefox and WebKit, each with a fresh profile and a saved one. The tests count requests on the servers instead of trusting the browser's error messages, because a browser sometimes reports a request as failed that actually arrived.</p>
-  <p class="where"><b>In the code:</b> <code>server/src/frame-origin.ts</code> (the frame's page and its policy), <code>client/src/frame/frame.ts</code> and <code>client/src/frame/worker.ts</code>, <code>sdk/src/v1/frame-messages.ts</code> (<code>readFrameReply</code>), <code>e2e/walls.spec.ts</code>. ADR 0004.</p>
+  <p class="code"><b>In the code:</b> <code>server/src/frame-origin.ts</code> (the frame's page and its policy), <code>client/src/frame/frame.ts</code> and <code>client/src/frame/worker.ts</code>, <code>sdk/src/v1/frame-messages.ts</code> (<code>readFrameReply</code>), <code>e2e/walls.spec.ts</code>. ADR 0004.</p>
+</div>
 </section>
 
+<!-- ============================================================================== 05 -->
 <section id="rooms">
-  <h2><span class="n">05</span>Rooms on the server</h2>
-  <p>A Room is a Room Code, a list of Seats, each Seat's latest View, and the title of the Game the Host has chosen. It lives in the server's memory and nowhere else. The server's job is to know who is in which Room and pass messages between them.</p>
+<h2><span class="n">05</span>Rooms on the server</h2>
+<div class="col">
+  <p>A Room is a Room Code, a list of Seats, each Seat's latest View, and the title of the Game the Host has chosen. It lives in the server's memory and nowhere else. The server's job is to know who is in which Room and to pass messages between them.</p>
   <ul>
     <li><b>Tokens, not accounts.</b> Opening a Room gives the Host's browser a secret host token; joining gives a phone a seat token. A reload or a dropped connection comes back with its token and takes its place again. Nobody signs in to play.</li>
     <li><b>The newest wins.</b> If a second tab or phone turns up with the same token, it replaces the first, and the old one is told not to reconnect. Otherwise the two would trade the place forever.</li>
@@ -318,263 +528,621 @@ footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--rule);
   </ul>
 
   <h3>A number and a colour for each Seat</h3>
-  <p>When a Player joins, the server gives their Seat a number: the lowest of 1 to 16 that no Seat in the Room holds. The Seat keeps it for as long as it exists, and the number travels with the Room in every snapshot. The site has one colour for each of the 16 numbers, so a Player's name wears the same colour on the Screen's Lobby, on the Screen's result and at the top of their own phone, and no two Players in a Room share one. That is how you find yourself on the Screen from across the room.</p>
-  <div class="why"><b>Why the server picks the number</b>The obvious shortcut is to let each page work a colour out from the Seat's id. But a Seat's id is never used twice in a Room (so a removed Player can't be confused with a new one), which means ids climb past 16 and two would land on the same colour. Only the server knows every Seat, so only it can hand out "the lowest one free". And a Game is never told the number or the colour: inside a Match every colour is the Game's own Look.</div>
+  <p>When a Player joins, the server gives their Seat a number: the lowest from 1 to 16 that no Seat in the Room holds. The Seat keeps it while it exists, and the number travels with the Room in every snapshot. The site has one colour for each of the 16 numbers, so a Player's name wears the same colour on the Screen's Lobby, on the result and at the top of their own phone, and no two Players in a Room share one. That is how you find yourself on the Screen from across the room.</p>
+  <div class="why"><b>Why the server picks the number</b><p>The obvious shortcut is to let each page work out a colour from the Seat's id. But a Seat's id is never reused in a Room (so a removed Player can't be confused with a new one), which means ids climb past 16 and two would land on the same colour. Only the server knows every Seat, so only it can hand out "the lowest one free". And a Game is never told the number or the colour: inside a Match every colour is the Game's own Look.</p></div>
 
   <h3>The chosen Game reaches the phones</h3>
-  <p>When the Host picks a Game in the Lobby, the Screen sends the server a <code>chooseGame</code> message with the Game's title. The server keeps it on the Room (<code>chosen</code>) and sends it to every phone with the rest of the Room, so each phone's Lobby can say what is about to be played. Three small rules keep it honest: only the Screen's side of the protocol has this message at all; it is taken only in the Lobby, so one sent during a Match changes nothing; and a Screen that reloads reads the choice back from the Room instead of telling the phones there is none.</p>
-  <p>Adding a field to the Room changed the shape of a message, so the protocol's version went from 1 to 2. Every first message carries the version. A phone still showing a page from before the change is refused with <code>oldPage</code> and told to reload, instead of failing in some confusing way.</p>
-  <div class="why"><b>Why not let phones look the Game up themselves</b>A phone could fetch the Library and guess. But the Host may be trying out a private Version that isn't in the Library, and the Room snapshot already reaches every phone and already repairs itself. One more field on it was the smallest thing that works. The server still doesn't read Games: the title is just text the Screen said, checked for length, exactly like a Match's title.</div>
+  <p>When the Host picks a Game in the Lobby, the Screen sends the server a <code>chooseGame</code> message with the Game's title. The server keeps it on the Room and sends it to every phone with the rest of the Room, so each phone's Lobby says what is about to be played. Only the Screen's side of the protocol has this message; it is taken only in the Lobby; and a Screen that reloads reads the choice back from the Room. Adding that field changed the shape of a message, so the protocol's version went from 1 to 2. A phone still showing a page from before the change is refused with <code>oldPage</code> and told to reload, instead of failing in some confusing way.</p>
 
+  <h3>When the connection drops</h3>
+  <p>A phone that loses its connection, and a Screen that can't reach its Room for 5 seconds, show the same notice: the site is still trying, with a <i>Try now</i> button and a way home. On the Screen it is drawn large enough to read from across the room. The Match itself is safe in the Host's browser the whole time.</p>
+</div>
+<figure>
+  <div class="shots">
+    <img src="images/screen-cant-reach.png" alt="The Screen's notice: it can't reach the Room yet and is still trying, with Try now.">
+    <img src="images/phone-lost-connection.png" alt="A phone's notice after losing its connection, with Try now and a way home.">
+  </div>
+  <figcaption>The Screen's and a phone's "still trying" notice: one component, <code>TryingAgain</code>, in two sizes.</figcaption>
+</figure>
+<div class="col">
   <h3>The limits</h3>
-  <p>Every limit is a named constant in the code with a comment saying why it has that value. The ones a mentor is likely to ask about:</p>
-  <div class="tbl"><table>
+  <p>Every limit is a named constant in the code, with a comment saying why it has that value. The ones a mentor is likely to ask about:</p>
+  <table>
     <thead><tr><th>Limit</th><th>Value</th><th>What it stops</th></tr></thead>
     <tbody>
       <tr><td>Wrong guesses</td><td>30 a minute from one address</td><td>Guessing Room Codes and tokens. Only failures count: a Room's 16 phones share one Wi-Fi address.</td></tr>
-      <tr><td>Rooms</td><td>5 opened a minute and 10 open, from one address</td><td>One visitor using up every Room</td></tr>
-      <tr><td>Rooms in all</td><td>30 unless set; the server's settings file says 90</td><td>Running out of memory: about 8 MB a Room at the very worst</td></tr>
+      <tr><td>Rooms</td><td>5 opened a minute, 10 open, from one address</td><td>One visitor using up every Room</td></tr>
+      <tr><td>Rooms in all</td><td>30 unless set; the live settings say 90</td><td>Running out of memory: about 8 MB a Room at the very worst</td></tr>
       <tr><td>Messages</td><td>20 a second from a phone, 100 from the Screen</td><td>A loop flooding a Room</td></tr>
       <tr><td>Sizes</td><td>An Action 64 KB, a View 128 KB, any message 256 KB</td><td>One Player pushing megabytes at the Screen</td></tr>
+      <tr><td>Depth</td><td>A message nested 64 levels deep at most</td><td>Ending the whole server with one message (below)</td></tr>
       <tr><td>Sockets</td><td>200 from one address</td><td>Holding connections open</td></tr>
     </tbody>
-  </table></div>
-  <p><b>"One address" means one address block.</b> An IPv4 address is counted as itself. An IPv6 address is counted by its /64 block, the first four of its eight groups. An internet provider gives one home or phone a whole /64, and a device can pick a new address inside it whenever it likes. Counted one by one, every per-address limit would be no limit at all for anyone on IPv6.</p>
-  <div class="why"><b>Why not a rate-limit library or Redis</b>The limits are one small class, <code>WindowLimit</code>: a Map from a key to the times something happened. There is one server process, so its memory is the only place they need to live. A restart forgets them, which lets someone who knew the moment send one more burst. That is fine for limits whose job is to stop a flood.</div>
-
-  <p>The code is split so the rules can be tested without a network. <code>rooms.ts</code> holds every rule and is handed three things: a way to send, a way to close, and a clock. It never touches a socket. <code>transport.ts</code> owns the real WebSockets and checks each incoming message against its schema before <code>rooms.ts</code> sees it. In tests, the "send" is a list and the clock is fake, so "5 minutes later" takes no time.</p>
-  <div class="why"><b>Why the Screen is the referee, not the server</b>If Games ran on the server, strangers' code would run on the one machine everything depends on, during game nights. Running the Game in the Host's browser means a Match costs the server almost nothing and a broken Game can only break its own Room. The cost: a Host could cheat by tampering with their own browser, which is accepted for party games in one room, and a Match can't move to a different browser.</div>
-  <p class="where"><b>In the code:</b> <code>server/src/rooms.ts</code> (the rules, Seat numbers, <code>chooseGame</code>), <code>server/src/transport.ts</code>, <code>server/src/limits.ts</code> (<code>WindowLimit</code>, <code>addressBlock</code>), <code>protocol/src/messages.ts</code> (<code>PROTOCOL_VERSION</code>), <code>client/src/pages/seat-colour.ts</code>, <code>client/src/pages/PlayPage.tsx</code> (the phone's Lobby). ADR 0005.</p>
+  </table>
+  <p>"One address" means one address block. An IPv4 address counts as itself. An IPv6 address counts by its /64 block, the first four of its eight groups, because an internet provider gives one home or phone a whole /64 and a device can pick a new address inside it whenever it likes. Counted one by one, every limit would be no limit at all on IPv6.</p>
+  <div class="lesson"><b>One message could have ended every Room (fixed 3 December)</b><p>A message nested a few thousand brackets deep is still small, and <code>JSON.parse</code> takes it. But walking it, or turning it back into text, runs out of stack and throws out of the socket's handler, and a throw there ended the server process and every Room in it. Now a message deeper than 64 levels (the deepest real one is about 23) is refused with <code>badMessage</code>, and anything else that throws while a message is handled drops only that one socket. A test sends both.</p></div>
+  <div class="why"><b>Why not a rate-limit library or Redis</b><p>The limits are one small class, <code>WindowLimit</code>: a Map from a key to the times something happened. There is one server process, so its memory is the only place they need to live. A restart forgets them, which lets someone who knew the moment send one more burst. That is fine for limits whose job is to stop a flood.</p></div>
+  <p>The code is split so that the rules can be tested without a network. <code>rooms.ts</code> holds every rule and is handed three things: a way to send, a way to close, and a clock. It never touches a socket. <code>transport.ts</code> owns the real WebSockets and checks each incoming message against its schema before <code>rooms.ts</code> sees it. In tests the "send" is a list and the clock is fake, so "5 minutes later" takes no time.</p>
+  <div class="why"><b>Why the Screen is the referee, not the server</b><p>If Games ran on the server, strangers' code would run on the one machine everything depends on, during game nights. Running the Game in the Host's browser means a Match costs the server almost nothing, and a broken Game can only break its own Room. The cost: a Host could cheat by tampering with their own browser, which is accepted for party games in one room, and a Match can't move to a different browser.</p></div>
+  <p class="code"><b>In the code:</b> <code>server/src/rooms.ts</code> (the rules, Seat numbers, <code>chooseGame</code>), <code>server/src/transport.ts</code> (the depth limit), <code>server/src/limits.ts</code> (<code>WindowLimit</code>, <code>addressBlock</code>), <code>protocol/src/messages.ts</code> (<code>PROTOCOL_VERSION</code>), <code>client/src/pages/seat-colour.ts</code>, <code>client/src/pages/site-parts.tsx</code> (<code>TryingAgain</code>), <code>client/src/pages/PlayPage.tsx</code> and <code>client/src/pages/ScreenPage.tsx</code>. ADR 0005.</p>
+</div>
 </section>
 
-<section id="design">
-  <h2><span class="n">06</span>How it looks: two styles that never mix</h2>
-  <p>There are two separate styles on the site, and the line between them is deliberate.</p>
+<!-- ============================================================================== 06 -->
+<section id="looks">
+<h2><span class="n">06</span>How it looks: two styles that never mix</h2>
+<div class="col"><p>There are two separate styles on the site, and the line between them is deliberate.</p></div>
+
+<figure>
+  <div class="slide" data-slide="07-two-styles">
+    <div class="pad">
+      <p class="k">06 · How it looks</p>
+      <p class="t">Two styles <em>that never mix</em></p>
+    </div>
+    <img src="images/home.png" alt="The home page in the site's own style" style="position:absolute;left:5cqw;top:16cqw;width:42cqw">
+    <p class="cap" style="position:absolute;left:5cqw;top:45.5cqw;width:42cqw"><b>The site's style, "Spike Tape"</b>: a near-black stage, chalk words, and one yellow tape for the thing to do next.</p>
+    <img src="images/screen-match.png" alt="Read the Room on the Screen, in its own Look" style="position:absolute;left:52cqw;top:16cqw;width:34cqw">
+    <img src="images/phone-match.png" alt="Read the Room on a phone: a scale from 0 to 10 to tap" style="position:absolute;left:83cqw;top:11cqw;width:12cqw;border-radius:.9cqw;border-width:.3cqw;box-shadow:0 1cqw 3cqw rgba(0,0,0,.7)">
+    <p class="cap" style="position:absolute;left:52cqw;top:45.5cqw;width:43cqw"><b>A Game's own Look</b>: its colours, typeface and corners, on the Screen and every phone. Checked for contrast before anyone sees it.</p>
+  </div>
+  <figcaption><b>Slide 7.</b> The home page in the site's style, and Read the Room on the Screen and a phone in a Look of its own.</figcaption>
+</figure>
+
+<div class="col">
   <ul>
     <li><b>The site's own style</b> is for the site's own pages: the home page, the Lobby, the Library, sign-in. The owner picked a direction called "Spike Tape": a near-black stage floor, chalk-coloured words, and one yellow, like the tape that marks a stage, for the single thing a page most needs you to do. Yellow striped with black marks anything that stopped or failed.</li>
     <li><b>A Game's Look</b> is that Game's own colours, typeface and corner style, declared once in its <code>about</code>. During a Match the Look takes over the whole window on the Screen and on every phone. The site's style frames it and stays out of it.</li>
   </ul>
-  <p>Both are built the same way: as CSS variables. Every colour, typeface and repeated size of the site's style has one name at the top of <code>pages.css</code> (<code>--site-ground</code>, <code>--site-accent</code>, the sixteen <code>--site-seat-</code> colours), and every page sits in one shell component that lays out the top bar, the back link and the foot. A Game's Look becomes a second set of variables (<code>--kit-background</code>, <code>--kit-accent</code>…) set on a View's root, and the Kit's styles read only those. So nothing in the site's style can leak into a Match, and a restyle of the site changes one block of one file.</p>
+  <p>Both are built the same way: as CSS variables. Every colour, typeface and repeated size of the site's style has one name at the top of <code>pages.css</code>, and every page sits in one shell component that lays out the top bar, the back link and the foot. A Game's Look becomes a second set of variables (<code>--kit-background</code>, <code>--kit-accent</code>…) set on a View's root, and the Kit's styles read only those. So nothing in the site's style can leak into a Match, and a restyle of the site changes one block of one file.</p>
   <p>A Look is checked before anyone sees it. The site fills in whatever a Game left out from a light or a dark default, then measures contrast: text on its background at least 4.5 to 1, the accent at least 3 to 1. A Look that can't be read is refused by the Playtest. The same function fills the Look for the checker and for the page that draws it, so a View is drawn with exactly the colours it was checked with.</p>
+
   <h3>Typefaces: nine files, all the site's own</h3>
-  <p>A Game's Look picks one of six typefaces, and the site serves those six files itself, from its own address. A browser downloads only the one a page's text actually uses.</p>
-  <p>The site's own pages have three more, served the same way: Big Shoulders Display for headings and big labels, Instrument Sans for text, and Permanent Marker for a Player's name and nothing else. So a page of the site loads only those three, and a Match or a Game's page adds only its Game's one. Inside a Match the Screen's View and the Controller are drawn in the Look's typeface alone. Each name is followed by a list of fonts a device already has, so words show at once and change when the file arrives, and still show if it never does. A test checks that every face has its file and that none names another host.</p>
-  <div class="why"><b>Why not just load Google Fonts, or a CSS framework</b>A font loaded from someone else's server tells that server about every visit, and makes every page depend on a service the site doesn't run. Serving the files costs nine small files in the repository, each with its licence beside it. A CSS framework would be a new dependency to do what a block of variables already does. And "why not let a Game ship its own CSS?" is the same answer as section 2: a Game draws nothing. A Look is a handful of choices the site can check; a stylesheet is a program it can&#39;t.</div>
-  <p class="where"><b>In the code:</b> <code>client/src/pages/pages.css</code> (the site's style, every variable at the top), <code>client/src/pages/PageShell.tsx</code> (the one shell), <code>client/src/kit/kit.css</code> and <code>client/src/kit/look-style.ts</code> (a Look as CSS variables), <code>sdk/src/v1/look.ts</code> (the defaults and the contrast check), <code>client/src/kit/fonts.css</code> (a Look's six typefaces), <code>client/src/pages/fonts.css</code> (the site's three), <code>client/public/fonts/</code> (the files and their licences) and <code>client/public/fonts/FONTS.md</code>, <code>client/src/pages/site-fonts.test.ts</code>.</p>
+  <p>A Game's Look picks one of six typefaces, and the site serves those six files itself. Its own pages have three more: Big Shoulders Display for headings, Instrument Sans for text, and Permanent Marker for a Player's name and nothing else. A browser downloads only a face that some text on the page uses. Each name is followed by fonts a device already has, so words show at once and still show if the file never arrives. A test checks that every face has its file and that none names another host.</p>
+  <div class="why"><b>Why not Google Fonts, or a CSS framework</b><p>A font loaded from someone else's server tells that server about every visit, and makes every page depend on a service the site doesn't run. Serving the files costs nine small files in the repository, each with its licence beside it. A CSS framework would be a new dependency doing what a block of variables already does. And "why not let a Game ship its own CSS?" has the same answer as section 2: a Game draws nothing. A Look is a handful of choices the site can check; a stylesheet is a program it can't.</p></div>
+  <p class="code"><b>In the code:</b> <code>client/src/pages/pages.css</code> (every variable at the top), <code>client/src/pages/PageShell.tsx</code> (the one shell), <code>client/src/kit/kit.css</code> and <code>client/src/kit/look-style.ts</code> (a Look as CSS variables), <code>sdk/src/v1/look.ts</code> (the defaults and the contrast check), <code>client/src/kit/fonts.css</code> and <code>client/src/pages/fonts.css</code>, <code>client/public/fonts/FONTS.md</code>, <code>client/src/pages/site-fonts.test.ts</code>.</p>
+</div>
 </section>
 
+<!-- ============================================================================== 07 -->
 <section id="accounts">
-  <h2><span class="n">07</span>Accounts and the database</h2>
-  <p>You need an account to make Games and to Vote. Playing and hosting need none.</p>
-  <h3>Signing in</h3>
-  <ol class="steps">
-    <li><span>You enter a <code>@purdue.edu</code> address. The server emails a link through Amazon SES. The link works for 15 minutes.</span></li>
-    <li><span>The link opens a page with a button. Only pressing the button signs you in. Mail scanners open every link in an email, and would otherwise use the link up before you saw it.</span></li>
-    <li><span>The server sets a session cookie that the page's scripts can't read. You stay signed in on that device until you sign out, or until 90 days pass without a visit.</span></li>
-  </ol>
-  <p>There are no passwords to store or leak. The database keeps a sign-in link and a session only as a hash, so someone holding a copy of the database still can't sign in as anyone. Only Purdue addresses can sign in (and not <code>name+tag@</code> ones, which would let one person make many accounts). That keeps unreviewed Games tied to people the university can identify, and it is what makes "one Vote per account" mean one Vote per person.</p>
-  <p><b>Sign-in emails are limited three ways</b>, because sending email is the one thing the site does that reaches outside it: 3 to one email address in 15 minutes; 50 an hour and 60 a day asked for from one address block; and 300 a day from the whole site. The middle one is the one that matters. Without a daily cap per visitor, one person could use up the site's 300 in a few hours and nobody else could sign in until tomorrow. 60 still lets two club meetings of 30 people on one shared campus address all sign in.</p>
+<h2><span class="n">07</span>Accounts and the database</h2>
+<div class="col"><p>You need an account to make Games and to Vote. Playing and hosting need none.</p></div>
+
+<figure>
+  <div class="slide" data-slide="08-signing-in">
+    <svg class="sv" viewBox="0 0 1600 900" role="img" aria-label="Signing in, in four steps: type a Purdue address; get a link by email that works for 15 minutes; the link opens a page and only its button signs you in, because mail scanners open every link; then a cookie no script can read keeps you signed in. No passwords: links and sessions are stored only as hashes. Email is limited per address, per visitor and for the whole site.">
+      <rect class="bg" width="1600" height="900"/>
+      <text x="80" y="82" class="kick">07 · ACCOUNTS</text>
+      <text x="80" y="160" class="ttl">SIGNING IN WITHOUT A PASSWORD</text>
+
+      <rect class="box" x="80" y="220" width="316" height="320"/>
+      <text x="108" y="292" class="big">1</text>
+      <text x="108" y="342" class="h">TYPE YOUR EMAIL</text>
+      <text x="108" y="380" class="s2">a @purdue.edu address</text>
+      <text x="108" y="414" class="s">no name+tag@ addresses:</text>
+      <text x="108" y="442" class="s">one person, one account</text>
+      <line class="ln" x1="398" y1="380" x2="450" y2="380"/>
+
+      <rect class="box" x="456" y="220" width="316" height="320"/>
+      <text x="484" y="292" class="big">2</text>
+      <text x="484" y="342" class="h">A LINK BY EMAIL</text>
+      <text x="484" y="380" class="s2">sent through Amazon SES</text>
+      <text x="484" y="414" class="s">it works for 15 minutes</text>
+      <line class="ln" x1="774" y1="380" x2="826" y2="380"/>
+
+      <rect class="box" x="832" y="220" width="316" height="320" style="stroke:#ffd21f"/>
+      <text x="860" y="292" class="big">3</text>
+      <text x="860" y="342" class="h">PRESS THE BUTTON</text>
+      <text x="860" y="380" class="s2">the link opens a page;</text>
+      <text x="860" y="410" class="s2">only its button signs in</text>
+      <text x="860" y="446" class="s">mail scanners open every</text>
+      <text x="860" y="474" class="s">link, and would use it up</text>
+      <line class="ln" x1="1150" y1="380" x2="1202" y2="380"/>
+
+      <rect class="box" x="1208" y="220" width="316" height="320"/>
+      <text x="1236" y="292" class="big">4</text>
+      <text x="1236" y="342" class="h">STAY SIGNED IN</text>
+      <text x="1236" y="380" class="s2">a cookie no script can read</text>
+      <text x="1236" y="414" class="s">until you sign out, or 90</text>
+      <text x="1236" y="442" class="s">days pass without a visit</text>
+
+      <rect class="box2" x="80" y="590" width="690" height="250"/>
+      <text x="112" y="646" class="h">NO PASSWORDS TO LEAK</text>
+      <text x="112" y="690" class="s2">The database keeps a link and a session only as a</text>
+      <text x="112" y="722" class="s2">hash, so a stolen copy of it signs nobody in.</text>
+      <text x="112" y="770" class="s">Purdue addresses only: unreviewed Games stay tied to</text>
+      <text x="112" y="798" class="s">people, and one Vote per account is one per person.</text>
+
+      <rect class="box2" x="834" y="590" width="690" height="250"/>
+      <text x="866" y="646" class="h">THREE LIMITS ON SENDING EMAIL</text>
+      <text x="866" y="700" class="hb y">3</text><text x="976" y="698" class="s2">to one email address in 15 minutes</text>
+      <text x="866" y="754" class="hb y">60</text><text x="976" y="752" class="s2">a day asked for by one visitor</text>
+      <text x="866" y="808" class="hb y">300</text><text x="976" y="806" class="s2">a day from the whole site</text>
+    </svg>
+  </div>
+  <figcaption><b>Slide 8.</b> Sign-in by a link in an email, and the three limits on the one thing the site does that reaches outside it.</figcaption>
+</figure>
+
+<div class="col">
+  <p>Sign-in emails are limited three ways because sending email is the one thing the site does that reaches outside it: 3 to one email address in 15 minutes; 50 an hour and 60 a day asked for from one address block; and 300 a day from the whole site. The middle limit is the one that matters: without a daily cap per visitor, one person could use up the site's 300 in a few hours and nobody else could sign in until the next day. 60 still lets two club meetings of 30 people on one shared campus address all sign in.</p>
   <p>Every request that changes something must come from one of the site's own pages (the browser's <code>Origin</code> header) and carry JSON. That check runs before any route, so a route added later can't forget it, and another website can't make your browser act as you.</p>
 
   <h3>The database</h3>
   <p>One SQLite file on the server, reached through the SQLite that ships with Node, with SQL written by hand.</p>
   <ul>
-    <li><b>Migrations.</b> Tables are made by numbered <code>.sql</code> files applied in order at start-up, each in one transaction. Today there is one, <code>0001-baseline.sql</code>, which makes every table. During development there were eleven, one per feature; they were squashed into this one so the finished site starts from a single readable file. The server refuses to start on a database made by the old eleven, and changes nothing in it, rather than guess how to bring it across. From here a shipped file is never edited; a change is a new file. A test pins each shipped file's hash, so an accidental edit fails before it can stop the live site. That rule exists because it happened once. The server copies the database file before applying any new migration and keeps the last three copies.</li>
+    <li><b>Migrations.</b> Tables are made by numbered <code>.sql</code> files, applied in order at start-up, each in one transaction. Today there is one, <code>0001-baseline.sql</code>, which makes every table. During development there were eleven, one per feature; they were squashed into one so the finished site starts from a single readable file. From here a shipped file is never edited, and a change is a new file. A test pins each shipped file's hash, so an accidental edit fails before it can stop the live site. The server copies the database before applying any new migration and keeps the last three copies.</li>
     <li><b>One module per subject</b> is the only code that contains SQL. Each query is a named function that takes and returns plain typed objects.</li>
     <li><b>Rows are checked.</b> Every row read is parsed with a Zod schema, so the TypeScript type is a fact about the data.</li>
     <li><b>Tests use a real database</b> in memory, built from the same migration files.</li>
   </ul>
-  <div class="why"><b>Why not an ORM, or Postgres</b>An ORM for SQLite needed a compiled package that must match the machine, and releases are built on one kind of processor and run on another. An ORM would also generate a file per change just the same, and "the server runs these SQL statements" is plainer to explain than a library's spelling of them. SQLite suits a club-sized site with about ten tables: a backup is a file copy. If the site ever needed more than one server, both choices would be revisited together.</div>
+  <div class="why"><b>Why not an ORM, or Postgres</b><p>An ORM for SQLite needed a compiled package that must match the machine, and releases are built on one kind of processor and run on another. And "the server runs these SQL statements" is plainer to explain than a library's spelling of them. SQLite suits a club-sized site with about ten tables: a backup is a file copy. If the site ever needed more than one server, both choices would be revisited together.</p></div>
 
   <h3>Deleting an account</h3>
   <p>The account page has a "Delete my account" button. It asks you to type your own email address, and the server checks that too, so a request made by mistake deletes nothing. Then, in this order:</p>
   <ol class="steps">
-    <li><span>Any Generation of yours that is running is cancelled, so a call to the model under way is given up at once.</span></li>
-    <li><span>Everything the database holds about you is removed in one transaction: your Generations, your Games and every Version's code, their counts of plays, the Votes you gave and the Votes your Games were given, your sessions, your GenAI Studio key, your sign-in links, and the account row itself (which is also your Profile and your Avatar). All of it goes or none of it does.</span></li>
-    <li><span>The same is done in each copy the server made before a migration, which would otherwise still hold you.</span></li>
-    <li><span>The browser is signed out.</span></li>
+    <li>Any Generation of yours that is running is cancelled, so a call to the model under way is given up at once.</li>
+    <li>Everything the database holds about you is removed in one transaction: your Generations, your Games and every Version's code, their counts of plays, the Votes you gave and the Votes your Games were given, your sessions, your GenAI Studio key, your sign-in links, and the account row itself (which is also your Profile and your Avatar). All of it goes, or none of it does.</li>
+    <li>The same is done in each copy the server made before a migration, which would otherwise still hold you.</li>
+    <li>The browser is signed out.</li>
   </ol>
   <p>The button and the owner's command-line tool run the same function, so there is one definition of "everything". The nightly backups still hold the account for up to 60 days, and the privacy page says so.</p>
-  <div class="why"><b>Why secure delete is on, all the time</b>By default SQLite only marks a deleted row's space as free. The bytes stay in the file until something else happens to be written there. So the site turns on SQLite's <code>secure_delete</code>, which overwrites freed space with zeros. It was first turned on only while an account was being deleted. That was too late: when a row is <em>rewritten</em> earlier (a new Profile description, say), the old copy of the row, email address and all, is left in free space that the later deletion never touches. So it is on for every connection from the moment the database opens. Afterwards the write-ahead log is emptied too, because old pages wait there. The cost is slightly slower writes, which a site this size never notices.</div>
-  <div class="why"><b>Why not just mark the account "deleted"</b>A hidden flag is easier and lets you undo. But the promise on the button is "everything tied to it is gone", and a mentor (or a student) can check a promise like that. A test reads the database file's raw bytes after a deletion and looks for the email and the code.</div>
-  <p class="where"><b>In the code:</b> <code>server/src/sign-in.ts</code> (sign-in, its limits, <code>DELETE /api/me</code>), <code>server/src/mail.ts</code>, <code>server/src/site.ts</code> (the only-from-the-site check), <code>server/migrations/0001-baseline.sql</code>, <code>server/src/db/database.ts</code> (migrations, <code>secure_delete</code>), <code>server/src/db/remove-account.ts</code>, <code>server/src/remove-account.ts</code> (the owner's command), <code>client/src/pages/AccountPage.tsx</code>. ADR 0007.</p>
+  <div class="why"><b>Why secure delete is on all the time</b><p>By default SQLite only marks a deleted row's space as free; the bytes stay in the file until something else is written there. So the site turns on SQLite's <code>secure_delete</code>, which overwrites freed space with zeros. It was first turned on only while an account was being deleted. That was too late: when a row is rewritten earlier (a new Profile description, say), the old copy of the row, email address and all, is left in free space that the later deletion never touches. So it is on for every connection from the moment the database opens, and afterwards the write-ahead log is emptied too.</p></div>
+  <div class="why"><b>Why not just mark the account "deleted"</b><p>A hidden flag is easier and can be undone. But the promise on the button is "everything tied to it is gone", and a promise like that can be checked. A test reads the database file's raw bytes after a deletion and looks for the email and the code.</p></div>
+  <p class="code"><b>In the code:</b> <code>server/src/sign-in.ts</code> (sign-in, its limits, <code>DELETE /api/me</code>), <code>server/src/mail.ts</code>, <code>server/src/site.ts</code> (the only-from-the-site check), <code>server/migrations/0001-baseline.sql</code>, <code>server/src/db/database.ts</code> (migrations, <code>secure_delete</code>), <code>server/src/db/remove-account.ts</code>, <code>server/src/remove-account.ts</code> (the owner's command), <code>client/src/pages/AccountPage.tsx</code>. ADR 0007.</p>
+</div>
 </section>
 
+<!-- ============================================================================== 08 -->
 <section id="library">
-  <h2><span class="n">08</span>The Library and its people</h2>
-  <p>The Library is the shared collection of published Games. A Game is private to its Creator until they publish it; publishing needs nobody's approval, but refuses a name or description with a blocked word. The three Official games are in the Library like any other Game.</p>
+<h2><span class="n">08</span>The Library and its people</h2>
+<div class="col"><p>The Library is the shared collection of published Games. A Game is private to its Creator until they publish it. Publishing needs nobody's approval, but it refuses a name or description with a blocked word. The three Official games are in the Library like any other Game.</p></div>
 
+<figure>
+  <div class="slide" data-slide="09-the-library">
+    <div class="pad">
+      <p class="k">08 · The Library and its people</p>
+      <p class="t">Votes go <em>one way only</em></p>
+    </div>
+    <img src="images/library-game.png" alt="A Game's page in that Game's Look" style="position:absolute;left:5cqw;top:16cqw;width:52cqw">
+    <p class="cap" style="position:absolute;left:5cqw;top:50cqw;width:52cqw">A Game's page, drawn in that Game's own Look.</p>
+    <ul class="big" style="position:absolute;left:62cqw;top:16cqw;width:33cqw">
+      <li><b>One Vote per account</b><span>a row keyed by account and Game: a second one can't exist</span></li>
+      <li><b>No vote against</b><span>nobody can bury a rival's Game</span></li>
+      <li><b>One order, anyone can check</b><span>most Votes, then most plays, then the title</span></li>
+      <li><b>Avatars from the site's shapes</b><span>seven small numbers; no uploaded pictures</span></li>
+    </ul>
+  </div>
+  <figcaption><b>Slide 9.</b> A Game's page, and the rules that order the Library.</figcaption>
+</figure>
+
+<div class="col">
   <h3>One list, one order</h3>
-  <p>The server sends the Library as one list, already sorted: most Votes first, ties broken by most Counted plays, then by title. Three places show that same list. The Library page shows all of it and lets you search, filter by how many people you have, or pick another order (A–Z, newest, most played). The Screen's Lobby shows it as it comes. And the home page shows the first four, each with who made it, and a link to the rest.</p>
-  <div class="why"><b>Why the browser does the searching</b>The list is capped at 500 published Games, sorted first and cut second so the cap drops the end of the order, not a popular old Game. A few hundred entries is one small response, so the browser holds it all and searching needs no code on the server. If the Library ever nears the cap, search moves to the server. "Why not a search engine?" Because there is nothing yet for one to do.</div>
+  <p>The server sends the Library as one list, already sorted: most Votes first, ties broken by most Counted plays, then by title. The Library page shows all of it and lets you search, filter by how many people you have, or pick another order (A–Z, newest, most played). The Screen's Lobby shows it as it comes, and the home page shows the first four.</p>
+  <div class="why"><b>Why the browser does the searching</b><p>The list is capped at 500 published Games, sorted first and cut second, so the cap drops the end of the order and not a popular old Game. A few hundred entries is one small response, so the browser holds it all and searching needs no code on the server. If the Library ever nears the cap, search moves to the server. "Why not a search engine?" Because there is nothing yet for one to do.</p></div>
 
   <h3>Votes</h3>
   <p>A Vote is one row in one table: this account is for this Game. Giving a Vote adds the row; taking it back deletes it. The table's key is the pair, so the database itself makes a second Vote for the same Game impossible. You can't Vote for your own Game. A Game's total is a count of rows, so it can never go below zero.</p>
-  <div class="why"><b>Why there is no vote against a Game</b>With only "for", nobody can bury a Game they dislike or a rival's, and there is no score to argue about. A bad Game is handled by "Report a problem" and an Admin's takedown, not by a crowd. And why not a cleverer "trending" formula? Because "most Votes, then most plays" is an order anyone can check by looking.</div>
-  <p>A <b>Counted play</b> is the tie-breaker: a Match of a published Game that lasted at least 30 seconds and ended with at least the Game's fewest Players. The Host's browser is what reports a Match's end, so the number can be nudged, which is why a Game's page says "about N plays".</p>
+  <div class="why"><b>Why there is no vote against a Game</b><p>With only "for", nobody can bury a Game they dislike or a rival's, and there is no score to argue about. A bad Game is handled by "Report a problem" and an Admin's takedown, not by a crowd. And why not a cleverer "trending" formula? Because "most Votes, then most plays" is an order anyone can check by looking.</p></div>
+  <p>A Counted play is the tie-breaker: a Match of a published Game that lasted at least 30 seconds and ended with at least the Game's fewest Players. The Host's browser is what reports a Match's end, so the number can be nudged, which is why a Game's page says "about N plays".</p>
 
   <h3>A Game's page, in its own Look</h3>
-  <p>Each Game has a page: its title, description, Player count, who made it and how ("AI-made", "Uploaded" or "Official"), its Votes with the button, its plays, and "Host this Game". Between the site's top bar and its foot, the page is drawn in that Game's Look, filled in by the same function a Match uses. It uses only the colour pairs the Playtest already checked can be read, so a page can't be unreadable if the Game passed.</p>
+  <p>Each Game has a page: its title, description, Player count, who made it and how ("AI-made", "Uploaded" or "Official"), its Votes with the button, its plays, and "Host this Game". Between the site's top bar and its foot, the page is drawn in that Game's Look, filled in by the same function a Match uses, so the page can't be unreadable if the Game passed the Playtest. On a phone, the page says under "Host this Game" to do it from the laptop plugged into the TV.</p>
 
-  <h3>Profiles</h3>
-  <p>A Profile is a Creator's public page: display name, Avatar, a description of up to 300 characters, and their published Games. Its address ends in the display name, which is unique and already public beside every Game they published. So no account's id is ever told to anyone, and the query behind the page never reads the email column at all. The description is checked against the blocked words when it is saved and is shown as plain text: no links, no pictures.</p>
-
-  <h3>Avatars</h3>
-  <p>An Avatar is a face put together from the site's own shapes: one of 6 heads, 6 pairs of eyes, 6 mouths, 4 brows, 4 noses, 8 face colours and 8 background colours. That is seven small numbers, and 221,184 possible faces. A new account gets a random one, so no page ever has a blank.</p>
-  <ul>
-    <li><b>Stored as one text column.</b> The seven numbers are joined with dashes, like <code>2-1-0-3-1-5-2</code>, in one column of the account's row.</li>
-    <li><b>Drawn by one component.</b> One React component holds every shape and draws an Avatar at any size as a few SVG shapes written straight into the page: 24 pixels beside a name, 160 on a Profile. Nothing is uploaded and no picture is fetched.</li>
-    <li><b>The counts live in <code>protocol</code>.</b> "How many heads are there?" is one list. The server checks each choice against it on the way in, and a test holds the client's shapes to the same list. It sits in <code>protocol</code> because that is the one package the server and the browser already share.</li>
-  </ul>
-  <div class="why"><b>Why not uploaded pictures, and why one column</b>An uploaded picture has to be stored, resized and looked at by a person, and a site with no review step and uploaded pictures is a moderation job. Seven numbers can only ever draw one of the site's own faces. As for the column: an Avatar is always read whole and written whole, and nothing ever asks the database "who has head 3?". The first build used seven columns and needed five helper functions to carry them around; one column needs two. "Why not JSON?" It would work, but seven numbers in a fixed order don't need a format.</div>
+  <h3>Profiles and Avatars</h3>
+  <p>A Profile is a Creator's public page: display name, Avatar, a description of up to 300 characters, and their published Games. Its address ends in the display name, which is unique and already public beside every Game they published, so no account's id is ever shown to anyone, and the query behind the page never reads the email column. The description is checked against the blocked words and shown as plain text: no links, no pictures.</p>
+  <p>An Avatar is a face put together from the site's own shapes: one of 6 heads, 6 pairs of eyes, 6 mouths, 4 brows, 4 noses, 8 face colours and 8 background colours. That is seven small numbers and 221,184 possible faces. They are stored joined with dashes (like <code>2-1-0-3-1-5-2</code>) in one column of the account's row, drawn by one React component as a few SVG shapes at any size, and checked on the way in against one list in <code>protocol</code>, the package the server and the browser already share. A new account gets a random face, so no page ever shows a blank.</p>
+  <div class="why"><b>Why not uploaded pictures, and why one column</b><p>An uploaded picture has to be stored, resized and looked at by a person, and a site with no review step and uploaded pictures is a moderation job. Seven numbers can only ever draw one of the site's own faces. As for the column: an Avatar is always read whole and written whole, and nothing ever asks the database "who has head 3?". The first build used seven columns and needed five helper functions to carry them around; one column needs two.</p></div>
 
   <h3>Reporting a problem</h3>
-  <p>Every page's foot, and every Game's page, has "Report a problem". It is a <code>mailto:</code> link: it opens an email to the owner in your own mail program, with the Game's title in the subject and its id in the first line. The site sends nothing and stores nothing. An Admin (an account the owner marked, from the server) can then take the Game down so it can't be published again until an Admin lifts that.</p>
-  <div class="why"><b>Why not a report form</b>A form means a table of reports, a limit against spam, and a page for Admins to read them, which means building an admin area. Email already has an inbox, a spam filter and a reply button. At club size, one inbox is the right tool. It is written down as out of scope, not forgotten.</div>
-  <p class="where"><b>In the code:</b> <code>server/src/library.ts</code> (the list and its order), <code>client/src/library/shown.ts</code> (search and the other orders), <code>client/src/pages/HomePage.tsx</code>, <code>server/src/votes.ts</code> and <code>server/src/db/votes.ts</code>, <code>server/src/plays.ts</code>, <code>client/src/pages/LibraryGamePage.tsx</code>, <code>server/src/profiles.ts</code>, <code>server/src/blocked-words.ts</code>, <code>protocol/src/avatars.ts</code>, <code>server/src/avatars.ts</code>, <code>client/src/avatar/Avatar.tsx</code>, <code>client/src/pages/AvatarPage.tsx</code> (the editor), <code>client/src/pages/site-parts.tsx</code> (<code>reportAddress</code>).</p>
+  <p>Every page's foot, and every Game's page, has "Report a problem". It is a <code>mailto:</code> link: it opens an email to the owner in your own mail program, with the Game's title in the subject and its id in the first line. The site sends nothing and stores nothing. An Admin (an account the owner marked, from the server) can then take the Game down.</p>
+  <div class="why"><b>Why not a report form</b><p>A form means a table of reports, a limit against spam, and a page for Admins to read them, which means building an admin area. Email already has an inbox, a spam filter and a reply button. At club size, one inbox is the right tool. It is written down as out of scope, not forgotten.</p></div>
+  <p class="code"><b>In the code:</b> <code>server/src/library.ts</code> (the list and its order), <code>client/src/library/shown.ts</code> (search and the other orders), <code>client/src/pages/HomePage.tsx</code>, <code>server/src/votes.ts</code> and <code>server/src/db/votes.ts</code>, <code>server/src/plays.ts</code>, <code>client/src/pages/LibraryGamePage.tsx</code>, <code>server/src/profiles.ts</code>, <code>server/src/blocked-words.ts</code>, <code>protocol/src/avatars.ts</code>, <code>server/src/avatars.ts</code>, <code>client/src/avatar/Avatar.tsx</code>, <code>client/src/pages/AvatarPage.tsx</code>, <code>client/src/pages/site-parts.tsx</code> (<code>reportAddress</code>).</p>
+</div>
 </section>
 
+<!-- ============================================================================== 09 -->
 <section id="playtest">
-  <h2><span class="n">09</span>The Playtest</h2>
-  <p>Every Version of every Game passes the same check before it can be played, whether a person uploaded it or the AI wrote it. There is no human review and no AI review. The Playtest is the only judge.</p>
+<h2><span class="n">09</span>The Playtest</h2>
+<div class="col"><p>Every Version of every Game passes the same check before it can be played, whether a person uploaded it or the AI wrote it. There is no human review and no AI review. The Playtest is the only judge.</p></div>
+
+<figure>
+  <div class="slide" data-slide="10-the-playtest">
+    <svg class="sv" viewBox="0 0 1600 900" role="img" aria-label="A Version's code goes into the Playtest's own wall: a separate process with a brand-new user, no network, 256 MB, 60 seconds and an empty /run. Inside, three stages: a strict type check, a bundle that may import only the SDK and whose Look's contrast is checked, and play by simulated Players in four line-ups, three seeds each. Out comes either every problem found, in words, or ready to play. 39 attacks contained, 4 runs of 4.">
+      <rect class="bg" width="1600" height="900"/>
+      <text x="80" y="82" class="kick">09 · THE PLAYTEST</text>
+      <text x="80" y="160" class="ttl">ONE CHECK FOR EVERY GAME</text>
+
+      <rect class="box" x="80" y="392" width="200" height="120"/>
+      <text x="104" y="440" class="h">A VERSION'S</text>
+      <text x="104" y="476" class="h">CODE</text>
+      <line class="ln" x1="282" y1="452" x2="336" y2="452"/>
+
+      <rect class="wall" x="346" y="212" width="836" height="560"/>
+      <text x="380" y="262" class="kick">ITS OWN WALL, ON THE SERVER</text>
+      <rect class="box" x="380" y="290" width="240" height="250"/>
+      <text x="404" y="346" class="big">1</text>
+      <text x="404" y="392" class="h">TYPE CHECK</text>
+      <text x="404" y="428" class="s">strict tsc against</text>
+      <text x="404" y="456" class="s">the SDK</text>
+      <line class="ln" x1="622" y1="415" x2="656" y2="415"/>
+      <rect class="box" x="664" y="290" width="240" height="250"/>
+      <text x="688" y="346" class="big">2</text>
+      <text x="688" y="392" class="h">BUNDLE</text>
+      <text x="688" y="428" class="s">may import the SDK</text>
+      <text x="688" y="456" class="s">and nothing else;</text>
+      <text x="688" y="484" class="s">the Look's contrast</text>
+      <line class="ln" x1="906" y1="415" x2="940" y2="415"/>
+      <rect class="box" x="948" y="290" width="200" height="250" style="stroke:#ffd21f"/>
+      <text x="972" y="346" class="big">3</text>
+      <text x="972" y="392" class="h">PLAY</text>
+      <text x="972" y="428" class="s">simulated</text>
+      <text x="972" y="456" class="s">Players play</text>
+      <text x="972" y="484" class="s">to the end</text>
+      <text x="380" y="590" class="s2">Fewest Players · most · most, some leaving · fewest, some joining late:</text>
+      <text x="380" y="620" class="s2">each 3 times with different seeds, checked by the browser's own Engine.</text>
+      <text x="380" y="680" class="s">The wall: a brand-new user each run · no network · 256 MB · 60 s</text>
+      <text x="380" y="708" class="s">an empty /run · no database, no settings, no secret in sight</text>
+
+      <line class="ln" x1="1184" y1="360" x2="1236" y2="360"/>
+      <rect class="box" x="1244" y="290" width="276" height="140"/>
+      <text x="1268" y="340" class="h">EVERY PROBLEM,</text>
+      <text x="1268" y="374" class="h">IN WORDS</text>
+      <text x="1268" y="406" class="s">for a person or the AI</text>
+      <line class="ln" x1="1184" y1="520" x2="1236" y2="520"/>
+      <rect class="fill-y" x="1244" y="460" width="276" height="120"/>
+      <text x="1268" y="512" class="h on-y">OR: READY</text>
+      <text x="1268" y="546" class="s2 on-y">to be hosted</text>
+
+      <text x="80" y="840" class="big" style="font-size:56px">39 OF 39</text>
+      <text x="340" y="818" class="s2">attacks contained, 4 runs of 4. Seven had got through once, on 2 December,</text>
+      <text x="340" y="848" class="s2">by the local sockets in /run, until one line in the service file hid it.</text>
+    </svg>
+  </div>
+  <figcaption><b>Slide 10.</b> The three stages, the wall they run in, and the attacks the wall is tested with.</figcaption>
+</figure>
+
+<div class="col">
   <ol class="steps">
-    <li><span><b>Type check.</b> Strict <code>tsc</code> against the SDK. This catches most mistakes, including a button whose Action the logic doesn't handle.</span></li>
-    <li><span><b>Bundle.</b> The Game is packed so that it can import the SDK and nothing else, and its Look is checked for readable contrast.</span></li>
-    <li><span><b>Play.</b> Simulated Players play whole Matches to the end, tapping at random: with the fewest Players, the most, the most with some dropping out, and the fewest with some arriving late, each three times with different seeds. Every View and every Step is checked by the same Engine the browser uses.</span></li>
+    <li><b>Type check.</b> Strict <code>tsc</code> against the SDK. This catches most mistakes, including a button whose Action the logic doesn't handle.</li>
+    <li><b>Bundle.</b> The Game is packed so that it can import the SDK and nothing else, and its Look is checked for readable contrast.</li>
+    <li><b>Play.</b> Simulated Players play whole Matches to the end, tapping and typing at random: with the fewest Players, the most, the most with some dropping out, and the fewest with some arriving late, each three times with different seeds. Every View and every Step is checked by the same Engine the browser uses.</li>
   </ol>
   <p>It reports every problem it finds, in words a person or a model can act on, not just the first.</p>
   <p>This is the one place Game code runs on the server, so it has its own wall: a separate process started by systemd for each run, as a brand-new user, with no network, 256 MB of memory, 60 seconds, and a view of the disk in which the database, the settings and the key secret simply aren't there. The site distrusts what comes back and limits its size.</p>
+
   <h3>The wall was wrong once, and a test found it</h3>
-  <p>The wall is tested by a script of attacks: small hostile Games that each try one way out, run on a throwaway server and never the live one. For a while there were 32 and all were contained. Then seven more were written for something nobody had tried: the local sockets under <code>/run</code>, which is how programs on one machine talk to each other. On the first run, on 2 December 2026, all seven got through. From inside the wall a Game reached the system bus, wrote forged lines into the system's log, asked the package service questions, and had the machine's name resolver look a name up on the real network. That last one is a way to leak data out of a process that has "no network": put the secret in the name.</p>
+  <p>The wall is tested by a script of attacks: small hostile Games that each try one way out, run on a throwaway server and never the live one. For a while there were 32 and all were contained. Then seven more were written for something nobody had tried: the local sockets under <code>/run</code>, which is how programs on one machine talk to each other. On the first run, on 2 December 2026, all seven got through. From inside the wall a Game reached the system bus, wrote forged lines into the system's log, asked the package service questions, and had the machine's name resolver look a name up on the real network. That last one is a way to leak data from a process with "no network": put the secret in the name.</p>
   <p>The fix is one line in the service file: the runner gets an empty <code>/run</code> of its own. It needs nothing there, because systemd hands it its connection and its log already open. After that line, all 39 attacks were contained in 4 runs out of 4, and an ordinary Playtest still passed.</p>
-  <div class="why"><b>The lesson</b>"No network" had been checked as "no internet addresses". But a Unix socket is not the network: it is a file, and the rule that blocked the network allowed it, because the runner's own connection is one. A helpful program on the other end of a socket can do the reaching for you. The wall was only as good as the list of things someone had thought to attack, which is why the attacks are a script that is run again after any change, and why this page says "held against 39 attacks", not "is secure".</div>
-  <div class="why"><b>Why one Engine</b>The Engine that runs a Match in the browser is the same code that runs it in the Playtest and in unit tests. So "what a valid Game does" has one definition, and a Game that passes the Playtest behaves the same way on the Screen.</div>
-  <div class="why"><b>Why not Docker, or a cloud function</b>systemd is already on the server and can do everything this wall needs: its own user, no network, a hidden disk, hard caps. A container system would be another thing to install, update and explain, to build the same wall.</div>
-  <p class="where"><b>In the code:</b> <code>playtest/src/playtest.ts</code> (the three stages), <code>playtest/src/play.ts</code>, <code>playtest/src/client.ts</code> (the site's side), <code>sdk/src/v1/simulate.ts</code>, <code>deploy/boilergames-playtest@.service</code> (the service file that is the wall), <code>deploy/attack-playtest.mjs</code> (the 39 attacks).</p>
+  <div class="lesson"><b>The lesson</b><p>"No network" had been checked as "no internet addresses". But a Unix socket is not the network: it is a file, and the rule that blocked the network allowed it, because the runner's own connection is one. A helpful program on the other end of a socket can do the reaching for you. The wall was only as good as the list of things someone had thought to attack. That is why the attacks are a script that is run again after any change, and why this page says "held against 39 attacks", not "is secure".</p></div>
+  <div class="why"><b>Why one Engine</b><p>The Engine that runs a Match in the browser is the same code that runs it in the Playtest and in the unit tests. So "what a valid Game does" has one definition, and a Game that passes the Playtest behaves the same way on the Screen.</p></div>
+  <div class="why"><b>Why not Docker, or a cloud function</b><p>systemd is already on the server and can do everything this wall needs: its own user, no network, a hidden disk, hard caps. A container system would be another thing to install, update and explain, to build the same wall.</p></div>
+  <p class="code"><b>In the code:</b> <code>playtest/src/playtest.ts</code> (the three stages), <code>playtest/src/play.ts</code>, <code>playtest/src/client.ts</code> (the site's side), <code>sdk/src/v1/simulate.ts</code>, <code>deploy/boilergames-playtest@.service</code> (the service file that is the wall), <code>deploy/attack-playtest.mjs</code> (the 39 attacks).</p>
+</div>
 </section>
 
-<section id="ai">
-  <h2><span class="n">10</span>The AI maker <span class="todo">built, switched off</span></h2>
-  <p>A Creator describes an idea and the site turns it into a Game. <b>This is built, tested and deployed, but it is switched off on the live site.</b> Against the real model, on 3 December 2026, <code>qwen3.8:27b</code> passed all 12 eval ideas, in 2 hours 42 minutes and 46 asks. It turns on when the server is given three settings (which model to ask, where, and a secret to encrypt keys with); the server's settings file has none of them, so the maker's pages say it isn't available yet and its routes refuse. Every number below is a starting point: one run is a first measurement, not a settled one.</p>
-  <figure>
-    <div class="scroll">
-    <svg viewBox="0 0 760 190" role="img" aria-label="A Generation's states: concept, then review by the Creator, then build, then playtest, then ready. Review can send it back to concept for a redraft. A failed playtest sends it back to build with every problem found.">
-      <defs>
-        <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
-      </defs>
-      <g fill="none" stroke="currentColor" stroke-width="1.5">
-        <rect x="16" y="66" width="116" height="48" rx="5"/>
-        <rect x="176" y="66" width="116" height="48" rx="5"/>
-        <rect x="336" y="66" width="116" height="48" rx="5"/>
-        <rect x="496" y="66" width="116" height="48" rx="5"/>
-        <rect x="656" y="66" width="88" height="48" rx="5" stroke-width="2.5"/>
-        <line x1="134" y1="90" x2="172" y2="90" marker-end="url(#a3)"/>
-        <line x1="294" y1="90" x2="332" y2="90" marker-end="url(#a3)"/>
-        <line x1="454" y1="90" x2="492" y2="90" marker-end="url(#a3)"/>
-        <line x1="614" y1="90" x2="652" y2="90" marker-end="url(#a3)"/>
-        <path d="M234 64 C234 30 74 30 74 62" marker-end="url(#a3)"/>
-        <path d="M554 116 C554 150 394 150 394 118" marker-end="url(#a3)"/>
+<!-- ============================================================================== 10 -->
+<section id="maker">
+<h2><span class="n">10</span>The AI maker</h2>
+<div class="col">
+  <p>A Creator describes an idea in plain words and the site turns it into a Game. Since 3 December the maker is switched on in the server's settings: the three settings it needs (which model to ask, where, and the file holding the secret that keys are encrypted with) are in <code>deploy/boilergames.env</code>, and ADR 0008 is accepted. Against the real model that day, <code>qwen3.8:27b</code> passed all 12 eval ideas, in 2 hours 42 minutes and 46 asks.</p>
+</div>
+
+<figure>
+  <div class="slide" data-slide="11-the-ai-maker">
+    <svg class="sv" viewBox="0 0 1600 900" role="img" aria-label="A Generation: the AI drafts a Concept; the Creator reviews it and can send it back for a redraft; the AI builds the Game's one file; the Playtest checks it and sends every problem back to Build; then it is ready. One budget of 16 asks of the model; a typical Game in the live eval used about 4. Results: 12 of 12 ideas passed; 8 Generations a day per account; 2 running at once on the site; the Creator's own key, encrypted.">
+      <rect class="bg" width="1600" height="900"/>
+      <text x="80" y="82" class="kick">10 · THE AI MAKER</text>
+      <text x="80" y="160" class="ttl">A PLAN FIRST, THEN THE CODE</text>
+
+      <path class="lq" d="M500 262 V214 H210 V254"/>
+      <text x="236" y="204" class="s">the Creator sends it back with a note</text>
+      <rect class="box" x="80" y="262" width="260" height="120"/>
+      <text x="104" y="312" class="h">CONCEPT</text><text x="104" y="348" class="s">the AI drafts a plan</text>
+      <line class="ln" x1="342" y1="322" x2="384" y2="322"/>
+      <rect class="box" x="392" y="262" width="260" height="120" style="stroke:#ffd21f"/>
+      <text x="416" y="312" class="h y">REVIEW</text><text x="416" y="348" class="s">the Creator approves</text>
+      <line class="ln" x1="654" y1="322" x2="696" y2="322"/>
+      <rect class="box" x="704" y="262" width="260" height="120"/>
+      <text x="728" y="312" class="h">BUILD</text><text x="728" y="348" class="s">the AI writes one file</text>
+      <line class="ln" x1="966" y1="322" x2="1008" y2="322"/>
+      <rect class="wall" x="1022" y="268" width="248" height="108"/>
+      <text x="1046" y="312" class="h">PLAYTEST</text><text x="1046" y="348" class="s">the same check</text>
+      <line class="ln" x1="1278" y1="322" x2="1320" y2="322"/>
+      <rect class="fill-y" x="1328" y="262" width="192" height="120"/>
+      <text x="1352" y="332" class="hb on-y">READY</text>
+      <path class="lq" d="M1146 384 V432 H834 V392"/>
+      <text x="852" y="466" class="s">every problem found goes back to Build</text>
+
+      <text x="80" y="536" class="kick">ONE BUDGET: 16 ASKS OF THE MODEL PER GENERATION</text>
+      <g>
+        <rect class="fill-y" x="80" y="558" width="64" height="64"/>
+        <rect class="fill-y" x="156" y="558" width="64" height="64"/>
+        <rect class="fill-y" x="232" y="558" width="64" height="64"/>
+        <rect class="fill-y" x="308" y="558" width="64" height="64"/>
+        <rect class="ghost" x="384" y="558" width="64" height="64"/><rect class="ghost" x="460" y="558" width="64" height="64"/>
+        <rect class="ghost" x="536" y="558" width="64" height="64"/><rect class="ghost" x="612" y="558" width="64" height="64"/>
+        <rect class="ghost" x="688" y="558" width="64" height="64"/><rect class="ghost" x="764" y="558" width="64" height="64"/>
+        <rect class="ghost" x="840" y="558" width="64" height="64"/><rect class="ghost" x="916" y="558" width="64" height="64"/>
+        <rect class="ghost" x="992" y="558" width="64" height="64"/><rect class="ghost" x="1068" y="558" width="64" height="64"/>
+        <rect class="ghost" x="1144" y="558" width="64" height="64"/><rect class="ghost" x="1220" y="558" width="64" height="64"/>
       </g>
-      <g fill="currentColor" font-size="13" text-anchor="middle">
-        <text x="74" y="87" font-weight="600">Concept</text><text x="74" y="104" font-size="12">AI drafts a plan</text>
-        <text x="234" y="87" font-weight="600">Review</text><text x="234" y="104" font-size="12">Creator approves</text>
-        <text x="394" y="87" font-weight="600">Build</text><text x="394" y="104" font-size="12">AI writes the code</text>
-        <text x="554" y="87" font-weight="600">Playtest</text><text x="554" y="104" font-size="12">the same check</text>
-        <text x="700" y="95" font-weight="600">Ready</text>
-        <text x="154" y="28" font-size="12">redraft</text>
-        <text x="474" y="168" font-size="12">every problem found</text>
-        <text x="380" y="186" font-size="12">Any step can end in failed or cancelled. A Revision of an existing Game starts at Build.</text>
-      </g>
+      <text x="1310" y="584" class="s2">a Game in the live</text>
+      <text x="1310" y="614" class="s2">eval used about 4</text>
+
+      <rect class="box2" x="80" y="676" width="340" height="170"/>
+      <text x="104" y="748" class="big">12 / 12</text>
+      <text x="104" y="790" class="s">ideas passed, live eval,</text>
+      <text x="104" y="818" class="s">3 Dec, qwen3.8:27b</text>
+      <rect class="box2" x="440" y="676" width="340" height="170"/>
+      <text x="464" y="748" class="big">8 A DAY</text>
+      <text x="464" y="790" class="s">Generations per account,</text>
+      <text x="464" y="818" class="s">one running at a time</text>
+      <rect class="box2" x="800" y="676" width="340" height="170"/>
+      <text x="824" y="748" class="big">2 AT ONCE</text>
+      <text x="824" y="790" class="s">for the whole site,</text>
+      <text x="824" y="818" class="s">with 20 waiting</text>
+      <rect class="box2" x="1160" y="676" width="360" height="170"/>
+      <text x="1184" y="748" class="big">OWN KEY</text>
+      <text x="1184" y="790" class="s">the Creator's GenAI Studio</text>
+      <text x="1184" y="818" class="s">key, encrypted at rest</text>
     </svg>
-    </div>
-    <figcaption>A Generation. The Creator sees and approves a Concept before any code is written. Failures loop back to Build automatically, within a budget.</figcaption>
-  </figure>
+  </div>
+  <figcaption><b>Slide 11.</b> A Generation's four stages, its one budget of asks, and the numbers from the live eval.</figcaption>
+</figure>
+
+<div class="col">
   <p>The four stages, as the code runs them:</p>
-  <ol class="steps">
-    <li><span><b>Concept.</b> The AI drafts a written design: a title, a pitch, a Player count, the Game's phases in order, whether it has scoring, its length and its Look. It is structured data, not an essay.</span></li>
-    <li><span><b>Review.</b> The Generation stops and waits for its Creator, for as long as it takes. They can approve the Concept, edit it, or send it back with a note for a new draft. No code is written for a Game nobody wanted.</span></li>
-    <li><span><b>Build.</b> The AI writes the Game's one file, starting from a typed skeleton and the SDK's reference. Type errors get their own quick loop of fixes.</span></li>
-    <li><span><b>Playtest.</b> The same check as section 9, plus a check against the Concept: every phase reached, every Player offered something to do, scores moving if there is scoring. If it fails, every problem found goes back to Build.</span></li>
-  </ol>
-  <p>A Creator follows all of this on the Generation's Track, which says whether it is waiting on the AI, on them, or failed and why. A Revision (a change asked for in plain words) is the same without a new Concept: it starts at Build.</p>
   <ul>
-    <li><b>One budget of asks.</b> A Generation may ask the model 16 times in all: a Concept, a file, a type fix each count as one. Each ask is counted and written down before the call is made, so even a restart can't spend a Creator's key past the budget. If GenAI Studio is busy, the call is tried again inside the same ask after 30, 60, 120 and 240 seconds, then the Generation fails. Inside the budget there are at most 4 Builds, 4 type fixes per Build and 3 unusable Concepts per draft.</li>
+    <li><b>Concept.</b> The AI drafts a written design: a title, a pitch, a Player count, the Game's phases in order, whether it has scoring, its length and its Look. It is structured data, not an essay.</li>
+    <li><b>Review.</b> The Generation stops and waits for its Creator, for as long as it takes. They can approve the Concept, edit it, or send it back with a note for a new draft. No code is written for a Game nobody wanted.</li>
+    <li><b>Build.</b> The AI writes the Game's one file, starting from a typed skeleton and the SDK's reference. Type errors get their own quick loop of fixes.</li>
+    <li><b>Playtest.</b> The same check as section 9, plus a check against the Concept: every phase reached, every Player offered something to do, scores moving if there is scoring. If it fails, every problem found goes back to Build.</li>
+  </ul>
+  <p>A Creator follows all of this on the Generation's <b>Track</b>, which says whether it is waiting on the AI or on them, or that it failed and why.</p>
+</div>
+
+<figure>
+  <div class="slide" data-slide="12-the-track">
+    <div class="pad">
+      <p class="k">10 · The AI maker</p>
+      <p class="t">The Track says <em>who it's waiting on</em></p>
+    </div>
+    <div style="position:absolute;left:5cqw;top:16cqw;width:43cqw;height:30cqw;overflow:hidden;border:.12cqw solid #57514a">
+      <img src="images/generation-concept.png" alt="A Generation waiting on its Creator to review the Concept" style="width:120%;margin-left:-10%;border:0">
+    </div>
+    <p class="cap" style="position:absolute;left:5cqw;top:47.5cqw;width:43cqw"><b>Waiting on you.</b> The Creator reads the Concept, can change any line, and approves it. No code is written before that.</p>
+    <div style="position:absolute;left:52cqw;top:16cqw;width:43cqw;height:30cqw;overflow:hidden;border:.12cqw solid #57514a">
+      <img src="images/generation-failed.png" alt="A failed Generation, with Try again with this idea" style="width:120%;margin-left:-10%;border:0">
+    </div>
+    <p class="cap" style="position:absolute;left:52cqw;top:47.5cqw;width:43cqw"><b>Failed, in plain words.</b> What went wrong, what the site told the AI, and "Try again with this idea".</p>
+  </div>
+  <figcaption><b>Slide 12.</b> Two states of the Track: a Concept waiting for its Creator, and a Generation that failed. Both are from the development stand-in for the AI, which drafts the same small Game for every idea.</figcaption>
+</figure>
+
+<div class="col">
+  <p>When a Generation fails or is cancelled, the Track says what failed in plain words and lists each problem once, with how many tries it took, under "What the site told the AI". "Try again with this idea" opens the maker with the idea filled in, and nothing starts until the Creator presses "Draft a Concept". Cancelling asks first. A <b>Revision</b>, a change asked for in plain words, is the same without a new Concept: it starts at Build.</p>
+  <ul>
+    <li><b>One budget of asks.</b> A Generation may ask the model 16 times in all: a Concept, a file and a type fix each count as one. Each ask is counted and written down before the call is made, so even a restart can't spend a Creator's key past the budget. If GenAI Studio is unavailable, the call is tried again inside the same ask after 30, 60, 120 and 240 seconds, then the Generation fails. Inside the budget there are at most 4 Builds, 4 type fixes per Build and 3 unusable Concepts per draft.</li>
     <li><b>Daily limits.</b> An account may start 8 Generations and 10 Revisions a day, with one running at a time. The whole site runs 2 at once with 20 waiting. Every one started counts, whatever stops it.</li>
-    <li><b>The Creator's own key.</b> Creators save their own Purdue GenAI Studio key, so the site pays for nothing. The key is encrypted (AES-256-GCM, tied to the account's id) with a secret kept in a file on the server, outside the database and its backups. A stolen backup can't reveal a key. The site only ever shows a key's last 4 characters.</li>
+    <li><b>The Creator's own key.</b> Creators save their own Purdue GenAI Studio key, so the site pays for nothing. The key is encrypted (AES-256-GCM, tied to the account's id) with a secret kept in a file on the server, outside the database and its backups, so a stolen backup can't reveal a key. The site only ever shows a key's last 4 characters.</li>
     <li><b>It runs inside the site's own process.</b> A model call is minutes of waiting, not of work. Every stage is written to the database before and after, so a restart carries each Generation on from where it was.</li>
-    <li><b>The answer is streamed.</b> It arrives a few characters at a time as the model writes it, so a call is judged by its silence: one that keeps sending is waited for (up to 20 minutes in all), and one that sends nothing for 2 minutes is stuck. Asked for all at once, a long healthy answer looked the same as a stuck one. A failed call is logged with why: its status, its time, which limit fired.</li>
+    <li><b>The answer is streamed.</b> It arrives a few characters at a time as the model writes, so a call is judged by its silence: one that keeps sending is waited for (up to 20 minutes in all), and one that sends nothing for 2 minutes is stuck. A failed call is logged with why: its status, its time, which limit fired.</li>
     <li><b>The model only ever exchanges text.</b> What it writes is treated exactly like an Upload from a stranger: it runs in the Playtest's wall and in the Game frame, and nowhere else.</li>
     <li><b>No example Game is ever shown to the model.</b> Results are improved by changing rules and wording, so Games don't all come out as copies of one example.</li>
   </ul>
-  <div class="why"><b>Why one budget, and why every start counts</b>The first build had four overlapping limits, and failures caused by a busy model didn't count against the Creator's day. A review found that this let someone with a throttled key hold one of the site's two running places again and again for free. One number per Generation and "every start counts" is easier to explain and can't be gamed. The cost: an outage can cost a Creator one of their eight.</div>
-  <div class="why"><b>Why not a job queue or a separate worker service</b>The queue is a short list in memory and the rows themselves. Two Generations at a time, each mostly waiting on someone else's computer, doesn't slow the site. A queue product would be a second service to run for a club-sized load.</div>
-  <p>An eval set makes a fixed list of 12 ideas into Games end to end and reports how many passed and how many Builds they took. That is how a change to the wording is judged. It has run on the fake model only.</p>
-  <p class="where"><b>In the code:</b> <code>server/src/generations/pipeline.ts</code> (every state change, the queue, the budget), <code>server/src/generations/concept.ts</code>, <code>server/src/generations/build.ts</code>, <code>server/src/generations/model.ts</code>, <code>server/src/generations/numbers.ts</code> (every limit, with its reason), <code>server/src/generations/key-secret.ts</code>, <code>playtest/src/expect.ts</code> (the check against a Concept), <code>server/src/config.ts</code> and <code>deploy/boilergames.env</code> (the switch), <code>client/src/pages/GenerationPage.tsx</code> (the Track). ADR 0008, still marked proposed.</p>
+  <div class="why"><b>Why one budget, and why every start counts</b><p>The first build had four overlapping limits, and failures caused by a busy model didn't count against the Creator's day. A review found that this let someone with a throttled key hold one of the site's two running places again and again for free. One number per Generation and "every start counts" is easier to explain and can't be gamed. The cost: an outage can cost a Creator one of their eight.</p></div>
+  <div class="why"><b>Why not a job queue or a separate worker service</b><p>The queue is a short list in memory and the rows themselves. Two Generations at a time, each mostly waiting on someone else's computer, don't slow the site. A queue product would be a second service to run for a club-sized load.</p></div>
+
+  <h3>How the maker is measured</h3>
+  <p>An eval set turns a fixed list of 12 ideas into Games end to end and reports how many passed and how many Builds they took. That is how a change to the wording is judged. It has now run against the real model: on 3 December, with <code>gpt-oss:120b</code> standing in while <code>qwen3.8:27b</code> wasn't answering, 9 of 12 passed; its three failures led to two fixes (the Playtest's simulated Players now sometimes type numbers, and the model's starting file imports the Part types). Then <code>qwen3.8:27b</code>, with those fixes, passed 12 of 12; neither run had a failed call. The two runs differ in model and in the fixes, so neither alone explains the difference. Each is one run: every limit above is still a first measurement, not a settled one.</p>
+  <p class="code"><b>In the code:</b> <code>server/src/generations/pipeline.ts</code> (every state change, the queue, the budget), <code>server/src/generations/concept.ts</code>, <code>server/src/generations/build.ts</code>, <code>server/src/generations/model.ts</code> (the streamed call), <code>server/src/generations/numbers.ts</code> (every limit, with its reason), <code>server/src/generations/key-secret.ts</code>, <code>server/src/generations/eval.ts</code>, <code>playtest/src/expect.ts</code> (the check against a Concept), <code>server/src/config.ts</code> and <code>deploy/boilergames.env</code> (the switch), <code>client/src/pages/GenerationPage.tsx</code> and <code>client/src/maker/track.ts</code> (the Track). ADR 0008.</p>
+</div>
 </section>
 
-<section id="deploy">
-  <h2><span class="n">11</span>Running it</h2>
+<!-- ============================================================================== 11 -->
+<section id="running">
+<h2><span class="n">11</span>Running it</h2>
+<div class="col">
   <ul>
-    <li><b>One small server</b> in AWS. Caddy handles HTTPS for both domains and passes requests to one Node process, which systemd keeps running as its own user with only the access it needs. That user can read the site's code but not change it.</li>
+    <li><b>One small server in AWS.</b> Caddy handles HTTPS for both domains and passes requests to one Node process, which systemd keeps running as its own user with only the access it needs. That user can read the site's code but not change it.</li>
     <li><b>A push is a deploy.</b> Pushing to the <code>rewrite</code> branch runs the type check, the build, the unit tests and the browser tests in CI. If all pass, CI publishes the build as a release named after the commit. Nothing logs in to the server: the server fetches.</li>
     <li><b>Backups.</b> The database file is copied to S3 every night and kept for up to 60 days. The server can add files there but not read or delete them, so a break-in on the server can't reach the backups. Nothing warns anyone if a night's copy fails.</li>
-    <li><b>The tests</b> are about 1,200 unit tests and 15 files of browser tests that play real Matches and attack the walls.</li>
+    <li><b>The tests.</b> 1,260 unit tests in 83 files, and 15 files of browser tests that play real Matches and attack the walls.</li>
   </ul>
+</div>
+
+<figure>
+  <div class="slide" data-slide="13-a-release-waits">
+    <svg class="sv" viewBox="0 0 1600 900" role="img" aria-label="A release: every minute the server asks whether a newer release exists. If any Room is open, it waits and asks again next minute, until 10:00 UTC at the latest. Then it downloads the release, checks its checksum, switches and restarts. It checks the new release is healthy; if so it is live, and if not it switches back and never tries that release again.">
+      <rect class="bg" width="1600" height="900"/>
+      <text x="80" y="82" class="kick">11 · RUNNING IT</text>
+      <text x="80" y="160" class="ttl">A RELEASE WAITS FOR AN EMPTY SITE</text>
+
+      <path class="lq" d="M560 278 V224 H450 V272"/>
+      <text x="470" y="212" class="s">yes: ask again next minute</text>
+      <rect class="box" x="80" y="280" width="260" height="150"/>
+      <text x="104" y="330" class="h">EVERY MINUTE</text>
+      <text x="104" y="366" class="s">is there a newer</text>
+      <text x="104" y="394" class="s">release on GitHub?</text>
+      <line class="ln" x1="342" y1="355" x2="384" y2="355"/>
+      <rect class="box" x="392" y="280" width="260" height="150" style="stroke:#ffd21f"/>
+      <text x="416" y="330" class="h">ANY ROOM OPEN?</text>
+      <text x="416" y="366" class="s">waits until none are,</text>
+      <text x="416" y="394" class="s">or until 10:00 UTC</text>
+      <line class="ln" x1="654" y1="355" x2="696" y2="355"/>
+      <text x="660" y="340" class="s">no</text>
+      <rect class="box" x="704" y="280" width="260" height="150"/>
+      <text x="728" y="330" class="h">INSTALL</text>
+      <text x="728" y="366" class="s">download, checksum,</text>
+      <text x="728" y="394" class="s">switch, restart</text>
+      <line class="ln" x1="966" y1="355" x2="1008" y2="355"/>
+      <rect class="box" x="1016" y="280" width="260" height="150" style="stroke:#ffd21f"/>
+      <text x="1040" y="330" class="h">HEALTHY?</text>
+      <text x="1040" y="366" class="s">the site answers · the</text>
+      <text x="1040" y="394" class="s">frame · a real Playtest</text>
+      <line class="ln" x1="1278" y1="355" x2="1320" y2="355"/>
+      <text x="1284" y="340" class="s">yes</text>
+      <rect class="fill-y" x="1328" y="280" width="192" height="150"/>
+      <text x="1352" y="366" class="hb on-y">LIVE</text>
+      <line class="ln" x1="1146" y1="432" x2="1146" y2="482"/>
+      <text x="1160" y="466" class="s">no</text>
+      <rect class="box2" x="1022" y="496" width="498" height="140" style="stroke:#f3eee2;stroke-width:3;stroke-dasharray:10 8"/>
+      <text x="1050" y="544" class="h">SWITCH BACK</text>
+      <text x="1050" y="580" class="s">to the release before, and</text>
+      <text x="1050" y="608" class="s">never try this one again</text>
+
+      <rect class="box2" x="80" y="676" width="460" height="170"/>
+      <text x="104" y="722" class="h">WHY WAIT</text>
+      <text x="104" y="758" class="s">Rooms live only in memory, so a</text>
+      <text x="104" y="786" class="s">restart ends every game being</text>
+      <text x="104" y="814" class="s">played.</text>
+      <rect class="box2" x="570" y="676" width="460" height="170"/>
+      <text x="594" y="722" class="h">WHO MAY ASK "ANY OPEN?"</text>
+      <text x="594" y="758" class="s">Only a program on the server</text>
+      <text x="594" y="786" class="s">itself. From outside, through</text>
+      <text x="594" y="814" class="s">Caddy, it is a plain 404.</text>
+      <rect class="box2" x="1060" y="676" width="460" height="170"/>
+      <text x="1084" y="722" class="h">MIGRATIONS ONLY ADD</text>
+      <text x="1084" y="758" class="s">Rolling the code back doesn't</text>
+      <text x="1084" y="786" class="s">roll the database back, so the</text>
+      <text x="1084" y="814" class="s">release before must still run.</text>
+    </svg>
+  </div>
+  <figcaption><b>Slide 13.</b> How a release waits for an empty site, checks itself, and rolls back on its own.</figcaption>
+</figure>
+
+<div class="col">
   <h3>A release waits for an empty site, and rolls back</h3>
   <p>Installing a release restarts the server, and Rooms live only in its memory, so a restart would end every game being played. So a release waits:</p>
   <ol class="steps">
-    <li><span>Once a minute the server asks GitHub whether the newest release is the one it is running.</span></li>
-    <li><span>If it isn't, the installer asks the site how many Rooms are open. That question is answered only to a program on the server itself: the site refuses it if it came through Caddy, and Caddy refuses the address too. A visitor gets a plain 404, so nobody outside can watch how busy the site is.</span></li>
-    <li><span>If any Room is open, it waits and asks again next minute. The wait ends at 10:00 UTC (early morning at Purdue) whatever is open, because a Screen left open in a tab overnight would otherwise hold updates back for ever.</span></li>
-    <li><span>Then it downloads the release, checks it against its checksum, switches to it and restarts.</span></li>
-    <li><span>It checks the new release is healthy: the site answers, the game domain serves the frame's page with its policy header, and one real Playtest of a small Game passes. If not, it switches back to the release that was running and remembers not to try the bad one again.</span></li>
+    <li>Once a minute the server asks GitHub whether the newest release is the one it is running.</li>
+    <li>If it isn't, the installer asks the site how many Rooms are open. That question is answered only to a program on the server itself: the site refuses it if it came through Caddy, and Caddy refuses the address too. A visitor gets a plain 404, so nobody outside can watch how busy the site is.</li>
+    <li>If any Room is open, it waits and asks again next minute. The wait ends at 10:00 UTC (early morning at Purdue) whatever is open, because a Screen left open in a tab overnight would otherwise hold updates back forever.</li>
+    <li>Then it downloads the release, checks it against its checksum, switches to it and restarts.</li>
+    <li>It checks that the new release is healthy: the site answers, the game domain serves the frame's page with its policy header, and one real Playtest of a small Game passes. If not, it switches back to the release that was running and remembers not to try the bad one again.</li>
   </ol>
-  <p>The owner can install any release at once by hand, which is also how to go back to an earlier one. Rolling a release back does not roll the database back, which is why a migration only ever adds: the release before it must still be able to run.</p>
-  <div class="why"><b>Why not keep Rooms alive through a restart, or run two servers</b>Either would work and both are bigger. Waiting for an empty site is a few lines of shell and one small address. If waiting ever becomes a nuisance, the next step is already known: write the Rooms to a file on shutdown and read them back, since phones and the Screen reconnect by themselves and the Match lives in the Host's browser.</div>
-  <p class="where"><b>In the code:</b> <code>deploy/check-release.sh</code> (the wait), <code>deploy/install-release.sh</code> (install, health check, roll back), <code>server/src/open-rooms.ts</code> (the question only the server can ask), <code>deploy/Caddyfile</code>, <code>deploy/boilergames.service</code>, <code>deploy/backup-database.sh</code>, <code>.github/workflows/test.yml</code> (CI), and the README's "How the site is deployed".</p>
+  <p>The owner can install any release at once by hand, which is also how to go back to an earlier one. Since the AI maker's settings went in, a server also needs the key secret file before the site starts: without it the site refuses to start, and so an install would roll back.</p>
+  <div class="why"><b>Why not keep Rooms alive through a restart, or run two servers</b><p>Either would work, and both are bigger. Waiting for an empty site is a few lines of shell and one small address. If waiting ever becomes a nuisance, the next step is already known: write the Rooms to a file on shutdown and read them back, since phones and the Screen reconnect by themselves and the Match lives in the Host's browser.</p></div>
+  <p class="code"><b>In the code:</b> <code>deploy/check-release.sh</code> (the wait), <code>deploy/install-release.sh</code> (install, health check, roll back), <code>server/src/open-rooms.ts</code> (the question only the server can ask), <code>deploy/Caddyfile</code>, <code>deploy/boilergames.service</code>, <code>deploy/backup-database.sh</code>, <code>.github/workflows/test.yml</code> (CI), and <code>docs/OPERATIONS.md</code>, "How the site is deployed".</p>
+</div>
 </section>
 
-<section id="mentor">
-  <h2><span class="n">12</span>Questions worth being ready for</h2>
-  <dl class="qa">
-    <dt>Why not run the Games on the server? Wouldn't that stop cheating?</dt>
-    <dd>It would, and it would also mean running strangers' code on the one machine the whole site depends on. Cheating by the Host is harmless at a party; a hostile Game on the server is not. See section 5.</dd>
-    <dt>What stops a Game from stealing my session or my data?</dt>
-    <dd>It runs on a different domain, in a sandboxed frame, with no network and no storage, and it never draws anything on any device. Even if it learned something, it has no way to send it anywhere. See section 4.</dd>
-    <dt>What happens if the Host refreshes the page mid-game?</dt>
-    <dd>The Screen saved the Match after every Step and kept its host token, so it takes the Room back and resumes. Phones reconnect by themselves with their seat tokens.</dd>
-    <dt>What happens if the server restarts?</dt>
-    <dd>Open Rooms are lost, because Rooms live in memory. That is why a release waits for an empty site (section 11). Accounts and Games are in the database and are untouched.</dd>
-    <dt>Could this handle a thousand Rooms?</dt>
-    <dd>Not as built, and it isn't meant to. Rooms are capped to fit one small server. Scaling out would mean moving Rooms out of the process's memory, which is a deliberate non-goal for a club site.</dd>
-    <dt>Why SQLite and not a "real" database?</dt>
-    <dd>For one server and about ten tables, SQLite is a real database. It needs no second service, and a backup is a file copy. See section 7.</dd>
-    <dt>Can't someone stuff the Votes?</dt>
-    <dd>One account, one Vote per Game, enforced by the table's key, and an account needs a Purdue address without a <code>+tag</code>. Nobody can Vote for their own Game. If sign-in ever opens to other addresses, Votes need another guard; the code says so where the rule lives.</dd>
-    <dt>If I delete my account, is it really gone?</dt>
-    <dd>From the database and its local copies, yes, and overwritten, not just unlinked. From the nightly backups, within 60 days. The privacy page says both. See section 7.</dd>
-    <dt>How do you know the AI's Games work?</dt>
-    <dd>The same way as anyone's: they are type-checked, bundled and played to the end by simulated Players, and additionally checked against the Concept the Creator approved. Nothing unchecked is ever playable. But be plain about it: the real model has only been tried on 2 ideas so far.</dd>
-    <dt>What did you have to give up?</dt>
-    <dd>Real-time games and free-form graphics, moving a Match between browsers, votes against a Game, uploaded pictures, reports kept on the site, and any review of Games before they go public. Each is written down as out of scope with the reason.</dd>
-  </dl>
+<!-- ============================================================================== 12 -->
+<section id="questions">
+<h2><span class="n">12</span>Questions worth being ready for</h2>
+
+<figure>
+  <div class="slide" data-slide="14-simple-on-purpose">
+    <div class="pad">
+      <p class="k">12 · The choices</p>
+      <p class="t">Simple <em>on purpose</em></p>
+      <table>
+        <thead><tr><th>Chose</th><th>Over</th><th>Because</th></tr></thead>
+        <tbody>
+          <tr><td>Games in the Host's browser</td><td>Games on the server</td><td>strangers' code never runs where the whole site lives</td></tr>
+          <tr><td>Views as data</td><td>Games drawing pages</td><td>a Game can't fake a sign-in box or leak what it saw</td></tr>
+          <tr><td>Whole snapshots</td><td>Sending diffs</td><td>a lost message is repaired by the next one</td></tr>
+          <tr><td>One SQLite file</td><td>Postgres, an ORM</td><td>ten tables, one server: a backup is a file copy</td></tr>
+          <tr><td>systemd's wall</td><td>Docker</td><td>already installed, and it does every part of the wall</td></tr>
+          <tr><td>Rows in memory</td><td>A queue service</td><td>two Generations at a time, mostly waiting</td></tr>
+          <tr><td>An email link</td><td>A report form</td><td>an inbox already has spam filters and a reply button</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <figcaption><b>Slide 14.</b> The big choices, what each was chosen over, and why.</figcaption>
+</figure>
+
+<div class="col">
+<dl class="qa">
+  <dt>Why not run the Games on the server? Wouldn't that stop cheating?</dt>
+  <dd>It would, and it would also mean running strangers' code on the one machine the whole site depends on. A Host cheating is harmless at a party; a hostile Game on the server is not. See section 5.</dd>
+  <dt>What stops a Game from stealing my session or my data?</dt>
+  <dd>It runs on a different domain, in a sandboxed frame, with no network and no storage, and it never draws anything on any device. Even if it learned something, it has no way to send it anywhere. See section 4.</dd>
+  <dt>What happens if the Host refreshes the page mid-game?</dt>
+  <dd>The Screen saved the Match after every Step and kept its host token, so it takes the Room back and carries on. Phones reconnect by themselves with their seat tokens.</dd>
+  <dt>What happens if the server restarts?</dt>
+  <dd>Open Rooms are lost, because Rooms live in memory. That is why a release waits for an empty site (section 11). Accounts and Games are in the database and are untouched.</dd>
+  <dt>Could one bad message crash the server?</dt>
+  <dd>It could until 3 December: a message nested thousands of brackets deep ended the process. Now anything deeper than 64 levels is refused, and a message that throws drops only its own socket. See section 5.</dd>
+  <dt>Could this handle a thousand Rooms?</dt>
+  <dd>Not as built, and it isn't meant to. Rooms are capped to fit one small server. Scaling out would mean moving Rooms out of the process's memory, which is a deliberate non-goal for a club site.</dd>
+  <dt>Why SQLite and not a "real" database?</dt>
+  <dd>For one server and about ten tables, SQLite is a real database. It needs no second service, and a backup is a file copy. See section 7.</dd>
+  <dt>Can't someone stuff the Votes?</dt>
+  <dd>One account, one Vote per Game, enforced by the table's key, and an account needs a Purdue address without a +tag. Nobody can Vote for their own Game. If sign-in ever opens to other addresses, Votes need another guard; the code says so where the rule lives.</dd>
+  <dt>If I delete my account, is it really gone?</dt>
+  <dd>From the database and its local copies, yes, and overwritten, not just unlinked. From the nightly backups, within 60 days. The privacy page says both. See section 7.</dd>
+  <dt>How do you know the AI's Games work?</dt>
+  <dd>The same way as anyone's: they are type-checked, bundled and played to the end by simulated Players, and also checked against the Concept the Creator approved. Nothing unchecked is ever playable. The live eval passed 12 of 12 ideas, but that is one run of twelve ideas, not a guarantee. A real group played an AI-made Game at the play-test night.</dd>
+  <dt>What did you have to give up?</dt>
+  <dd>Real-time games and free-form graphics, moving a Match between browsers, votes against a Game, uploaded pictures, reports kept on the site, and any review of Games before they go public. Each is written down as out of scope, with the reason.</dd>
+</dl>
+</div>
 </section>
 
-<section id="notdone">
-  <h2><span class="n">13</span>What is not done yet</h2>
-  <p>Honestly, in the order it has to happen. Each of the first three needs the owner present.</p>
-  <ul>
-    <li><b>The live eval.</b> Done: on 3 December 2026 <code>qwen3.8:27b</code> passed 12 of 12 (46 asks, 2 hours 42 minutes, no failed calls). An earlier run that day with <code>gpt-oss:120b</code>, while <code>qwen3.8:27b</code> wasn't answering, passed 9 of 12; its three failures led to two fixes (the Playtest's simulated Players now sometimes type numbers, and the model's starting file imports the Part types). What's left is turning the maker on.</li>
-    <li><b>Turning the AI maker on.</b> It waits on those numbers. Until then every limit in section 10 is a guess, and ADR 0008 stays "proposed".</li>
-    <li><b>The play-test night.</b> No real group has played yet. Timers, difficulty and Player counts have only been tuned on simulated Players. From that night, SDK v1 is frozen.</li>
-  </ul>
-  <p>Smaller things that are also true today: the owner has not yet looked at every restyled page on their own phone; the home page still carries an "Under reconstruction" notice; and a restart still closes open Rooms.</p>
+<!-- ============================================================================== 13 -->
+<section id="left">
+<h2><span class="n">13</span>What comes next</h2>
+
+<figure>
+  <div class="slide" data-slide="15-what-is-left">
+    <div class="pad">
+      <p class="k">13 · What comes next</p>
+      <p class="t">Built, live, <em>and played.</em></p>
+      <ul class="big" style="margin-top:3.4cqw;max-width:80cqw">
+        <li><b>A pass over the experience</b><span>the play-test night's notes were mostly about how things feel to use, and they come next</span></li>
+        <li><b>Freezing SDK v1</b><span>once Generations stop turning up major quirks in it; until then it may still change</span></li>
+        <li><b>Known and accepted</b><span>a restart still closes open Rooms; a Host could cheat in their own browser</span></li>
+      </ul>
+    </div>
+    <div class="tape"></div>
+  </div>
+  <figcaption><b>Slide 15.</b> Where it stands, and what comes next.</figcaption>
+</figure>
+
+<div class="col">
+  <p>Everything the plan set out to build is built and live. The AI maker has been on since 3 December, and the owner's own AI-made Game has been played in a Room. A real group played it at the play-test night: every Official game, and an AI-made one.</p>
+  <ol class="steps">
+    <li><b>A pass over the experience.</b> The play-test night's notes were mostly about how things feel to use. They are the owner's next piece of work.</li>
+    <li><b>Freezing SDK v1.</b> Not at the play-test night after all: v1 is frozen once Generations stop turning up major quirks in it. The owner runs Generations, reads what goes wrong, and fixes it in the SDK. Until then v1 may change in place, and a Game made before a change may stop working.</li>
+  </ol>
+  <p>Also true today: a restart still closes open Rooms, which is why a release waits for an empty site (section 11).</p>
+</div>
+</section>
+
+<!-- ============================================================================== slides -->
+<section id="slides">
+<h2><span class="n">→</span>The slides, in order</h2>
+<div class="col">
+  <p>Every 16:9 figure above can also be saved as a 1920 × 1080 PNG, named by its place in this order (the command is below; the PNGs go to <code>docs/tour/slides/</code>, which git leaves out). It is a good order to present them in: what it is, how a Game works, how it is kept safe, what people see, and how it runs.</p>
+  <table>
+    <thead><tr><th>File</th><th>What it shows</th><th>The one thing to say</th></tr></thead>
+    <tbody>
+      <tr><td><code>01-title</code></td><td>The Lobby and a phone</td><td>Party games on a shared Screen, played from phones; anyone at Purdue can make one.</td></tr>
+      <tr><td><code>02-a-room-in-use</code></td><td>The Screen and a phone in one Room</td><td>No app, no account to play.</td></tr>
+      <tr><td><code>03-the-whole-system</code></td><td>Every part on one page</td><td>One server that mostly passes notes; strangers' code runs only in two walled places.</td></tr>
+      <tr><td><code>04-a-game-is-plain-functions</code></td><td>Action in, Step out, Views as data</td><td>A Game never draws; the compiler checks both ends of a button.</td></tr>
+      <tr><td><code>05-one-tap</code></td><td>A tap from phone to Game and back</td><td>The server relays; the Screen checks again because it is outside the wall.</td></tr>
+      <tr><td><code>06-the-walls</code></td><td>Four walls around a Game</td><td>Assume every Game is hostile, and test the walls by attacking them.</td></tr>
+      <tr><td><code>07-two-styles</code></td><td>The site's style and a Game's Look</td><td>Two sets of CSS variables that never mix; a Look is contrast-checked.</td></tr>
+      <tr><td><code>08-signing-in</code></td><td>Sign-in by email link</td><td>No passwords to leak; email is the one thing that reaches outside, so it's limited three ways.</td></tr>
+      <tr><td><code>09-the-library</code></td><td>A Game's page and the Vote rules</td><td>Votes only go up, so nobody can bury a rival's Game.</td></tr>
+      <tr><td><code>10-the-playtest</code></td><td>Three stages in their own wall</td><td>The only judge of every Game; the wall was wrong once, and a test found it.</td></tr>
+      <tr><td><code>11-the-ai-maker</code></td><td>Concept, Review, Build, Playtest</td><td>A plan first, approved by a person; one budget of 16 asks; 12 of 12 in the live eval.</td></tr>
+      <tr><td><code>12-the-track</code></td><td>The Track, waiting and failed</td><td>The Creator always knows who it's waiting on, and why something failed.</td></tr>
+      <tr><td><code>13-a-release-waits</code></td><td>The release flow</td><td>A release waits for an empty site, checks itself and rolls back on its own.</td></tr>
+      <tr><td><code>14-simple-on-purpose</code></td><td>The big choices</td><td>Each simpler choice, what it was chosen over, and why.</td></tr>
+      <tr><td><code>15-what-is-left</code></td><td>Where it stands, and what comes next</td><td>Built, live and played; next, a pass over the experience and freezing SDK v1.</td></tr>
+    </tbody>
+  </table>
+  <p>To make them again after a change to this page: <code>node scripts/tour-slides.mjs</code>. It opens this page in the Playwright Chromium the browser tests already use and saves each slide; nothing new is installed. The screenshots inside the slides are in <code>docs/images/</code>, which the README shows too; <code>node scripts/site-shots.mjs</code> takes most of them again, from a local server the browser reaches as boilergames.party (the script says which it leaves alone).</p>
+</div>
 </section>
 
 <footer>
-  This page describes branch <code>rewrite</code> as of 2 December 2026, checked against the code. Where it and a document disagree, trust the code, then fix whichever is wrong. The source of this page is <code>docs/architecture-tour.html</code>; the decisions behind it are in <code>docs/SPEC.md</code> and <code>docs/adr/</code>, and what is left to build is in <code>docs/BUILD-PLAN.md</code>.
+  This page describes branch <code>rewrite</code> as of 4 December 2026, checked against the code. Where it and a document disagree, trust the code, then fix whichever is wrong. Its source is <code>docs/architecture-tour.html</code>; the decisions behind it are in <code>docs/SPEC.md</code> and <code>docs/adr/</code>, and the order it was built in is <code>docs/BUILD-PLAN.md</code>.
 </footer>
-</main>
 </div>
 </body>
 </html>

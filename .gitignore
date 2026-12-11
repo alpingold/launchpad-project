@@ -6,7 +6,7 @@ dist-frame/
 *.db
 *.db-journal
 .env
-# A development key secret (README, "The AI maker"), and the eval's reports.
+# A development key secret (docs/DEVELOPMENT.md, "The AI maker while developing"), and the eval's reports.
 dev.key
 eval-report.txt
 eval-report.json
@@ -28,3 +28,6 @@ docs/agents/
 release.tar.gz
 release.tar.gz.sha256
 /RELEASE
+
+# The tour's slides, which scripts/tour-slides.mjs makes for a presentation.
+docs/tour/

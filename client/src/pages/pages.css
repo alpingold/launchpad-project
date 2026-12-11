@@ -253,7 +253,6 @@ a { color: inherit; text-underline-offset: 3px; }
 
 /* The home page: two doors, then a shelf of Games. */
 .page.page-home { max-width: var(--site-page-wide); padding: var(--site-space-6) var(--site-space-8); gap: 0; }
-.page-home .page-notice { margin-top: var(--site-space-5); }
 .page .home-pitch { margin-top: 42px; max-width: 960px; font-size: var(--site-pitch); }
 .home-pitch em { font-style: normal; color: var(--site-accent); }
 .home-doors { display: grid; grid-template-columns: 1.25fr 1fr; gap: var(--site-button-text); margin-top: var(--site-space-7); }

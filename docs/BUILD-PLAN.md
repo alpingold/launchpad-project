@@ -64,25 +64,19 @@ is live until the owner pushes it. Node 24, six npm workspace packages and the b
 | `e2e`      | Playwright tests: the walls, the frame, the real site               |
 | `deploy`   | The server's setup, service and release scripts (not a package)     |
 
-Live at boilergames.party (the Game frame on boilergames-play.party), release `f121871`, with the
-AI maker switched off, on a database started again from the one baseline file on 2026-12-02. The
-Playtest's wall held against 39 attacks, last run 2026-12-02 on a throwaway server, once its runner
-was given an empty `/run`; that line is live.
+Live at boilergames.party (the Game frame on boilergames-play.party), with the AI maker on since
+2026-12-03, on a database started again from the one baseline file on 2026-12-02. The Playtest's
+wall held against 39 attacks, last run 2026-12-02 on a throwaway server, once its runner was given
+an empty `/run`; that line is live.
 
-On `finish`, as of 2026-12-02: Steps 1 to 5 are done, and so is the agent's work in Steps 8 to 13
-(the design, the restyle, Votes, Profiles and Avatars, a Game's page in its own Look, deleting an
-account and reporting a problem), with the fixes from a code review of those steps. What waits on
-the owner:
+As of 2026-12-04 every step is done: the owner's first AI-made Game was played in a Room (Step 7),
+the play-test night happened (Step 14), and the tour, the README's screenshots and the spec's
+tidying are in (Step 15). What comes next is the owner's:
 
-- Step 6's second half is done: the live eval with `qwen3.8:27b` on 2026-12-03 (release 9983bf5)
-  passed 12 of 12 in 2 h 42 min and 46 asks (numbers in DEVELOPMENT.md). ADR 0008 accepted
-  2026-12-03. Step 7 (turning the AI maker on) is under way: the settings are in
-  `deploy/boilergames.env`; left are the live server's steps and the owner's first Game.
-- Step 9's last line: looking at each page on their own phone.
-- Step 14: the play-test night (the database was started again from the baseline on
-  2026-12-02, and the owner is an Admin again).
-
-Left for an agent: Step 15, the tour and the last tidying.
+- A pass over the experience, from the play-test night's notes (mostly about how things feel to
+  use).
+- Freezing SDK v1, once Generations stop turning up major quirks in it (SPEC, "Every Version
+  records the SDK version").
 
 Packages import each other's TypeScript source through the
 `@boilergames/source` export condition, so nothing needs building before a type check or a unit
@@ -346,12 +340,12 @@ before it made: the two schemas were compared), and `SHIPPED` in
 `server/src/db/database.test.ts` pins that one file's hash. A release with the baseline refuses to
 start on the old database and changes nothing in it.
 
-Still to do, with the owner present: the live database is wiped. It starts fresh from the
-baseline, so every account, uploaded Game and count of plays so far is gone, and the owner signs in
-again and is made an Admin again. The local copies the server kept before earlier migrations go
-too. The steps, in order, are in OPERATIONS.md, "Starting again from an empty database": the old
-database goes before the release is installed, not after. From then on the rule is the old one: a
-shipped file is never edited, and a change is a new file.
+Done on 2026-12-02, with the owner present: the live database was wiped. It started fresh from the
+baseline, so every account, uploaded Game and count of plays until then was gone, and the owner
+signed in again and was made an Admin again. The local copies the server kept before earlier
+migrations went too. The steps, in order, are in OPERATIONS.md, "Starting again from an empty
+database": the old database goes before the release is installed, not after. From then on the rule
+is the old one: a shipped file is never edited, and a change is a new file.
 
 ## Step 15: the tour, and the last tidying
 

@@ -1,8 +1,8 @@
 # BoilerGames: the spec
 
-What BoilerGames is when it is finished, and the decisions it rests on, as of 2026-12-01. Words in
-bold are defined in [GLOSSARY.md](../GLOSSARY.md); lasting decisions are ADRs in
-[docs/adr/](adr/); what is still to be built, in order, is [BUILD-PLAN.md](BUILD-PLAN.md).
+What BoilerGames is, and the decisions it rests on, as of 2026-12-04. Words in bold are defined in
+[GLOSSARY.md](../GLOSSARY.md); lasting decisions are ADRs in [docs/adr/](adr/); the order it was
+built in is [BUILD-PLAN.md](BUILD-PLAN.md).
 Its sections follow the project's spec template. This file
 is the single truth, kept short: when a decision changes, change it here rather than adding to a log.
 
@@ -58,7 +58,7 @@ for the ones they like.
 21. As a member, I want to stay signed in on my device until I sign out, or until 90 days pass without a visit, so that I don't sign in every visit.
 22. As a member, I want one button that deletes my account and everything tied to it, my Games included, so that I can leave cleanly.
 
-**Making a Game with the site's AI** *(built; switched off until BUILD-PLAN's "Turn the AI maker on")*
+**Making a Game with the site's AI**
 
 23. As a Creator, I want to save my own Purdue GenAI Studio key, stored encrypted and shown only as its last 4 characters, so that I can make Games without the site paying for the AI.
 24. As a Creator, I want to describe an idea and get a Concept first, which I can read, edit or ask to redraft, so that no code is written for a Game I don't want.
@@ -265,8 +265,8 @@ for the ones they like.
 - The model is `qwen3.8:27b` at Purdue's GenAI Studio. A Creator's key is encrypted with a secret
   kept in a file on the server, outside the database and its backups, so a stolen backup can't
   reveal a key. A Game is labelled "AI-made" once any Version of it came from the AI.
-- Every number here is a starting point until the eval set has run against the real model
-  (ADR 0008, proposed until then).
+- These are the numbers in force since the eval set ran against the real model (12 of 12 on
+  2026-12-03, in [DEVELOPMENT.md](DEVELOPMENT.md), "The eval set") and ADR 0008 was accepted.
 
 **Accounts**
 - Sign-in is passwordless: an emailed link, sent through SES. The link opens a page with a button,
@@ -352,7 +352,7 @@ for the ones they like.
   Chromium, Firefox and WebKit, each in a fresh profile and a saved one. (A worker has no page to
   navigate and no parent page to reach, so there is nothing of that kind to attack.)
 
-**What is still to be built is tested at seams that already exist; none is new.**
+**What was built last is tested at seams that already existed; none is new.**
 
 - *The site's routes, in one process, on a real in-memory database.* Votes, Profiles, Avatars and
   deleting an account are each tested by calling the route a browser would and reading what comes
@@ -392,22 +392,12 @@ for the ones they like.
 
 ## Further Notes
 
-**Where it stands.** Live at boilergames.party since 2026-11-17: Rooms and Matches, sign-in, Uploads, the Playtest
-behind its wall, the Library, counted plays, nightly backups. The AI maker is built and deployed
-but switched off. Built since, on branch `finish`, and not live until the owner pushes it: the
-fixes and simplifications from the code review of 2026-12-01, the site's visual design on every
-page, Votes and the Library's order, Profiles and Avatars, a Game's page in its own Look, the
-account-deletion button and the report link. Still to come, in this order (BUILD-PLAN has the
-steps):
-
-1. Turning the AI maker on, after one more attack on the Playtest's wall and a live run of the
-   eval set. Both need the owner.
-2. The owner looking at each restyled page on their own phone.
-3. One play-test night with a real group, after the live database is started again from the
-   baseline migration.
-4. The architecture tour: a page that walks through how all of it works.
-
-Anything above still marked *(to build)* is something the site doesn't do yet.
+**Where it stands.** Live at boilergames.party since 2026-11-17, and everything above is built and
+live: Rooms and Matches, sign-in, Uploads, the Playtest behind its wall, the AI maker (on since
+2026-12-03), the Library with Votes, Profiles and Avatars, a Game's page in its own Look, deleting
+an account and reporting a problem, nightly backups. A real group played it at the play-test night.
+What comes next is a pass over the experience, from that night's notes, and freezing SDK v1 (see
+"Every Version records the SDK version").
 
 **Design.** The site's look was chosen in BUILD-PLAN's design step: three directions on three
 pages, one picked by the owner, then a mockup of every page, and every page is now built to its
